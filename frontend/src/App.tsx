@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { LayerNav } from './components/LayerNav/LayerNav';
 import { AtlasGraph } from './components/GraphView/AtlasGraph';
 import { DetailPanel } from './components/DetailPanel/DetailPanel';
@@ -28,7 +28,10 @@ import {
   Briefcase,
   TrendingUp,
   Compass,
+  Search,
+  X,
 } from 'lucide-react';
+import { formatNodeNames } from './utils/formatters';
 
 export default function App() {
   const [layers, setLayers] = useState<Layer[]>([]);
@@ -55,6 +58,37 @@ export default function App() {
 
   // 投資人模式狀態
   const [selectedInvestorFilter, setSelectedInvestorFilter] = useState<InvestorFilter>('ALL');
+
+  // 全域企業搜尋狀態
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // 搜尋結果過濾 (支援中英簡稱、全名、股票代號)
+  const filteredSearchNodes = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase().trim();
+    return nodes
+      .filter((n) => {
+        const names = formatNodeNames(n);
+        return (
+          names.zhName.toLowerCase().includes(q) ||
+          names.enShort.toLowerCase().includes(q) ||
+          (n.name_en && n.name_en.toLowerCase().includes(q)) ||
+          (n.metadata?.ticker && String(n.metadata.ticker).toLowerCase().includes(q)) ||
+          n.id.toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 8);
+  }, [nodes, searchQuery]);
+
+  const handleSelectSearchResult = (node: AtlasNode) => {
+    setSelectedNode(node);
+    if (!selectedLayers.includes(node.layer_id)) {
+      setSelectedLayers((prev) => [...prev, node.layer_id]);
+    }
+    setSearchQuery('');
+    setIsSearchOpen(false);
+  };
 
   // 載入資料
   useEffect(() => {
@@ -151,14 +185,16 @@ export default function App() {
     }
   };
 
+  // 計算當前選取科系之聘僱企業數
+  const matchingMajorCount = useMemo(() => {
+    if (selectedMajor === 'ALL') return nodes.length;
+    return nodes.filter((n) => n.metadata?.hiring_majors?.includes(selectedMajor)).length;
+  }, [nodes, selectedMajor]);
+
   const handleSelectMajor = (major: MajorCategory | 'ALL') => {
     setSelectedMajor(major);
-    if (major === 'ALL') {
-      setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
-    } else {
-      const info = MAJOR_CATEGORIES[major];
-      setSelectedLayers(info.primaryLayers);
-    }
+    // 保持 8 大層級全部開啟，由畫布對符合聘僱科系之企業進行高亮與非匹配節點淡化
+    setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
   };
 
   // 投資人模式控制
@@ -230,6 +266,81 @@ export default function App() {
           </div>
         </div>
 
+        {/* 全域企業中英文搜尋列 */}
+        <div className="relative w-64 max-w-xs hidden md:block">
+          <div className="relative flex items-center">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="搜尋企業 / 代號 / 英文 (TSMC, 2330)..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setIsSearchOpen(true);
+              }}
+              onFocus={() => setIsSearchOpen(true)}
+              className="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg pl-8 pr-7 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setIsSearchOpen(false);
+                }}
+                className="absolute right-2 text-slate-500 hover:text-slate-300"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {/* 搜尋結果下拉選單 */}
+          {isSearchOpen && searchQuery.trim() && (
+            <div className="absolute top-full left-0 right-0 mt-1.5 max-h-72 overflow-y-auto bg-slate-900 border border-slate-800 rounded-lg shadow-2xl z-50 divide-y divide-slate-800/60 backdrop-blur-md">
+              {filteredSearchNodes.length === 0 ? (
+                <div className="p-3 text-xs text-slate-500 text-center">
+                  查無符合「{searchQuery}」之企業
+                </div>
+              ) : (
+                filteredSearchNodes.map((n) => {
+                  const names = formatNodeNames(n);
+                  return (
+                    <div
+                      key={n.id}
+                      onClick={() => handleSelectSearchResult(n)}
+                      className="p-2 hover:bg-slate-800/80 cursor-pointer transition-all flex items-center justify-between group"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="text-xs font-semibold text-slate-200 group-hover:text-indigo-300 truncate flex items-center gap-1.5">
+                          <span>{names.zhName}</span>
+                          {names.enShort && (
+                            <span className="text-[11px] text-sky-400 font-mono font-normal">
+                              ({names.enShort})
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {n.name_en}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {n.metadata?.ticker && (
+                          <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                            {n.metadata.ticker}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">
+                          L{n.layer_id}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+
         {/* 三大客群模式切換器與工具列 */}
         <div className="flex items-center gap-2.5">
           {/* 1. 初學者模式 */}
@@ -278,7 +389,14 @@ export default function App() {
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-rose-950/80 border border-rose-800 text-rose-300 text-xs">
               <span className="flex items-center gap-1 font-semibold">
                 <Zap className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-                中斷: {simulationResult.trigger_node.name_zh} (-{simulationResult.shock_magnitude_pct}%)
+                {(() => {
+                  const tNames = formatNodeNames(simulationResult.trigger_node as any);
+                  return (
+                    <span>
+                      中斷: {tNames.zhName} {tNames.enShort ? `(${tNames.enShort})` : ''} (-{simulationResult.shock_magnitude_pct}%)
+                    </span>
+                  );
+                })()}
               </span>
               <button
                 onClick={handleResetSimulation}
@@ -330,6 +448,7 @@ export default function App() {
             selectedMajor={selectedMajor}
             onSelectMajor={handleSelectMajor}
             onClose={() => setViewMode('EXPLORE')}
+            matchingCount={matchingMajorCount}
           />
         )}
 
@@ -350,6 +469,7 @@ export default function App() {
           onSelectNode={setSelectedNode}
           shockMap={shockMap}
           isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
+          selectedMajor={selectedMajor}
           isInvestorMode={viewMode === 'INVESTOR'}
           investorFilter={selectedInvestorFilter}
         />
@@ -366,6 +486,7 @@ export default function App() {
             onTriggerShock={handleOpenShockWithNode}
             shockImpact={currentShockImpact}
             isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
+            selectedMajor={selectedMajor}
             isInvestorMode={viewMode === 'INVESTOR'}
           />
         )}

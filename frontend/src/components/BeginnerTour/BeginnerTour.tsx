@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BEGINNER_STEPS, BeginnerStep } from '../../data/beginnerSteps';
 import { AtlasNode } from '../../types/atlas';
+import { formatNodeNames } from '../../utils/formatters';
 import {
   ChevronLeft,
   ChevronRight,
@@ -135,14 +136,18 @@ export const BeginnerTour: React.FC<BeginnerTourProps> = ({
             {step.featuredNodeIds.map((nid) => {
               const node = nodeMap.get(nid);
               if (!node) return null;
+              const names = formatNodeNames(node);
               return (
                 <button
                   key={nid}
                   onClick={() => onSelectNode(node)}
-                  className="px-2.5 py-1 bg-slate-800/90 hover:bg-indigo-900/60 hover:border-indigo-700 border border-slate-700 rounded-md text-slate-200 text-xs font-medium transition-all flex items-center gap-1"
+                  className="px-2.5 py-1 bg-slate-800/90 hover:bg-indigo-900/60 hover:border-indigo-700 border border-slate-700 rounded-md text-slate-200 text-xs font-medium transition-all flex items-center gap-1.5"
                 >
-                  {node.name_zh.split(' ')[0]}
-                  <ArrowRight className="w-3 h-3 text-slate-400" />
+                  <span>{names.zhName}</span>
+                  {names.enShort && (
+                    <span className="text-[11px] text-sky-400 font-mono">({names.enShort})</span>
+                  )}
+                  <ArrowRight className="w-3 h-3 text-slate-400 ml-0.5" />
                 </button>
               );
             })}

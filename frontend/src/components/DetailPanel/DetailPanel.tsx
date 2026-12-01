@@ -1,7 +1,8 @@
 import React from 'react';
 import { AtlasNode, AtlasEdge, Layer, AffectedNode } from '../../types/atlas';
-import { LAYER_CAREER_PROFILES } from '../../data/careerData';
+import { LAYER_CAREER_PROFILES, MajorCategory, MAJOR_CATEGORIES } from '../../data/careerData';
 import { INVESTOR_PROFILES } from '../../data/investorData';
+import { formatNodeNames } from '../../utils/formatters';
 import {
   X,
   ExternalLink,
@@ -17,6 +18,8 @@ import {
   DollarSign,
   ShieldAlert,
   ShieldCheck,
+  Check,
+  AlertCircle,
 } from 'lucide-react';
 
 interface DetailPanelProps {
@@ -29,6 +32,7 @@ interface DetailPanelProps {
   onTriggerShock?: (nodeId: string) => void;
   shockImpact?: AffectedNode;
   isCareerMode?: boolean;
+  selectedMajor?: MajorCategory | 'ALL';
   isInvestorMode?: boolean;
 }
 
@@ -42,6 +46,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   onTriggerShock,
   shockImpact,
   isCareerMode = false,
+  selectedMajor = 'ALL',
   isInvestorMode = false,
 }) => {
   if (!node) return null;
@@ -97,8 +102,22 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               </span>
             )}
           </div>
-          <h2 className="text-lg font-bold text-slate-100">{node.name_zh}</h2>
-          <p className="text-xs text-slate-400 font-medium">{node.name_en}</p>
+          {(() => {
+            const nodeNames = formatNodeNames(node);
+            return (
+              <>
+                <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2 flex-wrap">
+                  <span>{nodeNames.zhName}</span>
+                  {nodeNames.enShort && (
+                    <span className="text-xs font-semibold text-sky-400 font-mono bg-sky-950/60 px-1.5 py-0.5 rounded border border-sky-800/60">
+                      {nodeNames.enShort}
+                    </span>
+                  )}
+                </h2>
+                <p className="text-xs text-slate-400 font-medium mt-0.5">{node.name_en}</p>
+              </>
+            );
+          })()}
         </div>
         <button
           onClick={onClose}
@@ -300,27 +319,38 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             </div>
           ) : (
             <div className="space-y-1.5">
-              {directSuppliers.map(({ supplier, edge }) => (
-                <div
-                  key={supplier!.id}
-                  onClick={() => onSelectNode(supplier!)}
-                  className="p-2.5 bg-slate-950/60 border border-slate-800 hover:border-slate-700 rounded-lg cursor-pointer transition-all flex items-center justify-between group"
-                >
-                  <div>
-                    <div className="text-xs font-medium text-slate-200 group-hover:text-indigo-300">
-                      {supplier!.name_zh}
+              {directSuppliers.map(({ supplier, edge }) => {
+                const sNames = formatNodeNames(supplier);
+                return (
+                  <div
+                    key={supplier!.id}
+                    onClick={() => onSelectNode(supplier!)}
+                    className="p-2.5 bg-slate-950/60 border border-slate-800 hover:border-slate-700 rounded-lg cursor-pointer transition-all flex items-center justify-between group"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <div className="text-xs font-medium text-slate-200 group-hover:text-indigo-300 flex items-center gap-1.5 flex-wrap">
+                        <span>{sNames.zhName}</span>
+                        {sNames.enShort && (
+                          <span className="text-[11px] text-sky-400 font-mono">({sNames.enShort})</span>
+                        )}
+                      </div>
+                      {supplier?.name_en && (
+                        <div className="text-[10px] text-slate-400 font-mono truncate">
+                          {supplier.name_en}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-slate-500 mt-0.5">
+                        交期 {edge.lead_time_days} 天 · 營收曝險 {edge.revenue_exposure_pct}%
+                      </div>
                     </div>
-                    <div className="text-[10px] text-slate-400">
-                      交期 {edge.lead_time_days} 天 · 營收曝險 {edge.revenue_exposure_pct}%
-                    </div>
+                    {edge.is_single_source && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-800 shrink-0">
+                        獨家供貨
+                      </span>
+                    )}
                   </div>
-                  {edge.is_single_source && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-800">
-                      獨家供貨
-                    </span>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -340,22 +370,33 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             </div>
           ) : (
             <div className="space-y-1.5">
-              {directCustomers.map(({ customer, edge }) => (
-                <div
-                  key={customer!.id}
-                  onClick={() => onSelectNode(customer!)}
-                  className="p-2.5 bg-slate-950/60 border border-slate-800 hover:border-slate-700 rounded-lg cursor-pointer transition-all flex items-center justify-between group"
-                >
-                  <div>
-                    <div className="text-xs font-medium text-slate-200 group-hover:text-indigo-300">
-                      {customer!.name_zh}
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      依賴度 {Math.round(edge.dependency_weight * 100)}%
+              {directCustomers.map(({ customer, edge }) => {
+                const cNames = formatNodeNames(customer);
+                return (
+                  <div
+                    key={customer!.id}
+                    onClick={() => onSelectNode(customer!)}
+                    className="p-2.5 bg-slate-950/60 border border-slate-800 hover:border-slate-700 rounded-lg cursor-pointer transition-all flex items-center justify-between group"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <div className="text-xs font-medium text-slate-200 group-hover:text-indigo-300 flex items-center gap-1.5 flex-wrap">
+                        <span>{cNames.zhName}</span>
+                        {cNames.enShort && (
+                          <span className="text-[11px] text-sky-400 font-mono">({cNames.enShort})</span>
+                        )}
+                      </div>
+                      {customer?.name_en && (
+                        <div className="text-[10px] text-slate-400 font-mono truncate">
+                          {customer.name_en}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-slate-500 mt-0.5">
+                        依賴度 {Math.round(edge.dependency_weight * 100)}%
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -390,31 +431,144 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                   </div>
                 </div>
 
+                {/* 企業招募科系標籤 */}
+                {Array.isArray(node.metadata?.hiring_majors) && node.metadata.hiring_majors.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-300 block">
+                      🎓 目標招募科系專長領域：
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {node.metadata.hiring_majors.map((mCode: string) => {
+                        const mInfo = MAJOR_CATEGORIES[mCode as MajorCategory];
+                        const isMatchCurrent = selectedMajor !== 'ALL' && selectedMajor === mCode;
+                        return (
+                          <span
+                            key={mCode}
+                            className={`px-2 py-0.5 rounded text-[10px] font-medium border flex items-center gap-1 ${
+                              isMatchCurrent
+                                ? 'bg-emerald-600 text-white border-emerald-400 font-bold shadow-sm shadow-emerald-900'
+                                : mInfo?.group === 'HUMANITIES_BIZ'
+                                ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800'
+                                : 'bg-slate-800 text-slate-300 border-slate-700'
+                            }`}
+                          >
+                            {isMatchCurrent && <Check className="w-3 h-3 text-white" />}
+                            {mInfo?.name_zh || mCode}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 當前科系匹配提示 */}
+                {selectedMajor !== 'ALL' && (
+                  <div className={`p-2.5 rounded-lg border text-xs flex items-center gap-2 ${
+                    node.metadata?.hiring_majors?.includes(selectedMajor)
+                      ? 'bg-emerald-950/60 border-emerald-600/80 text-emerald-200'
+                      : 'bg-slate-900 border-slate-800 text-slate-400'
+                  }`}>
+                    {node.metadata?.hiring_majors?.includes(selectedMajor) ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>
+                          <strong>符合專長目標：</strong>該企業開立【<strong>{MAJOR_CATEGORIES[selectedMajor]?.name_zh}</strong>】相關職缺與職涯路徑。
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>
+                          <strong>跨領域提醒：</strong>該企業主力招募其他領域，非【<strong>{MAJOR_CATEGORIES[selectedMajor]?.shortName}</strong>】主力招募節點。
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* 企業專屬招募職缺與科系方向 */}
+                {node.metadata?.career_paths && (
+                  <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/80 text-xs space-y-2">
+                    <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                      企業專屬招募職務方向 ({formatNodeNames(node).zhName} / {formatNodeNames(node).enShort})
+                    </span>
+                    <ul className="space-y-1.5">
+                      {node.metadata.career_paths.map((cPath: string, pIdx: number) => (
+                        <li key={pIdx} className="text-[11px] text-slate-200 flex items-start gap-1.5 leading-relaxed">
+                          <span className="text-emerald-400 font-bold mt-0.5">•</span>
+                          <span>{cPath}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 {/* 代表性核心職缺 */}
                 <div className="space-y-2">
                   <span className="text-[11px] font-semibold text-slate-300 block">
-                    🎯 代表性招募職缺:
+                    🎯 本層級代表性職缺與跨領域戰場:
                   </span>
-                  {LAYER_CAREER_PROFILES[node.layer_id].representativeRoles.map((role, idx) => (
-                    <div key={idx} className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/80 text-xs">
-                      <div className="font-semibold text-slate-200 text-xs mb-1">
-                        {role.title}
+                  {LAYER_CAREER_PROFILES[node.layer_id].representativeRoles.map((role, idx) => {
+                    const isRoleMatchingMajor =
+                      selectedMajor !== 'ALL' &&
+                      ((selectedMajor === 'ECONOMICS_FINANCE' && role.discipline === '商管/經濟') ||
+                        (selectedMajor === 'BUSINESS_MGMT' && role.discipline === '商管/供應鏈') ||
+                        (selectedMajor === 'LIBERAL_ARTS_COMMS' && role.discipline === '文院/外語') ||
+                        (selectedMajor === 'LAW_TRADE_COMPLIANCE' && role.discipline === '法政/合規') ||
+                        (['EE_CS', 'MATERIALS_PHYSICS', 'MECHANICAL_THERMAL', 'CHEMISTRY'].includes(selectedMajor) &&
+                          role.discipline === '理工核心'));
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-2.5 rounded-lg border text-xs transition-all ${
+                          isRoleMatchingMajor
+                            ? 'bg-emerald-950/40 border-emerald-500/80 shadow-sm shadow-emerald-950'
+                            : 'bg-slate-900/60 border-slate-800/80'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 mb-1 flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-slate-200 text-xs">
+                              {role.title}
+                            </span>
+                            {isRoleMatchingMajor && (
+                              <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-600 text-white font-bold">
+                                專長對口
+                              </span>
+                            )}
+                          </div>
+                          {role.discipline && (
+                            <span className={`text-[9px] px-1.5 py-0.2 rounded border font-mono ${
+                              role.discipline === '理工核心'
+                                ? 'bg-blue-950/80 text-blue-300 border-blue-800'
+                                : role.discipline === '商管/經濟' || role.discipline === '商管/供應鏈'
+                                ? 'bg-amber-950/80 text-amber-300 border-amber-800'
+                                : role.discipline === '文院/外語'
+                                ? 'bg-purple-950/80 text-purple-300 border-purple-800'
+                                : 'bg-rose-950/80 text-rose-300 border-rose-800'
+                            }`}>
+                              {role.discipline}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-400 mb-2 leading-relaxed">
+                          {role.description}
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {role.requiredSkills.map((skill, sIdx) => (
+                            <span
+                              key={sIdx}
+                              className="px-1.5 py-0.5 bg-slate-800 text-emerald-300 text-[10px] rounded border border-slate-700"
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                      <p className="text-[11px] text-slate-400 mb-2 leading-relaxed">
-                        {role.description}
-                      </p>
-                      <div className="flex flex-wrap gap-1">
-                        {role.requiredSkills.map((skill, sIdx) => (
-                          <span
-                            key={sIdx}
-                            className="px-1.5 py-0.5 bg-slate-800 text-emerald-300 text-[10px] rounded border border-slate-700"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

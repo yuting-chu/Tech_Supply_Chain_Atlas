@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AtlasNode, ShockSimulationResponse } from '../../types/atlas';
+import { formatNodeNames } from '../../utils/formatters';
 import {
   Zap,
   X,
@@ -86,11 +87,14 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                 onChange={(e) => setSelectedNodeId(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-rose-500"
               >
-                {nodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    [L{n.layer_id}] {n.name_zh}
-                  </option>
-                ))}
+                {nodes.map((n) => {
+                  const names = formatNodeNames(n);
+                  return (
+                    <option key={n.id} value={n.id}>
+                      [L{n.layer_id}] {names.zhName} {names.enShort ? `(${names.enShort})` : ''} | {n.name_en}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -175,30 +179,36 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                   各階下游受損企業明細 (依受損幅度排序)
                 </h3>
                 <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {activeSimulation.affected_nodes.map((node) => (
-                    <div
-                      key={node.node_id}
-                      className="p-2.5 bg-slate-950/60 border border-slate-800 rounded-lg flex items-center justify-between text-xs"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                            node.is_trigger
-                              ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                              : 'bg-slate-800 text-slate-400'
-                          }`}
-                        >
-                          {node.is_trigger ? '衝擊源' : `Tier ${node.depth}`}
-                        </span>
-                        <div>
-                          <span className="font-semibold text-slate-200">
-                            {node.name_zh}
+                  {activeSimulation.affected_nodes.map((node) => {
+                    const nNames = formatNodeNames(node);
+                    return (
+                      <div
+                        key={node.node_id}
+                        className="p-2.5 bg-slate-950/60 border border-slate-800 rounded-lg flex items-center justify-between text-xs"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                              node.is_trigger
+                                ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                                : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {node.is_trigger ? '衝擊源' : `Tier ${node.depth}`}
                           </span>
-                          <span className="text-[10px] text-slate-500 ml-2">
-                            L{node.layer_id} · 交期落後 {node.cumulative_lead_time_days} 天
-                          </span>
+                          <div>
+                            <div className="font-semibold text-slate-200 flex items-center gap-1.5 flex-wrap">
+                              <span>{nNames.zhName}</span>
+                              {nNames.enShort && (
+                                <span className="text-[11px] text-sky-400 font-mono">({nNames.enShort})</span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-500">
+                              {node.name_en && <span className="mr-1.5 text-slate-400 font-normal">{node.name_en} ·</span>}
+                              L{node.layer_id} · 交期落後 {node.cumulative_lead_time_days} 天
+                            </div>
+                          </div>
                         </div>
-                      </div>
                       <div className="flex items-center gap-3 font-mono">
                         <span className="text-rose-400 font-bold">
                           -{node.severity_pct}%
@@ -210,7 +220,8 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                         )}
                       </div>
                     </div>
-                  ))}
+                  );
+                })}
                 </div>
               </div>
             </>

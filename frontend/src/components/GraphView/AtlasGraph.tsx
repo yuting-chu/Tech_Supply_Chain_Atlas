@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { AtlasNode, AtlasEdge, AffectedNode, InvestorFilter } from '../../types/atlas';
 import { INVESTOR_PROFILES } from '../../data/investorData';
+import { MajorCategory, getMajorRoleLabel } from '../../data/careerData';
+import { formatNodeNames } from '../../utils/formatters';
 
 interface AtlasGraphProps {
   nodes: AtlasNode[];
@@ -10,6 +12,7 @@ interface AtlasGraphProps {
   onSelectNode: (node: AtlasNode | null) => void;
   shockMap?: Record<string, AffectedNode>;
   isCareerMode?: boolean;
+  selectedMajor?: MajorCategory | 'ALL';
   isInvestorMode?: boolean;
   investorFilter?: InvestorFilter;
 }
@@ -44,6 +47,7 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
   onSelectNode,
   shockMap = {},
   isCareerMode = false,
+  selectedMajor = 'ALL',
   isInvestorMode = false,
   investorFilter = 'ALL',
 }) => {
@@ -82,7 +86,7 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
       const lid = Number(layerKey);
       const list = layerGroups[lid];
       const startY = 90;
-      const gapY = 82;
+      const gapY = 94;
       list.forEach((node, idx) => {
         posMap[node.id] = {
           x: LAYER_X_MAP[lid] || 500,
@@ -229,7 +233,7 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
                 x1={x}
                 y1={40}
                 x2={x}
-                y2={900}
+                y2={1300}
                 stroke="#1E293B"
                 strokeDasharray="4 4"
               />
@@ -319,14 +323,30 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
             (investorFilter === 'CUSTOMER_CONCENTRATION' && Boolean(invProfile?.highConcentrationCustomer)) ||
             (investorFilter === 'GEOPOLITICAL_RISK' && Boolean(invProfile?.geopoliticalStatus && invProfile.geopoliticalStatus !== 'CLEAN'));
 
-          const isDimmed = (selectedNode && !isConnected && !isShocked) || (isInvestorMode && !matchesInvestorFilter);
+          // 求職者維度過濾：判斷該企業是否招募選定科系
+          const nodeHiringMajors = node.metadata?.hiring_majors as string[] | undefined;
+          const matchesCareerMajor =
+            !isCareerMode ||
+            selectedMajor === 'ALL' ||
+            Boolean(nodeHiringMajors?.includes(selectedMajor));
+
+          const isDimmed =
+            (selectedNode && !isConnected && !isShocked) ||
+            (isInvestorMode && !matchesInvestorFilter) ||
+            (isCareerMode && selectedMajor !== 'ALL' && !matchesCareerMajor);
 
           const color = isShocked
             ? shockInfo.is_trigger
               ? '#EF4444'
               : '#F97316'
-            : isInvestorMode && !matchesInvestorFilter
-            ? '#334155'
+            : isInvestorMode
+            ? matchesInvestorFilter
+              ? '#F59E0B'
+              : '#334155'
+            : isCareerMode && selectedMajor !== 'ALL'
+            ? matchesCareerMajor
+              ? '#10B981'
+              : '#334155'
             : LAYER_COLORS[node.layer_id] || '#94A3B8';
 
           return (
@@ -340,6 +360,16 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
               className="cursor-pointer"
               opacity={isDimmed ? 0.25 : 1}
             >
+              {/* 原生雙語浮動提示 */}
+              {(() => {
+                const names = formatNodeNames(node);
+                return (
+                  <title>{`${names.zhName} (${names.enShort})\n${node.name_en}\nL${node.layer_id} · 市佔 ${node.global_market_share_pct}%\n${
+                    isCareerMode && nodeHiringMajors ? `招募專長: ${nodeHiringMajors.join(', ')}` : ''
+                  }`}</title>
+                );
+              })()}
+
               {/* 外圈衝擊/選中光暈 */}
               {isShocked && (
                 <circle
@@ -362,6 +392,18 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
                   strokeDasharray="4 2"
                   className="animate-spin"
                   style={{ animationDuration: '8s' }}
+                />
+              )}
+
+              {/* 求職者模式匹配專長節點光環 */}
+              {isCareerMode && selectedMajor !== 'ALL' && matchesCareerMajor && !isSelected && !isShocked && (
+                <circle
+                  r="28"
+                  fill="none"
+                  stroke="#10B981"
+                  strokeWidth="1.5"
+                  strokeDasharray="3 2"
+                  opacity={0.8}
                 />
               )}
 
@@ -408,38 +450,79 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
                 />
               )}
 
-              {/* 節點文字標籤 */}
-              <text
-                y="34"
-                textAnchor="middle"
-                fill={isSelected || isShocked ? '#F8FAFC' : '#CBD5E1'}
-                fontSize="11"
-                fontWeight={isSelected || isShocked ? 'bold' : 'normal'}
-                className="select-none pointer-events-none"
-              >
-                {node.name_zh.split(' ')[0]}
-              </text>
-              <text
-                y="46"
-                textAnchor="middle"
-                fill={isCareerMode ? '#34D399' : isInvestorMode ? '#FBBF24' : '#64748B'}
-                fontSize="9"
-                fontWeight={isCareerMode || isInvestorMode ? 'bold' : 'normal'}
-                className="select-none pointer-events-none font-mono"
-              >
-                {isCareerMode
-                  ? node.layer_id === 1 ? '材料化學'
-                  : node.layer_id === 2 ? '設備/光學FAE'
-                  : node.layer_id === 3 ? 'EDA/IP演算法'
-                  : node.layer_id === 4 ? 'IC架構/RTL'
-                  : node.layer_id === 5 ? '製程整合/良率'
-                  : node.layer_id === 6 ? '先進封裝/載板'
-                  : node.layer_id === 7 ? '熱流散熱/電源'
-                  : '系統架構/組裝'
-                  : isInvestorMode
-                  ? invProfile?.grossMarginPct ? `毛利 ${invProfile.grossMarginPct}%` : `市佔 ${node.global_market_share_pct}%`
-                  : `市佔 ${node.global_market_share_pct}%`}
-              </text>
+              {/* 節點文字標籤：中文 + 英文 + 指標三行呈現 */}
+              {(() => {
+                const names = formatNodeNames(node);
+                
+                // 動態求職標籤計算
+                let careerTag = '';
+                if (isCareerMode) {
+                  if (selectedMajor === 'ALL') {
+                    const cnt = nodeHiringMajors?.length || 0;
+                    careerTag = cnt > 0 ? `招募 ${cnt} 領域` : '專業招募中';
+                  } else if (matchesCareerMajor) {
+                    careerTag = getMajorRoleLabel(selectedMajor, node.layer_id);
+                  } else {
+                    careerTag = '無本科職缺';
+                  }
+                }
+
+                return (
+                  <>
+                    {/* Line 1: 中文名稱 */}
+                    <text
+                      y="32"
+                      textAnchor="middle"
+                      fill={isSelected || isShocked ? '#F8FAFC' : '#CBD5E1'}
+                      fontSize="11"
+                      fontWeight={isSelected || isShocked ? 'bold' : '600'}
+                      className="select-none pointer-events-none"
+                    >
+                      {names.zhName}
+                    </text>
+
+                    {/* Line 2: 英文簡稱/品牌名 */}
+                    <text
+                      y="44"
+                      textAnchor="middle"
+                      fill={isSelected || isShocked ? '#93C5FD' : '#7DD3FC'}
+                      fontSize="10"
+                      fontWeight="500"
+                      className="select-none pointer-events-none font-mono"
+                    >
+                      {names.enShort}
+                    </text>
+
+                    {/* Line 3: 狀態/職務/指標標籤 */}
+                    <text
+                      y="56"
+                      textAnchor="middle"
+                      fill={
+                        isCareerMode
+                          ? matchesCareerMajor
+                            ? '#34D399'
+                            : '#64748B'
+                          : isInvestorMode
+                          ? matchesInvestorFilter
+                            ? '#FBBF24'
+                            : '#64748B'
+                          : '#64748B'
+                      }
+                      fontSize="9"
+                      fontWeight={isCareerMode || isInvestorMode ? 'bold' : 'normal'}
+                      className="select-none pointer-events-none font-mono"
+                    >
+                      {isCareerMode
+                        ? careerTag
+                        : isInvestorMode
+                        ? invProfile?.grossMarginPct
+                          ? `毛利 ${invProfile.grossMarginPct}%`
+                          : `市佔 ${node.global_market_share_pct}%`
+                        : `市佔 ${node.global_market_share_pct}%`}
+                    </text>
+                  </>
+                );
+              })()}
             </g>
           );
         })}

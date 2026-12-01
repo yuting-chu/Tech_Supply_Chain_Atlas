@@ -75,9 +75,14 @@ export const LayerNav: React.FC<LayerNavProps> = ({
                   >
                     {layer.code}
                   </span>
-                  <span className="text-xs font-semibold text-slate-200">
-                    {layer.name_zh}
-                  </span>
+                  <div className="flex flex-col">
+                    <span className="text-xs font-semibold text-slate-200">
+                      {layer.name_zh}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {layer.name_en}
+                    </span>
+                  </div>
                 </div>
                 {isSelected && <Check className="w-4 h-4 text-emerald-400" />}
               </div>

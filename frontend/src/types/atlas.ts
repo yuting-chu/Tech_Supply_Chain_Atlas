@@ -54,6 +54,8 @@ export interface AtlasEdge {
 export interface AffectedNode {
   node_id: string;
   name_zh: string;
+  name_en?: string;
+  short_en?: string;
   layer_id: number;
   severity_pct: number;
   depth: number;
@@ -62,6 +64,7 @@ export interface AffectedNode {
   path: string[];
   market_cap_bil?: number;
   est_value_loss_bil?: number;
+  metadata?: Record<string, any>;
 }
 
 export interface ShockSimulationResponse {

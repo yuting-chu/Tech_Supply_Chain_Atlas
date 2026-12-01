@@ -73,16 +73,20 @@ def simulate_supply_shock(
 
     # 3. 網絡波前廣度優先傳導 (Wavefront Propagation with Attenuation)
     # impact_map[node_id] = { severity_pct, depth, cumulative_lead_time, bottleneck_trace }
+    trigger_meta = nodes_data[trigger_node_id].get("metadata") or {}
     impact_map: Dict[str, Dict[str, Any]] = {
         trigger_node_id: {
             "node_id": trigger_node_id,
             "name_zh": nodes_data[trigger_node_id]["name_zh"],
+            "name_en": nodes_data[trigger_node_id]["name_en"],
+            "short_en": trigger_meta.get("short_en", ""),
             "layer_id": nodes_data[trigger_node_id]["layer_id"],
             "severity_pct": round(shock_magnitude_pct, 2),
             "depth": 0,
             "cumulative_lead_time_days": 0,
             "is_trigger": True,
             "path": [trigger_node_id],
+            "metadata": trigger_meta,
         }
     }
 
@@ -127,15 +131,19 @@ def simulate_supply_shock(
 
             # 若該下游節點尚未受衝擊，或新路徑造成更嚴重的受損
             if target_id not in impact_map or propagated_severity > impact_map[target_id]["severity_pct"]:
+                t_meta = target_node.get("metadata") or {}
                 impact_map[target_id] = {
                     "node_id": target_id,
                     "name_zh": target_node["name_zh"],
+                    "name_en": target_node["name_en"],
+                    "short_en": t_meta.get("short_en", ""),
                     "layer_id": target_node["layer_id"],
                     "severity_pct": round(propagated_severity, 2),
                     "depth": depth + 1,
                     "cumulative_lead_time_days": total_edge_lead_time,
                     "is_trigger": False,
                     "path": new_path,
+                    "metadata": t_meta,
                 }
                 queue.append((target_id, propagated_severity, depth + 1, total_edge_lead_time, new_path))
 
@@ -181,7 +189,7 @@ def calculate_systemic_risk_index() -> List[Dict[str, Any]]:
     """
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT node_id, name_zh, layer_id FROM nodes")
+    cursor.execute("SELECT node_id, name_zh, name_en, layer_id FROM nodes")
     all_nodes = [dict(row) for row in cursor.fetchall()]
     conn.close()
 
@@ -192,6 +200,7 @@ def calculate_systemic_risk_index() -> List[Dict[str, Any]]:
             risk_rankings.append({
                 "node_id": n["node_id"],
                 "name_zh": n["name_zh"],
+                "name_en": n["name_en"],
                 "layer_id": n["layer_id"],
                 "downstream_affected_count": res["affected_count"] - 1,
                 "systemic_value_loss_bil": res["total_estimated_value_loss_bil"],

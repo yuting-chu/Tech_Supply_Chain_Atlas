@@ -19,6 +19,14 @@ EDGES_PATH = BASE_DIR / "data" / "seed" / "sample_edges.json"
 def init_database():
     print(f"[+] Initializing database at: {DB_PATH}")
     
+    # 確保資料庫全新重構，杜絕歷史殘留髒資料 (Clean Re-initialization)
+    if DB_PATH.exists():
+        try:
+            DB_PATH.unlink()
+            print("[+] Removed existing database file for 100% clean re-initialization.")
+        except Exception as e:
+            print(f"[!] Note: Could not unlink db file directly ({e}), will recreate tables.")
+
     # 轉換 PostgreSQL 相容的 schema 語法為 SQLite 相容
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
         schema_sql = f.read()
@@ -90,10 +98,33 @@ def init_database():
         sub_row = cursor.fetchone()
         subsector_id = sub_row[0] if sub_row else None
 
+        company_id = None
+        if n["node_type"] == "COMPANY":
+            meta = n.get("metadata", {})
+            cursor.execute(
+                """
+                INSERT OR REPLACE INTO companies (company_id, ticker, name_zh, name_en, headquarters_country, market_cap_usd_bil, primary_subsector_id)
+                VALUES (
+                    (SELECT company_id FROM companies WHERE ticker = ? AND ticker IS NOT NULL),
+                    ?, ?, ?, ?, ?, ?
+                )
+                """,
+                (
+                    meta.get("ticker"),
+                    meta.get("ticker"),
+                    n["name_zh"],
+                    n["name_en"],
+                    meta.get("country", "TW"),
+                    meta.get("market_cap_bil"),
+                    subsector_id,
+                ),
+            )
+            company_id = cursor.lastrowid
+
         cursor.execute(
             """
-            INSERT OR REPLACE INTO nodes (node_id, node_type, name_zh, name_en, layer_id, subsector_id, elasticity_score, global_market_share_pct, metadata)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT OR REPLACE INTO nodes (node_id, node_type, name_zh, name_en, layer_id, subsector_id, company_id, elasticity_score, global_market_share_pct, metadata)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 n["node_id"],
@@ -102,6 +133,7 @@ def init_database():
                 n["name_en"],
                 n["layer_id"],
                 subsector_id,
+                company_id,
                 n["elasticity_score"],
                 n["global_market_share_pct"],
                 json.dumps(n.get("metadata", {})),
@@ -141,6 +173,8 @@ def init_database():
     cnt_layers = cursor.fetchone()[0]
     cursor.execute("SELECT count(*) FROM subsectors")
     cnt_sub = cursor.fetchone()[0]
+    cursor.execute("SELECT count(*) FROM companies")
+    cnt_comp = cursor.fetchone()[0]
     cursor.execute("SELECT count(*) FROM nodes")
     cnt_nodes = cursor.fetchone()[0]
     cursor.execute("SELECT count(*) FROM edges")
@@ -149,6 +183,7 @@ def init_database():
     print("\n--- [自我驗證結果] ---")
     print(f"Total Layers:     {cnt_layers}")
     print(f"Total Subsectors: {cnt_sub}")
+    print(f"Total Companies:  {cnt_comp}")
     print(f"Total Nodes:      {cnt_nodes}")
     print(f"Total Edges:      {cnt_edges}")
     print("Database validation PASSED successfully.\n")

@@ -8,7 +8,24 @@
     "subsector_code": "L1_SILICON_WAFER",
     "elasticity_score": 0.15,
     "global_market_share_pct": 31.0,
-    "metadata": { "ticker": "4063.T", "country": "JP", "market_cap_bil": 75.2, "role": "全球第一大 12 吋矽晶圓廠" }
+    "metadata": {
+      "ticker": "4063.T",
+      "country": "JP",
+      "market_cap_bil": 75.2,
+      "role": "全球第一大 12 吋矽晶圓廠",
+      "short_en": "Shin-Etsu",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "高純度矽原料全球採購經理 (Raw Materials Procurement)",
+        "大宗化學品與能源期貨避險分析師 (Commodities Hedging Analyst)",
+        "12 吋單晶矽錠長晶製程研發工程師 (Crystal Growth Engineer)"
+      ]
+    }
   },
   {
     "node_id": "COMP_SUMCO",
@@ -17,9 +34,24 @@
     "name_en": "SUMCO Corporation",
     "layer_id": 1,
     "subsector_code": "L1_SILICON_WAFER",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 24.0,
-    "metadata": { "ticker": "3436.T", "country": "JP", "market_cap_bil": 6.1, "role": "全球第二大矽晶圓廠，台勝科母公司" }
+    "metadata": {
+      "ticker": "3436.T",
+      "country": "JP",
+      "market_cap_bil": 6.1,
+      "role": "全球第二大矽晶圓廠，台勝科母公司",
+      "short_en": "SUMCO",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "矽晶圓品質與良率工程師 (Wafer Quality Engineer)",
+        "半導體晶圓全球運籌物流管理師 (Global Logistics Specialist)"
+      ]
+    }
   },
   {
     "node_id": "COMP_GLOBALWAFERS",
@@ -30,18 +62,50 @@
     "subsector_code": "L1_SILICON_WAFER",
     "elasticity_score": 0.25,
     "global_market_share_pct": 17.5,
-    "metadata": { "ticker": "6488.TW", "country": "TW", "market_cap_bil": 6.8, "role": "全球第三大矽晶圓廠，跨歐美亞三地佈局" }
+    "metadata": {
+      "ticker": "6488.TW",
+      "country": "TW",
+      "market_cap_bil": 6.8,
+      "role": "全球第三大矽晶圓廠，跨歐美亞三地佈局",
+      "short_en": "GlobalWafers",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "跨國跨洲併購與投資人關係分析師 (M&A & IR Financial Analyst)",
+        "全球長約 (LTA) 商務談判經理 (Commercial Contract Manager)",
+        "化合物半導體 (SiC/GaN) 材料工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_JSR",
     "node_type": "COMPANY",
-    "name_zh": "JSR (日本合成橡膠)",
+    "name_zh": "日本合成橡膠 (JSR)",
     "name_en": "JSR Corporation",
     "layer_id": 1,
     "subsector_code": "L1_PHOTORESIST",
     "elasticity_score": 0.08,
     "global_market_share_pct": 32.0,
-    "metadata": { "ticker": "4185.T", "country": "JP", "market_cap_bil": 6.2, "role": "EUV/ArF 極紫外線高階光阻劑龍頭 (日本官民基金 JIC 收購)" }
+    "metadata": {
+      "ticker": "4185.T",
+      "country": "JP",
+      "market_cap_bil": 6.2,
+      "role": "EUV/ArF 極紫外線高階光阻劑龍頭 (日本官民基金 JIC 收購)",
+      "short_en": "JSR",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "LAW_TRADE_COMPLIANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "EUV 光阻化學合成研發工程師 (Photoresist Synthesis Chemist)",
+        "日本外匯與外貿法出口合規分析師 (Trade Compliance Analyst)"
+      ]
+    }
   },
   {
     "node_id": "COMP_TOK",
@@ -52,7 +116,24 @@
     "subsector_code": "L1_PHOTORESIST",
     "elasticity_score": 0.12,
     "global_market_share_pct": 25.0,
-    "metadata": { "ticker": "4186.T", "country": "JP", "market_cap_bil": 4.5, "role": "先進製程 EUV 光阻劑與晶圓級封裝材料" }
+    "metadata": {
+      "ticker": "4186.T",
+      "country": "JP",
+      "market_cap_bil": 4.5,
+      "role": "先進製程 EUV 光阻劑與晶圓級封裝材料",
+      "short_en": "TOK",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "化學合成研發工程師 (R&D Chemist)",
+        "原物料採購經理 (Raw Materials Procurement)",
+        "期貨避險與成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_STELLA_CHEMIFA",
@@ -63,7 +144,24 @@
     "subsector_code": "L1_SPECIALTY_GASES",
     "elasticity_score": 0.05,
     "global_market_share_pct": 70.0,
-    "metadata": { "ticker": "4109.T", "country": "JP", "market_cap_bil": 0.45, "role": "12N 超高純度氟化氫 (蝕刻/清洗關鍵) 全球壟斷" }
+    "metadata": {
+      "ticker": "4109.T",
+      "country": "JP",
+      "market_cap_bil": 0.45,
+      "role": "12N 超高純度氟化氫 (蝕刻/清洗關鍵) 全球壟斷",
+      "short_en": "Stella Chemifa",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "化學合成研發工程師 (R&D Chemist)",
+        "原物料採購經理 (Raw Materials Procurement)",
+        "期貨避險與成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_DUPONT",
@@ -74,7 +172,24 @@
     "subsector_code": "L1_PHOTORESIST",
     "elasticity_score": 0.25,
     "global_market_share_pct": 15.0,
-    "metadata": { "ticker": "DD", "country": "US", "market_cap_bil": 35.0, "role": "化學機械研磨 CMP 研磨液與墊片、高階光阻" }
+    "metadata": {
+      "ticker": "DD",
+      "country": "US",
+      "market_cap_bil": 35.0,
+      "role": "化學機械研磨 CMP 研磨液與墊片、高階光阻",
+      "short_en": "DuPont",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "化學合成研發工程師 (R&D Chemist)",
+        "原物料採購經理 (Raw Materials Procurement)",
+        "期貨避險與成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_LINDE",
@@ -85,7 +200,22 @@
     "subsector_code": "L1_SPECIALTY_GASES",
     "elasticity_score": 0.25,
     "global_market_share_pct": 33.0,
-    "metadata": { "ticker": "LIN", "country": "US", "market_cap_bil": 215.0, "role": "全球第一大工業與半導體特種氣體供應商" }
+    "metadata": {
+      "ticker": "LIN",
+      "country": "US",
+      "market_cap_bil": 215.0,
+      "role": "全球第一大工業與半導體特種氣體供應商",
+      "short_en": "Linde",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "半導體特氣長期供氣合約定價模型師 (Gas Supply Pricing Modeler)",
+        "晶圓廠在地化氣體工廠營運主管 (On-Site Plant Operations Manager)"
+      ]
+    }
   },
   {
     "node_id": "COMP_AIR_LIQUIDE",
@@ -96,7 +226,24 @@
     "subsector_code": "L1_SPECIALTY_GASES",
     "elasticity_score": 0.25,
     "global_market_share_pct": 28.0,
-    "metadata": { "ticker": "AI.PA", "country": "FR", "market_cap_bil": 98.0, "role": "歐洲半導體特氣與載氣巨頭" }
+    "metadata": {
+      "ticker": "AI.PA",
+      "country": "FR",
+      "market_cap_bil": 98.0,
+      "role": "歐洲半導體特氣與載氣巨頭",
+      "short_en": "Air Liquide",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "化學合成研發工程師 (R&D Chemist)",
+        "原物料採購經理 (Raw Materials Procurement)",
+        "期貨避險與成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_ASML",
@@ -107,7 +254,27 @@
     "subsector_code": "L2_LITHOGRAPHY",
     "elasticity_score": 0.02,
     "global_market_share_pct": 85.0,
-    "metadata": { "ticker": "ASML.AS", "country": "NL", "market_cap_bil": 380.0, "role": "全球唯一 EUV (極紫外線) 微影機製造商" }
+    "metadata": {
+      "ticker": "ASML.AS",
+      "country": "NL",
+      "market_cap_bil": 380.0,
+      "role": "全球唯一 EUV (極紫外線) 微影機製造商",
+      "short_en": "ASML",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "國際出口管制與地緣政治合規律師 (Global Export Control Counsel)",
+        "跨國技術文件與訓練本地化專員 (Technical Localization & Training Specialist)",
+        "全球供應商策略開發經理 (Strategic Sourcing Manager)",
+        "EUV 光學與精密機構客戶支援應用工程師 (CS / FAE)"
+      ]
+    }
   },
   {
     "node_id": "COMP_CARL_ZEISS",
@@ -118,7 +285,26 @@
     "subsector_code": "L2_OPTICAL_SUBSYSTEMS",
     "elasticity_score": 0.01,
     "global_market_share_pct": 100.0,
-    "metadata": { "ticker": "PRIVATE", "country": "DE", "market_cap_bil": 25.0, "role": "ASML 微影機反射鏡系統 100% 獨家光學供貨商" }
+    "metadata": {
+      "ticker": "PRIVATE",
+      "country": "DE",
+      "market_cap_bil": 25.0,
+      "role": "ASML 微影機反射鏡系統 100% 獨家光學供貨商",
+      "short_en": "Carl Zeiss SMT",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "設備客戶應用工程師 (FAE)",
+        "國際出口管制合規法務",
+        "跨國技術公關與文件專員"
+      ]
+    }
   },
   {
     "node_id": "COMP_APPLIED_MATERIALS",
@@ -129,7 +315,24 @@
     "subsector_code": "L2_ETCH_DEPOSITION",
     "elasticity_score": 0.15,
     "global_market_share_pct": 22.0,
-    "metadata": { "ticker": "AMAT", "country": "US", "market_cap_bil": 172.0, "role": "全球最大半導體薄膜沉積、CMP 與離子植入設備商" }
+    "metadata": {
+      "ticker": "AMAT",
+      "country": "US",
+      "market_cap_bil": 172.0,
+      "role": "全球最大半導體薄膜沉積、CMP 與離子植入設備商",
+      "short_en": "Applied Materials",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "半導體薄膜沉積/蝕刻客戶技術支援經理 (Key Account Technical Manager)",
+        "晶圓廠資本支出預測與備品定價分析師 (Spares Pricing & CapEx Analyst)",
+        "化學機械研磨 (CMP) 應用製程工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_LAM_RESEARCH",
@@ -140,7 +343,24 @@
     "subsector_code": "L2_ETCH_DEPOSITION",
     "elasticity_score": 0.15,
     "global_market_share_pct": 26.0,
-    "metadata": { "ticker": "LRCX", "country": "US", "market_cap_bil": 108.0, "role": "高深寬比電漿蝕刻機全球龍頭 (特別於 3D NAND/先進邏輯)" }
+    "metadata": {
+      "ticker": "LRCX",
+      "country": "US",
+      "market_cap_bil": 108.0,
+      "role": "高深寬比電漿蝕刻機全球龍頭 (特別於 3D NAND/先進邏輯)",
+      "short_en": "Lam Research",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "CHEMISTRY",
+        "LIBERAL_ARTS_COMMS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "美商跨文化組織發展與人資專員 (Intercultural HR Partner)",
+        "電漿蝕刻機台裝機與客戶驗證工程師 (Field Service Engineer)",
+        "亞太供應鏈零組件採購經理 (Regional Sourcing Manager)"
+      ]
+    }
   },
   {
     "node_id": "COMP_TOKYO_ELECTRON",
@@ -151,7 +371,24 @@
     "subsector_code": "L2_ETCH_DEPOSITION",
     "elasticity_score": 0.08,
     "global_market_share_pct": 88.0,
-    "metadata": { "ticker": "8035.T", "country": "JP", "market_cap_bil": 88.0, "role": "塗布顯影機 (Coater/Developer) 全球壟斷龍頭" }
+    "metadata": {
+      "ticker": "8035.T",
+      "country": "JP",
+      "market_cap_bil": 88.0,
+      "role": "塗布顯影機 (Coater/Developer) 全球壟斷龍頭",
+      "short_en": "TEL",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "LIBERAL_ARTS_COMMS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "日語跨國技術專案協調師 (Bilingual Technical Coordinator)",
+        "塗布顯影機 (Coater/Developer) 製程應用工程師",
+        "設備關鍵耗材全球庫存調度專員 (Parts Logistics Planner)"
+      ]
+    }
   },
   {
     "node_id": "COMP_KLA",
@@ -160,9 +397,24 @@
     "name_en": "KLA Corporation",
     "layer_id": 2,
     "subsector_code": "L2_METROLOGY_INSPECTION",
-    "elasticity_score": 0.10,
+    "elasticity_score": 0.1,
     "global_market_share_pct": 55.0,
-    "metadata": { "ticker": "KLAC", "country": "US", "market_cap_bil": 96.0, "role": "晶圓光學缺陷檢測與量測控制絕對龍頭" }
+    "metadata": {
+      "ticker": "KLAC",
+      "country": "US",
+      "market_cap_bil": 96.0,
+      "role": "晶圓光學缺陷檢測與量測控制絕對龍頭",
+      "short_en": "KLA",
+      "hiring_majors": [
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "晶圓缺陷檢測演算法應用工程師 (Optical Inspection FAE)",
+        "客戶投資報酬率 (ROI) 與良率經濟學分析師 (Yield Economics Analyst)"
+      ]
+    }
   },
   {
     "node_id": "COMP_LASERTEC",
@@ -173,7 +425,26 @@
     "subsector_code": "L2_METROLOGY_INSPECTION",
     "elasticity_score": 0.01,
     "global_market_share_pct": 100.0,
-    "metadata": { "ticker": "6920.T", "country": "JP", "market_cap_bil": 18.5, "role": "EUV Blank 光罩內部缺陷檢測機全球 100% 獨家" }
+    "metadata": {
+      "ticker": "6920.T",
+      "country": "JP",
+      "market_cap_bil": 18.5,
+      "role": "EUV Blank 光罩內部缺陷檢測機全球 100% 獨家",
+      "short_en": "Lasertec",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "設備客戶應用工程師 (FAE)",
+        "國際出口管制合規法務",
+        "跨國技術公關與文件專員"
+      ]
+    }
   },
   {
     "node_id": "COMP_SCREEN",
@@ -182,9 +453,28 @@
     "name_en": "SCREEN Holdings Co., Ltd.",
     "layer_id": 2,
     "subsector_code": "L2_CLEANING_ION_IMPLANT",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 45.0,
-    "metadata": { "ticker": "7735.T", "country": "JP", "market_cap_bil": 8.2, "role": "單晶圓濕法清洗設備 (Wet Cleaning) 市佔第一" }
+    "metadata": {
+      "ticker": "7735.T",
+      "country": "JP",
+      "market_cap_bil": 8.2,
+      "role": "單晶圓濕法清洗設備 (Wet Cleaning) 市佔第一",
+      "short_en": "SCREEN",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "設備客戶應用工程師 (FAE)",
+        "國際出口管制合規法務",
+        "跨國技術公關與文件專員"
+      ]
+    }
   },
   {
     "node_id": "COMP_NIKON",
@@ -193,9 +483,28 @@
     "name_en": "Nikon Corporation",
     "layer_id": 2,
     "subsector_code": "L2_LITHOGRAPHY",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 10.0,
-    "metadata": { "ticker": "7731.T", "country": "JP", "market_cap_bil": 3.8, "role": "DUV 浸潤式微影機製造商 (成熟與部分先進)" }
+    "metadata": {
+      "ticker": "7731.T",
+      "country": "JP",
+      "market_cap_bil": 3.8,
+      "role": "DUV 浸潤式微影機製造商 (成熟與部分先進)",
+      "short_en": "Nikon",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "設備客戶應用工程師 (FAE)",
+        "國際出口管制合規法務",
+        "跨國技術公關與文件專員"
+      ]
+    }
   },
   {
     "node_id": "COMP_SYNOPSYS",
@@ -204,9 +513,25 @@
     "name_en": "Synopsys, Inc.",
     "layer_id": 3,
     "subsector_code": "L3_EDA_SOFTWARE",
-    "elasticity_score": 0.10,
+    "elasticity_score": 0.1,
     "global_market_share_pct": 36.0,
-    "metadata": { "ticker": "SNPS", "country": "US", "market_cap_bil": 85.0, "role": "全球第一大 EDA 軟體與第二大 IP 供應商" }
+    "metadata": {
+      "ticker": "SNPS",
+      "country": "US",
+      "market_cap_bil": 85.0,
+      "role": "全球第一大 EDA 軟體與第二大 IP 供應商",
+      "short_en": "Synopsys",
+      "hiring_majors": [
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "半導體軟體授權與專利授權合約律師 (Software Licensing & IP Counsel)",
+        "EDA 核心佈局佈線圖論最佳化演算法研發 (EDA Algorithm R&D)",
+        "晶圓代工合作夥伴軟體授權定價分析師 (Foundry Alliance Pricing Analyst)"
+      ]
+    }
   },
   {
     "node_id": "COMP_CADENCE",
@@ -215,9 +540,25 @@
     "name_en": "Cadence Design Systems, Inc.",
     "layer_id": 3,
     "subsector_code": "L3_EDA_SOFTWARE",
-    "elasticity_score": 0.10,
+    "elasticity_score": 0.1,
     "global_market_share_pct": 32.0,
-    "metadata": { "ticker": "CDNS", "country": "US", "market_cap_bil": 78.0, "role": "類比設計、客製化數位實現與系統驗證 EDA 龍頭" }
+    "metadata": {
+      "ticker": "CDNS",
+      "country": "US",
+      "market_cap_bil": 78.0,
+      "role": "類比設計、客製化數位實現與系統驗證 EDA 龍頭",
+      "short_en": "Cadence",
+      "hiring_majors": [
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "EDA 數位實現技術業務經理 (Technical Sales Account Manager)",
+        "跨國智財侵權訴訟與專利合規專家 (Patent Compliance Specialist)",
+        "高速類比電路模擬引擎工程師 (Spectre Simulation R&D)"
+      ]
+    }
   },
   {
     "node_id": "COMP_SIEMENS_EDA",
@@ -226,9 +567,25 @@
     "name_en": "Siemens EDA (Mentor Graphics)",
     "layer_id": 3,
     "subsector_code": "L3_EDA_SOFTWARE",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 16.0,
-    "metadata": { "ticker": "SIE.DE", "country": "DE", "market_cap_bil": 150.0, "role": "Calibre 實體驗證標準簽核工具" }
+    "metadata": {
+      "ticker": "SIE.DE",
+      "country": "DE",
+      "market_cap_bil": 150.0,
+      "role": "Calibre 實體驗證標準簽核工具",
+      "short_en": "Siemens EDA",
+      "hiring_majors": [
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "EDA 核心演算法工程師",
+        "矽智財專利池法務 (IP Patent Counsel)",
+        "授權版稅估值分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_ARM",
@@ -239,7 +596,25 @@
     "subsector_code": "L3_IP_CORES",
     "elasticity_score": 0.05,
     "global_market_share_pct": 99.0,
-    "metadata": { "ticker": "ARM", "country": "UK", "market_cap_bil": 142.0, "role": "全球 99% 智慧型手機 CPU 與邊緣運算指令集 IP 獨占" }
+    "metadata": {
+      "ticker": "ARM",
+      "country": "UK",
+      "market_cap_bil": 142.0,
+      "role": "全球 99% 智慧型手機 CPU 與邊緣運算指令集 IP 獨占",
+      "short_en": "ARM",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "矽智財授權版稅計量估值架構師 (IP Royalty & Valuation Modeler)",
+        "處理器架構專利佈局與交叉授權談判法務 (Cross-Licensing Patent Attorney)",
+        "生態系合作夥伴與雲端架構商務拓展經理 (Ecosystem BD Manager)",
+        "Cortex CPU / Immortalis GPU 數位架構驗證工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_EMEMORY",
@@ -250,18 +625,50 @@
     "subsector_code": "L3_IP_CORES",
     "elasticity_score": 0.15,
     "global_market_share_pct": 42.0,
-    "metadata": { "ticker": "3529.TW", "country": "TW", "market_cap_bil": 6.2, "role": "嵌入式非揮發性記憶體 (eNVM) 與安全防偽 PUF IP 龍頭" }
+    "metadata": {
+      "ticker": "3529.TW",
+      "country": "TW",
+      "market_cap_bil": 6.2,
+      "role": "嵌入式非揮發性記憶體 (eNVM) 與安全防偽 PUF IP 龍頭",
+      "short_en": "eMemory",
+      "hiring_majors": [
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "EDA 核心演算法工程師",
+        "矽智財專利池法務 (IP Patent Counsel)",
+        "授權版稅估值分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_ALPHAWAVE",
     "node_type": "COMPANY",
-    "name_zh": "Alphawave Semi",
+    "name_zh": "艾法微半導體 (Alphawave Semi)",
     "name_en": "Alphawave IP Group plc",
     "layer_id": 3,
     "subsector_code": "L3_IP_CORES",
     "elasticity_score": 0.25,
     "global_market_share_pct": 18.0,
-    "metadata": { "ticker": "AWE.L", "country": "UK", "market_cap_bil": 1.2, "role": "超高速 SerDes、PCIe 6.0/7.0 與 UCIe Chiplet 互連 IP" }
+    "metadata": {
+      "ticker": "AWE.L",
+      "country": "UK",
+      "market_cap_bil": 1.2,
+      "role": "超高速 SerDes、PCIe 6.0/7.0 與 UCIe Chiplet 互連 IP",
+      "short_en": "Alphawave Semi",
+      "hiring_majors": [
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "EDA 核心演算法工程師",
+        "矽智財專利池法務 (IP Patent Counsel)",
+        "授權版稅估值分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_NVIDIA",
@@ -270,9 +677,29 @@
     "name_en": "NVIDIA Corporation",
     "layer_id": 4,
     "subsector_code": "L4_AI_ACCELERATOR_GPU",
-    "elasticity_score": 0.10,
+    "elasticity_score": 0.1,
     "global_market_share_pct": 88.0,
-    "metadata": { "ticker": "NVDA", "country": "US", "market_cap_bil": 3200.0, "role": "全球 AI 運算加速卡 (Blackwell/Hopper) 與 CUDA 生態霸主" }
+    "metadata": {
+      "ticker": "NVDA",
+      "country": "US",
+      "market_cap_bil": 3200.0,
+      "role": "全球 AI 運算加速卡 (Blackwell/Hopper) 與 CUDA 生態霸主",
+      "short_en": "NVIDIA",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "AI 算力計量定價與晶圓產能配額規劃師 (Compute Pricing & Capacity Strategist)",
+        "全球供應鏈運籌經理 (Global Supply Manager - CoWoS & HBM)",
+        "美中科技戰半導體出口管制法務 (US Export Control & BIS Counsel)",
+        "全球 AI 開發者生態與技術傳播公關 (Developer Relations & Tech PR)",
+        "Blackwell GPU 核心微架構與 CUDA 運算工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_AMD",
@@ -281,9 +708,25 @@
     "name_en": "Advanced Micro Devices, Inc.",
     "layer_id": 4,
     "subsector_code": "L4_AI_ACCELERATOR_GPU",
-    "elasticity_score": 0.30,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 25.0,
-    "metadata": { "ticker": "AMD", "country": "US", "market_cap_bil": 225.0, "role": "x86 CPU (EPYC) 與 AI 晶片 (MI300X/MI325)" }
+    "metadata": {
+      "ticker": "AMD",
+      "country": "US",
+      "market_cap_bil": 225.0,
+      "role": "x86 CPU (EPYC) 與 AI 晶片 (MI300X/MI325)",
+      "short_en": "AMD",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "資料中心伺服器處理器產品經理 (Server CPU Product Manager)",
+        "晶圓代工產能排程與單位成本分析師 (Wafer Cost & SCM Analyst)",
+        "Instinct GPU 軟體生態系統最佳化工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_BROADCOM",
@@ -294,7 +737,24 @@
     "subsector_code": "L4_NETWORKING_SWITCH",
     "elasticity_score": 0.15,
     "global_market_share_pct": 72.0,
-    "metadata": { "ticker": "AVGO", "country": "US", "market_cap_bil": 790.0, "role": "資料中心交換機晶片 (Tomahawk) 與客製化 AI ASIC 龍頭" }
+    "metadata": {
+      "ticker": "AVGO",
+      "country": "US",
+      "market_cap_bil": 790.0,
+      "role": "資料中心交換機晶片 (Tomahawk) 與客製化 AI ASIC 龍頭",
+      "short_en": "Broadcom",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "數位 IC 設計工程師 (RTL Architect)",
+        "晶圓投片產能策略師 (Capacity Strategist)",
+        "IC 成本定價分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_QUALCOMM",
@@ -305,7 +765,23 @@
     "subsector_code": "L4_AP_BASEBAND",
     "elasticity_score": 0.25,
     "global_market_share_pct": 32.0,
-    "metadata": { "ticker": "QCOM", "country": "US", "market_cap_bil": 185.0, "role": "驍龍 (Snapdragon) 旗艦手機 AP 與 5G 射頻晶片" }
+    "metadata": {
+      "ticker": "QCOM",
+      "country": "US",
+      "market_cap_bil": 185.0,
+      "role": "驍龍 (Snapdragon) 旗艦手機 AP 與 5G 射頻晶片",
+      "short_en": "Qualcomm",
+      "hiring_majors": [
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "5G / 6G 通訊標準專利池授權法務 (Telecom Patent Licensing Counsel)",
+        "基頻晶片版稅收入預測計量模型師 (Royalty Forecasting Econometrician)",
+        "Snapdragon 晶片實體設計與低功耗工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_MEDIATEK",
@@ -314,9 +790,27 @@
     "name_en": "MediaTek Inc.",
     "layer_id": 4,
     "subsector_code": "L4_AP_BASEBAND",
-    "elasticity_score": 0.30,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 36.0,
-    "metadata": { "ticker": "2454.TW", "country": "TW", "market_cap_bil": 65.0, "role": "天璣 (Dimensity) 旗艦 AP 與全球手機晶片出貨量第一" }
+    "metadata": {
+      "ticker": "2454.TW",
+      "country": "TW",
+      "market_cap_bil": 65.0,
+      "role": "天璣 (Dimensity) 旗艦 AP 與全球手機晶片出貨量第一",
+      "short_en": "MediaTek",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "全球智慧手機晶片市場景氣研究員 (Mobile Market Macro Analyst)",
+        "手機 OEM 大客戶技術業務總監 (Key Account Sales Director)",
+        "海外研發基地人資與跨國招募專案經理 (Global Talent Acquisition)",
+        "天璣 5G / AI 行動處理器系統架構師"
+      ]
+    }
   },
   {
     "node_id": "COMP_APPLE_SILICON",
@@ -325,9 +819,26 @@
     "name_en": "Apple Inc. (Silicon Design)",
     "layer_id": 4,
     "subsector_code": "L4_AP_BASEBAND",
-    "elasticity_score": 0.10,
+    "elasticity_score": 0.1,
     "global_market_share_pct": 22.0,
-    "metadata": { "ticker": "AAPL", "country": "US", "market_cap_bil": 3500.0, "role": "A 系列與 M 系列極限能耗比自研 SoC" }
+    "metadata": {
+      "ticker": "AAPL",
+      "country": "US",
+      "market_cap_bil": 3500.0,
+      "role": "A 系列與 M 系列極限能耗比自研 SoC",
+      "short_en": "Apple Silicon",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "數位 IC 設計工程師 (RTL Architect)",
+        "晶圓投片產能策略師 (Capacity Strategist)",
+        "IC 成本定價分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_MARVELL",
@@ -338,7 +849,24 @@
     "subsector_code": "L4_NETWORKING_SWITCH",
     "elasticity_score": 0.25,
     "global_market_share_pct": 25.0,
-    "metadata": { "ticker": "MRVL", "country": "US", "market_cap_bil": 68.0, "role": "資料中心光互連 DSP 與雲端客製化加速晶片" }
+    "metadata": {
+      "ticker": "MRVL",
+      "country": "US",
+      "market_cap_bil": 68.0,
+      "role": "資料中心光互連 DSP 與雲端客製化加速晶片",
+      "short_en": "Marvell",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "數位 IC 設計工程師 (RTL Architect)",
+        "晶圓投片產能策略師 (Capacity Strategist)",
+        "IC 成本定價分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_REALTEK",
@@ -349,7 +877,24 @@
     "subsector_code": "L4_NETWORKING_SWITCH",
     "elasticity_score": 0.35,
     "global_market_share_pct": 60.0,
-    "metadata": { "ticker": "2379.TW", "country": "TW", "market_cap_bil": 8.5, "role": "全球 PC 乙太網晶片 (螃蟹卡) 與音訊 Codec 龍頭" }
+    "metadata": {
+      "ticker": "2379.TW",
+      "country": "TW",
+      "market_cap_bil": 8.5,
+      "role": "全球 PC 乙太網晶片 (螃蟹卡) 與音訊 Codec 龍頭",
+      "short_en": "Realtek",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "數位 IC 設計工程師 (RTL Architect)",
+        "晶圓投片產能策略師 (Capacity Strategist)",
+        "IC 成本定價分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_TEXAS_INSTRUMENTS",
@@ -358,9 +903,26 @@
     "name_en": "Texas Instruments Incorporated",
     "layer_id": 4,
     "subsector_code": "L4_ANALOG_POWER_IC",
-    "elasticity_score": 0.30,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 19.0,
-    "metadata": { "ticker": "TXN", "country": "US", "market_cap_bil": 165.0, "role": "全球最大類比晶片與嵌入式微控制器供應商" }
+    "metadata": {
+      "ticker": "TXN",
+      "country": "US",
+      "market_cap_bil": 165.0,
+      "role": "全球最大類比晶片與嵌入式微控制器供應商",
+      "short_en": "TI",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "數位 IC 設計工程師 (RTL Architect)",
+        "晶圓投片產能策略師 (Capacity Strategist)",
+        "IC 成本定價分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_ADI",
@@ -371,7 +933,24 @@
     "subsector_code": "L4_ANALOG_POWER_IC",
     "elasticity_score": 0.25,
     "global_market_share_pct": 14.0,
-    "metadata": { "ticker": "ADI", "country": "US", "market_cap_bil": 110.0, "role": "高階精密運算放大器、資料轉換器 (ADC/DAC) 與 BMS" }
+    "metadata": {
+      "ticker": "ADI",
+      "country": "US",
+      "market_cap_bil": 110.0,
+      "role": "高階精密運算放大器、資料轉換器 (ADC/DAC) 與 BMS",
+      "short_en": "ADI",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "數位 IC 設計工程師 (RTL Architect)",
+        "晶圓投片產能策略師 (Capacity Strategist)",
+        "IC 成本定價分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_TSMC",
@@ -382,7 +961,31 @@
     "subsector_code": "L5_ADVANCED_FOUNDRY",
     "elasticity_score": 0.05,
     "global_market_share_pct": 62.0,
-    "metadata": { "ticker": "2330.TW", "country": "TW", "market_cap_bil": 950.0, "role": "全球純晶圓代工龍頭，先進製程 (<=3nm) 佔比 >85%" }
+    "metadata": {
+      "ticker": "2330.TW",
+      "country": "TW",
+      "market_cap_bil": 950.0,
+      "role": "全球純晶圓代工龍頭，先進製程 (<=3nm) 佔比 >85%",
+      "short_en": "TSMC",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "半導體景氣循環與晶圓產能資本支出計量分析師 (Semiconductor Econometrician)",
+        "全球採購運籌經理 (Foundry Global Procurement Manager / GSM)",
+        "美歐日海外廠區跨文化人力資源夥伴 (Global HR & Intercultural Partner)",
+        "地緣政治法規與外國直接產品規則合規法務 (FDPR & Geopolitical Compliance)",
+        "企業永續發展 (ESG) 與全球公關傳播專員 (Corporate Affairs & Tech PR)",
+        "先進製程整合工程師 (Process Integration Engineer / PIE)"
+      ]
+    }
   },
   {
     "node_id": "COMP_UMC",
@@ -391,9 +994,26 @@
     "name_en": "United Microelectronics Corp.",
     "layer_id": 5,
     "subsector_code": "L5_MATURE_FOUNDRY",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 6.5,
-    "metadata": { "ticker": "2303.TW", "country": "TW", "market_cap_bil": 21.0, "role": "成熟特殊製程 (22/28nm、OLED DDI、嵌入式高壓) 龍頭" }
+    "metadata": {
+      "ticker": "2303.TW",
+      "country": "TW",
+      "market_cap_bil": 21.0,
+      "role": "成熟特殊製程 (22/28nm、OLED DDI、嵌入式高壓) 龍頭",
+      "short_en": "UMC",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "成熟特殊製程客戶商務經理 (Specialty Foundry Account Manager)",
+        "晶圓製造毛利率分析與產能稼動率調度師 (Fab Capacity & Margin Analyst)",
+        "薄膜/黃光製程工程師 (Process Engineer)"
+      ]
+    }
   },
   {
     "node_id": "COMP_GLOBALFOUNDRIES",
@@ -404,7 +1024,27 @@
     "subsector_code": "L5_MATURE_FOUNDRY",
     "elasticity_score": 0.45,
     "global_market_share_pct": 6.0,
-    "metadata": { "ticker": "GFS", "country": "US", "market_cap_bil": 23.0, "role": "FD-SOI 射頻技術與車用特殊晶圓代工" }
+    "metadata": {
+      "ticker": "GFS",
+      "country": "US",
+      "market_cap_bil": 23.0,
+      "role": "FD-SOI 射頻技術與車用特殊晶圓代工",
+      "short_en": "GlobalFoundries",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "製程整合工程師 (PIE)",
+        "半導體景氣計量分析師 (CapEx Forecaster)",
+        "全球廠區人資與跨文化公關"
+      ]
+    }
   },
   {
     "node_id": "COMP_SMIC",
@@ -413,9 +1053,29 @@
     "name_en": "Semiconductor Manufacturing International",
     "layer_id": 5,
     "subsector_code": "L5_MATURE_FOUNDRY",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 5.8,
-    "metadata": { "ticker": "0981.HK", "country": "CN", "market_cap_bil": 26.0, "role": "中國大陸最大晶圓代工廠 (受美國實體清單管制)" }
+    "metadata": {
+      "ticker": "0981.HK",
+      "country": "CN",
+      "market_cap_bil": 26.0,
+      "role": "中國大陸最大晶圓代工廠 (受美國實體清單管制)",
+      "short_en": "SMIC",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "製程整合工程師 (PIE)",
+        "半導體景氣計量分析師 (CapEx Forecaster)",
+        "全球廠區人資與跨文化公關"
+      ]
+    }
   },
   {
     "node_id": "COMP_SAMSUNG_FOUNDRY",
@@ -426,7 +1086,27 @@
     "subsector_code": "L5_ADVANCED_FOUNDRY",
     "elasticity_score": 0.25,
     "global_market_share_pct": 11.5,
-    "metadata": { "ticker": "005930.KS", "country": "KR", "market_cap_bil": 340.0, "role": "全球第二大晶圓代工廠，率先導入 3nm GAA 架構" }
+    "metadata": {
+      "ticker": "005930.KS",
+      "country": "KR",
+      "market_cap_bil": 340.0,
+      "role": "全球第二大晶圓代工廠，率先導入 3nm GAA 架構",
+      "short_en": "Samsung Foundry",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "製程整合工程師 (PIE)",
+        "半導體景氣計量分析師 (CapEx Forecaster)",
+        "全球廠區人資與跨文化公關"
+      ]
+    }
   },
   {
     "node_id": "COMP_INTEL",
@@ -437,7 +1117,24 @@
     "subsector_code": "L5_ADVANCED_FOUNDRY",
     "elasticity_score": 0.25,
     "global_market_share_pct": 7.0,
-    "metadata": { "ticker": "INTC", "country": "US", "market_cap_bil": 98.0, "role": "美國本土最重要先進製程 (18A) IDM 與代工" }
+    "metadata": {
+      "ticker": "INTC",
+      "country": "US",
+      "market_cap_bil": 98.0,
+      "role": "美國本土最重要先進製程 (18A) IDM 與代工",
+      "short_en": "Intel Foundry",
+      "hiring_majors": [
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "美國晶片法案補貼與政策事務協調員 (CHIPS Act Policy Coordinator)",
+        "IFS 晶圓代工商業模式定價架構師 (Foundry Business Model Strategist)",
+        "Intel 18A 先進製程微影架構研發工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_INFINEON",
@@ -446,9 +1143,29 @@
     "name_en": "Infineon Technologies AG",
     "layer_id": 5,
     "subsector_code": "L5_POWER_COMPOUND",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 21.0,
-    "metadata": { "ticker": "IFX.DE", "country": "DE", "market_cap_bil": 46.0, "role": "全球第一大車用功率半導體 (SiC / IGBT) 龍頭" }
+    "metadata": {
+      "ticker": "IFX.DE",
+      "country": "DE",
+      "market_cap_bil": 46.0,
+      "role": "全球第一大車用功率半導體 (SiC / IGBT) 龍頭",
+      "short_en": "Infineon",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "製程整合工程師 (PIE)",
+        "半導體景氣計量分析師 (CapEx Forecaster)",
+        "全球廠區人資與跨文化公關"
+      ]
+    }
   },
   {
     "node_id": "COMP_ASE_GROUP",
@@ -459,7 +1176,24 @@
     "subsector_code": "L6_ADVANCED_PACKAGING",
     "elasticity_score": 0.25,
     "global_market_share_pct": 28.0,
-    "metadata": { "ticker": "3711.TW", "country": "TW", "market_cap_bil": 22.5, "role": "全球第一大半導體封裝與測試 (OSAT) 龍頭，VIPack 平台" }
+    "metadata": {
+      "ticker": "3711.TW",
+      "country": "TW",
+      "market_cap_bil": 22.5,
+      "role": "全球第一大半導體封裝與測試 (OSAT) 龍頭，VIPack 平台",
+      "short_en": "ASE Group",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "全球封測代工報價與成本工程師 (Packaging Quotation & Cost Engineer)",
+        "大客戶專案生產排程經理 (OSAT Program Manager)",
+        "2.5D/3D SiP 系統級封裝結構可靠度工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_AMKOR",
@@ -468,9 +1202,26 @@
     "name_en": "Amkor Technology, Inc.",
     "layer_id": 6,
     "subsector_code": "L6_ADVANCED_PACKAGING",
-    "elasticity_score": 0.30,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 14.5,
-    "metadata": { "ticker": "AMKR", "country": "US", "market_cap_bil": 7.5, "role": "全球第二大封測廠，美系先進封裝與車用封裝支柱" }
+    "metadata": {
+      "ticker": "AMKR",
+      "country": "US",
+      "market_cap_bil": 7.5,
+      "role": "全球第二大封測廠，美系先進封裝與車用封裝支柱",
+      "short_en": "Amkor",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "CHEMISTRY",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "先進封裝研發工程師 (CoWoS R&D)",
+        "外包排程經理 (OSAT Program Manager)",
+        "載板物料成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_KYEC",
@@ -481,7 +1232,22 @@
     "subsector_code": "L6_TESTING_SERVICES",
     "elasticity_score": 0.15,
     "global_market_share_pct": 35.0,
-    "metadata": { "ticker": "2449.TW", "country": "TW", "market_cap_bil": 4.8, "role": "全球最大專業半導體測試廠，承接 NVIDIA AI 晶片最終測試" }
+    "metadata": {
+      "ticker": "2449.TW",
+      "country": "TW",
+      "market_cap_bil": 4.8,
+      "role": "全球最大專業半導體測試廠，承接 NVIDIA AI 晶片最終測試",
+      "short_en": "KYEC",
+      "hiring_majors": [
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "高階 AI 晶片測試程式開發工程師 (Test Development Engineer)",
+        "晶圓測試機台稼動率最佳化與資本支出分析師 (CapEx & Utilization Planner)"
+      ]
+    }
   },
   {
     "node_id": "COMP_IBIDEN",
@@ -492,7 +1258,24 @@
     "subsector_code": "L6_ABF_SUBSTRATE",
     "elasticity_score": 0.12,
     "global_market_share_pct": 35.0,
-    "metadata": { "ticker": "4062.T", "country": "JP", "market_cap_bil": 5.2, "role": "全球高階 CPU/GPU 專用 ABF 載板技術龍頭" }
+    "metadata": {
+      "ticker": "4062.T",
+      "country": "JP",
+      "market_cap_bil": 5.2,
+      "role": "全球高階 CPU/GPU 專用 ABF 載板技術龍頭",
+      "short_en": "Ibiden",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "CHEMISTRY",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "先進封裝研發工程師 (CoWoS R&D)",
+        "外包排程經理 (OSAT Program Manager)",
+        "載板物料成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_SHINKO",
@@ -503,7 +1286,24 @@
     "subsector_code": "L6_ABF_SUBSTRATE",
     "elasticity_score": 0.18,
     "global_market_share_pct": 20.0,
-    "metadata": { "ticker": "6967.T", "country": "JP", "market_cap_bil": 4.1, "role": "伺服器級高階載板與晶片散熱蓋板" }
+    "metadata": {
+      "ticker": "6967.T",
+      "country": "JP",
+      "market_cap_bil": 4.1,
+      "role": "伺服器級高階載板與晶片散熱蓋板",
+      "short_en": "Shinko",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "CHEMISTRY",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "先進封裝研發工程師 (CoWoS R&D)",
+        "外包排程經理 (OSAT Program Manager)",
+        "載板物料成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_UNIMICRON",
@@ -514,7 +1314,22 @@
     "subsector_code": "L6_ABF_SUBSTRATE",
     "elasticity_score": 0.18,
     "global_market_share_pct": 25.0,
-    "metadata": { "ticker": "3037.TW", "country": "TW", "market_cap_bil": 8.6, "role": "全球最大 PCB 廠，大尺寸 AI 伺服器 ABF 載板產能領先" }
+    "metadata": {
+      "ticker": "3037.TW",
+      "country": "TW",
+      "market_cap_bil": 8.6,
+      "role": "全球最大 PCB 廠，大尺寸 AI 伺服器 ABF 載板產能領先",
+      "short_en": "Unimicron",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "ABF 載板原料跨國採購與庫存管控經理 (Raw Materials SCM Manager)",
+        "超大尺寸高層數載板平整度與雷射盲孔工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_NAN_YA_PCB",
@@ -525,18 +1340,52 @@
     "subsector_code": "L6_ABF_SUBSTRATE",
     "elasticity_score": 0.28,
     "global_market_share_pct": 14.0,
-    "metadata": { "ticker": "8046.TW", "country": "TW", "market_cap_bil": 3.8, "role": "台塑集團旗下網通與高效能運算 IC 載板廠" }
+    "metadata": {
+      "ticker": "8046.TW",
+      "country": "TW",
+      "market_cap_bil": 3.8,
+      "role": "台塑集團旗下網通與高效能運算 IC 載板廠",
+      "short_en": "Nan Ya PCB",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "CHEMISTRY",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "先進封裝研發工程師 (CoWoS R&D)",
+        "外包排程經理 (OSAT Program Manager)",
+        "載板物料成本分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_SK_HYNIX",
     "node_type": "COMPANY",
-    "name_zh": "SK 海力士 (SK Hynix)",
+    "name_zh": "SK海力士 (SK Hynix)",
     "name_en": "SK Hynix Inc.",
     "layer_id": 7,
     "subsector_code": "L7_HBM_MEMORY",
     "elasticity_score": 0.12,
     "global_market_share_pct": 53.0,
-    "metadata": { "ticker": "000660.KS", "country": "KR", "market_cap_bil": 98.0, "role": "高頻寬記憶體 (HBM3 / HBM3e) 全球獨家主供，MR-MUF 封裝技術" }
+    "metadata": {
+      "ticker": "000660.KS",
+      "country": "KR",
+      "market_cap_bil": 98.0,
+      "role": "高頻寬記憶體 (HBM3 / HBM3e) 全球獨家主供，MR-MUF 封裝技術",
+      "short_en": "SK Hynix",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 伺服器水冷散熱工程師",
+        "大宗零組件採購主管 (Component Sourcing)",
+        "合約價格分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_MICRON",
@@ -545,9 +1394,26 @@
     "name_en": "Micron Technology, Inc.",
     "layer_id": 7,
     "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 24.0,
-    "metadata": { "ticker": "MU", "country": "US", "market_cap_bil": 115.0, "role": "美國唯一記憶體 IDM，1-beta 節點 HBM3e 量產供應商" }
+    "metadata": {
+      "ticker": "MU",
+      "country": "US",
+      "market_cap_bil": 115.0,
+      "role": "美國唯一記憶體 IDM，1-beta 節點 HBM3e 量產供應商",
+      "short_en": "Micron",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 伺服器水冷散熱工程師",
+        "大宗零組件採購主管 (Component Sourcing)",
+        "合約價格分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_MURATA",
@@ -558,7 +1424,24 @@
     "subsector_code": "L7_PASSIVE_COMPONENTS",
     "elasticity_score": 0.15,
     "global_market_share_pct": 40.0,
-    "metadata": { "ticker": "6981.T", "country": "JP", "market_cap_bil": 38.5, "role": "全球積層陶瓷電容 (MLCC) 龍頭，車規與高階超微型 MLCC 霸主" }
+    "metadata": {
+      "ticker": "6981.T",
+      "country": "JP",
+      "market_cap_bil": 38.5,
+      "role": "全球積層陶瓷電容 (MLCC) 龍頭，車規與高階超微型 MLCC 霸主",
+      "short_en": "Murata",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 伺服器水冷散熱工程師",
+        "大宗零組件採購主管 (Component Sourcing)",
+        "合約價格分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_YAGEO",
@@ -569,7 +1452,24 @@
     "subsector_code": "L7_PASSIVE_COMPONENTS",
     "elasticity_score": 0.35,
     "global_market_share_pct": 18.0,
-    "metadata": { "ticker": "2327.TW", "country": "TW", "market_cap_bil": 7.8, "role": "全球晶片電阻 (R-Chip) 第一大、鉭質電容第一大" }
+    "metadata": {
+      "ticker": "2327.TW",
+      "country": "TW",
+      "market_cap_bil": 7.8,
+      "role": "全球晶片電阻 (R-Chip) 第一大、鉭質電容第一大",
+      "short_en": "Yageo",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 伺服器水冷散熱工程師",
+        "大宗零組件採購主管 (Component Sourcing)",
+        "合約價格分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_VERTIV",
@@ -578,9 +1478,26 @@
     "name_en": "Vertiv Holdings Co",
     "layer_id": 7,
     "subsector_code": "L7_THERMAL_COOLING",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 32.0,
-    "metadata": { "ticker": "VRT", "country": "US", "market_cap_bil": 45.0, "role": "超大規模資料中心電力架構與冷卻分配單元 (CDU) 龍頭" }
+    "metadata": {
+      "ticker": "VRT",
+      "country": "US",
+      "market_cap_bil": 45.0,
+      "role": "超大規模資料中心電力架構與冷卻分配單元 (CDU) 龍頭",
+      "short_en": "Vertiv",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 伺服器水冷散熱工程師",
+        "大宗零組件採購主管 (Component Sourcing)",
+        "合約價格分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_AURAS",
@@ -591,7 +1508,22 @@
     "subsector_code": "L7_THERMAL_COOLING",
     "elasticity_score": 0.25,
     "global_market_share_pct": 28.0,
-    "metadata": { "ticker": "3324.TW", "country": "TW", "market_cap_bil": 2.5, "role": "水冷散熱板 (Cold Plate)、分歧管與浸沒式冷卻模組" }
+    "metadata": {
+      "ticker": "3324.TW",
+      "country": "TW",
+      "market_cap_bil": 2.5,
+      "role": "水冷散熱板 (Cold Plate)、分歧管與浸沒式冷卻模組",
+      "short_en": "Auras",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "伺服器水冷板 (Cold Plate) 熱傳模擬工程師 (Thermal CFD Engineer)",
+        "冷卻液分配單元 (CDU) 國際大客戶商務談判主管"
+      ]
+    }
   },
   {
     "node_id": "COMP_CCI",
@@ -600,9 +1532,26 @@
     "name_en": "Asia Vital Components Co., Ltd.",
     "layer_id": 7,
     "subsector_code": "L7_THERMAL_COOLING",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 35.0,
-    "metadata": { "ticker": "3017.TW", "country": "TW", "market_cap_bil": 6.8, "role": "3D VC 氣冷均熱板與 AI 伺服器整機水冷模組主要供應商" }
+    "metadata": {
+      "ticker": "3017.TW",
+      "country": "TW",
+      "market_cap_bil": 6.8,
+      "role": "3D VC 氣冷均熱板與 AI 伺服器整機水冷模組主要供應商",
+      "short_en": "CCI",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 伺服器水冷散熱工程師",
+        "大宗零組件採購主管 (Component Sourcing)",
+        "合約價格分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_DELTA_ELEC",
@@ -613,7 +1562,25 @@
     "subsector_code": "L7_POWER_SUPPLY",
     "elasticity_score": 0.15,
     "global_market_share_pct": 55.0,
-    "metadata": { "ticker": "2308.TW", "country": "TW", "market_cap_bil": 32.0, "role": "伺服器鈦金級電源供應器 (PSU) 與 DC-DC 轉換器全球龍頭" }
+    "metadata": {
+      "ticker": "2308.TW",
+      "country": "TW",
+      "market_cap_bil": 32.0,
+      "role": "伺服器鈦金級電源供應器 (PSU) 與 DC-DC 轉換器全球龍頭",
+      "short_en": "Delta Electronics",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "全球永續能源與綠色供應鏈品牌公關 (Brand Marketing & Sustainability Comms)",
+        "資料中心大功率電源全球專案經理 (Global Account PM)",
+        "AI 伺服器機櫃級電源轉換系統研發工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_KING_SLIDE",
@@ -624,7 +1591,24 @@
     "subsector_code": "L7_SERVER_SLIDES",
     "elasticity_score": 0.08,
     "global_market_share_pct": 82.0,
-    "metadata": { "ticker": "2059.TW", "country": "TW", "market_cap_bil": 4.5, "role": "AI 高載重伺服器導軌全球專利絕對壟斷" }
+    "metadata": {
+      "ticker": "2059.TW",
+      "country": "TW",
+      "market_cap_bil": 4.5,
+      "role": "AI 高載重伺服器導軌全球專利絕對壟斷",
+      "short_en": "King Slide",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 伺服器水冷散熱工程師",
+        "大宗零組件採購主管 (Component Sourcing)",
+        "合約價格分析師"
+      ]
+    }
   },
   {
     "node_id": "COMP_LARGAN",
@@ -635,7 +1619,22 @@
     "subsector_code": "L7_OPTICAL_LENSES",
     "elasticity_score": 0.15,
     "global_market_share_pct": 45.0,
-    "metadata": { "ticker": "3008.TW", "country": "TW", "market_cap_bil": 10.5, "role": "iPhone 與旗艦手機潛望鏡頭塑膠鏡片專利霸主" }
+    "metadata": {
+      "ticker": "3008.TW",
+      "country": "TW",
+      "market_cap_bil": 10.5,
+      "role": "iPhone 與旗艦手機潛望鏡頭塑膠鏡片專利霸主",
+      "short_en": "Largan Precision",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "高階手機鏡頭全球專利池攻防法務 (Optical Patent Litigation Counsel)",
+        "極致非球面塑膠鏡片射出成型製程工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_FOXCONN",
@@ -644,9 +1643,28 @@
     "name_en": "Hon Hai Precision Industry Co., Ltd.",
     "layer_id": 8,
     "subsector_code": "L8_AI_SERVERS",
-    "elasticity_score": 0.30,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 42.0,
-    "metadata": { "ticker": "2317.TW", "country": "TW", "market_cap_bil": 72.0, "role": "全球最大 EMS 廠，NVIDIA NVL72 水冷整櫃伺服器主要代工" }
+    "metadata": {
+      "ticker": "2317.TW",
+      "country": "TW",
+      "market_cap_bil": 72.0,
+      "role": "全球最大 EMS 廠，NVIDIA NVL72 水冷整櫃伺服器主要代工",
+      "short_en": "Foxconn",
+      "hiring_majors": [
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "EE_CS",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "百億美元級全球採購總監 (Global Procurement & BOM Director)",
+        "美墨印跨國廠區營運與跨文化人資 (Multinational Operations HR)",
+        "國際地緣政治供應鏈韌性研究員 (Geopolitical Supply Chain Strategist)",
+        "NVL72 整櫃式 AI 伺服器組裝整合架構師"
+      ]
+    }
   },
   {
     "node_id": "COMP_QUANTA",
@@ -657,7 +1675,24 @@
     "subsector_code": "L8_AI_SERVERS",
     "elasticity_score": 0.25,
     "global_market_share_pct": 30.0,
-    "metadata": { "ticker": "2382.TW", "country": "TW", "market_cap_bil": 36.0, "role": "雲達 (QCT) 白牌雲端伺服器與 Google/微軟 AI ODM 龍頭" }
+    "metadata": {
+      "ticker": "2382.TW",
+      "country": "TW",
+      "market_cap_bil": 36.0,
+      "role": "雲達 (QCT) 白牌雲端伺服器與 Google/微軟 AI ODM 龍頭",
+      "short_en": "Quanta",
+      "hiring_majors": [
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "北美頂級 CSP (微軟/谷歌/AWS) 雲端硬體業務總監 (CSP Key Account Director)",
+        "伺服器 NPI 新產品導入全生命週期專案經理 (NPI Program Manager)",
+        "AI 機櫃電源與高速訊號完整性工程師 (SI/PI Engineer)"
+      ]
+    }
   },
   {
     "node_id": "COMP_WISTRON",
@@ -668,7 +1703,26 @@
     "subsector_code": "L8_GPU_BASEBOARDS",
     "elasticity_score": 0.18,
     "global_market_share_pct": 65.0,
-    "metadata": { "ticker": "3231.TW", "country": "TW", "market_cap_bil": 10.5, "role": "NVIDIA GPU 運算基板 (UBB/OAM) 獨家/核心供應商" }
+    "metadata": {
+      "ticker": "3231.TW",
+      "country": "TW",
+      "market_cap_bil": 10.5,
+      "role": "NVIDIA GPU 運算基板 (UBB/OAM) 獨家/核心供應商",
+      "short_en": "Wistron",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "雲端供應鏈運籌經理 (GSM)",
+        "科技投資人關係與財務分析師 (IR)",
+        "跨國貿易合規與公關法務"
+      ]
+    }
   },
   {
     "node_id": "COMP_WIWYNN",
@@ -679,7 +1733,22 @@
     "subsector_code": "L8_AI_SERVERS",
     "elasticity_score": 0.25,
     "global_market_share_pct": 18.0,
-    "metadata": { "ticker": "6669.TW", "country": "TW", "market_cap_bil": 12.5, "role": "專注超大規模資料中心 (Meta/微軟/AWS) 純白牌伺服器" }
+    "metadata": {
+      "ticker": "6669.TW",
+      "country": "TW",
+      "market_cap_bil": 12.5,
+      "role": "專注超大規模資料中心 (Meta/微軟/AWS) 純白牌伺服器",
+      "short_en": "Wiwynn",
+      "hiring_majors": [
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "MECHANICAL_THERMAL"
+      ],
+      "career_paths": [
+        "超大型雲端資料中心浸沒式水冷伺服器產品經理 (Liquid Server PM)",
+        "全球伺服器組裝供應鏈風險與交付管理師 (Delivery Risk Analyst)"
+      ]
+    }
   },
   {
     "node_id": "COMP_SUPERMICRO",
@@ -688,9 +1757,28 @@
     "name_en": "Super Micro Computer, Inc.",
     "layer_id": 8,
     "subsector_code": "L8_AI_SERVERS",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 12.0,
-    "metadata": { "ticker": "SMCI", "country": "US", "market_cap_bil": 25.0, "role": "模組化伺服器 (Building Block Solutions) 快速交付" }
+    "metadata": {
+      "ticker": "SMCI",
+      "country": "US",
+      "market_cap_bil": 25.0,
+      "role": "模組化伺服器 (Building Block Solutions) 快速交付",
+      "short_en": "Supermicro",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "雲端供應鏈運籌經理 (GSM)",
+        "科技投資人關係與財務分析師 (IR)",
+        "跨國貿易合規與公關法務"
+      ]
+    }
   },
   {
     "node_id": "COMP_PEGATRON",
@@ -701,7 +1789,26 @@
     "subsector_code": "L8_END_DEVICES_OEM",
     "elasticity_score": 0.45,
     "global_market_share_pct": 20.0,
-    "metadata": { "ticker": "4938.TW", "country": "TW", "market_cap_bil": 8.2, "role": "iPhone 與消費電子主要組裝廠" }
+    "metadata": {
+      "ticker": "4938.TW",
+      "country": "TW",
+      "market_cap_bil": 8.2,
+      "role": "iPhone 與消費電子主要組裝廠",
+      "short_en": "Pegatron",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "雲端供應鏈運籌經理 (GSM)",
+        "科技投資人關係與財務分析師 (IR)",
+        "跨國貿易合規與公關法務"
+      ]
+    }
   },
   {
     "node_id": "COMP_MICROSOFT",
@@ -710,9 +1817,28 @@
     "name_en": "Microsoft Corporation",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 24.0,
-    "metadata": { "ticker": "MSFT", "country": "US", "market_cap_bil": 3100.0, "role": "Azure 雲端服務商，全球最大 AI 算力採購巨頭 (OpenAI 夥伴)" }
+    "metadata": {
+      "ticker": "MSFT",
+      "country": "US",
+      "market_cap_bil": 3100.0,
+      "role": "Azure 雲端服務商，全球最大 AI 算力採購巨頭 (OpenAI 夥伴)",
+      "short_en": "Microsoft",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "Azure 雲端資料中心資本支出與硬體折舊計量模型師 (CapEx & DCF Analyst)",
+        "全球人工智慧晶片採購策略主管 (AI Silicon Strategic Sourcing Lead)",
+        "跨國反壟斷監管與歐盟 AI 法案政策總監 (EU AI Act & Regulatory Counsel)",
+        "雲端基礎架構全球傳播與公共事務經理 (Cloud Infrastructure Comms Lead)"
+      ]
+    }
   },
   {
     "node_id": "COMP_AMAZON",
@@ -721,9 +1847,26 @@
     "name_en": "Amazon.com, Inc. (AWS)",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 31.0,
-    "metadata": { "ticker": "AMZN", "country": "US", "market_cap_bil": 2100.0, "role": "全球第一大公有雲端架構服務商 (AWS)" }
+    "metadata": {
+      "ticker": "AMZN",
+      "country": "US",
+      "market_cap_bil": 2100.0,
+      "role": "全球第一大公有雲端架構服務商 (AWS)",
+      "short_en": "Amazon AWS",
+      "hiring_majors": [
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "AWS 伺服器全球供應鏈運籌總監 (Director of Global Supply Operations)",
+        "自研晶片 (Trainium/Inferentia) 總體擁有成本分析師 (TCO Financial Modeler)",
+        "雲端硬體合約談判與國際貿易法務 (Hardware Sourcing Counsel)"
+      ]
+    }
   },
   {
     "node_id": "COMP_GOOGLE",
@@ -732,20 +1875,56 @@
     "name_en": "Alphabet Inc. (Google)",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 12.0,
-    "metadata": { "ticker": "GOOGL", "country": "US", "market_cap_bil": 2200.0, "role": "Google Cloud 與自研 TPU 算力生態集大成者" }
+    "metadata": {
+      "ticker": "GOOGL",
+      "country": "US",
+      "market_cap_bil": 2200.0,
+      "role": "Google Cloud 與自研 TPU 算力生態集大成者",
+      "short_en": "Google Cloud",
+      "hiring_majors": [
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "TPU 算力基礎設施總體經濟效益研究員 (Compute Economics Researcher)",
+        "全球資料中心清潔能源採購與碳中和專員 (Clean Energy Procurement)",
+        "全球晶片製造夥伴關係協同總監 (Semiconductor Foundry Partnerships Lead)"
+      ]
+    }
   },
   {
     "node_id": "COMP_META",
     "node_type": "COMPANY",
-    "name_zh": "Meta (元宇宙科技)",
+    "name_zh": "元宇宙平台 (Meta)",
     "name_en": "Meta Platforms, Inc.",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.40,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 10.0,
-    "metadata": { "ticker": "META", "country": "US", "market_cap_bil": 1450.0, "role": "Llama 開源模型算力集群建設者，全球最大單一 GPU 買家之一" }
+    "metadata": {
+      "ticker": "META",
+      "country": "US",
+      "market_cap_bil": 1450.0,
+      "role": "Llama 開源模型算力集群建設者，全球最大單一 GPU 買家之一",
+      "short_en": "Meta",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "雲端供應鏈運籌經理 (GSM)",
+        "科技投資人關係與財務分析師 (IR)",
+        "跨國貿易合規與公關法務"
+      ]
+    }
   },
   {
     "node_id": "COMP_APPLE",
@@ -754,9 +1933,28 @@
     "name_en": "Apple Inc.",
     "layer_id": 8,
     "subsector_code": "L8_END_DEVICES_OEM",
-    "elasticity_score": 0.20,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 20.0,
-    "metadata": { "ticker": "AAPL", "country": "US", "market_cap_bil": 3500.0, "role": "全球最高價值科技消費品牌，iPhone/Mac 生態掌控者" }
+    "metadata": {
+      "ticker": "AAPL",
+      "country": "US",
+      "market_cap_bil": 3500.0,
+      "role": "全球最高價值科技消費品牌，iPhone/Mac 生態掌控者",
+      "short_en": "Apple",
+      "hiring_majors": [
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "全球供應經理 (Global Supply Manager - Silicon & Components / GSM)",
+        "運籌營運分析師 (Operations Financial Modeler / TCO Analyst)",
+        "國際供應商責任與環境永續審計專案經理 (Supplier Responsibility Specialist)",
+        "蘋果自研晶片 (Apple Silicon) 架構驗證工程師"
+      ]
+    }
   },
   {
     "node_id": "COMP_TESLA",
@@ -767,6 +1965,23 @@
     "subsector_code": "L8_END_DEVICES_OEM",
     "elasticity_score": 0.35,
     "global_market_share_pct": 18.0,
-    "metadata": { "ticker": "TSLA", "country": "US", "market_cap_bil": 800.0, "role": "全自動輔助駕駛 (FSD)、Dojo 超級電腦與智慧電動車" }
+    "metadata": {
+      "ticker": "TSLA",
+      "country": "US",
+      "market_cap_bil": 800.0,
+      "role": "全自動輔助駕駛 (FSD)、Dojo 超級電腦與智慧電動車",
+      "short_en": "Tesla",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "自駕車晶片與 Dojo 超級電腦供應鏈採購主管 (Autopilot Supply Chain Lead)",
+        "車規半導體原廠長期直供合約策略師 (Automotive Semiconductor Strategist)",
+        "FSD 類神經網絡推論晶片韌體工程師"
+      ]
+    }
   }
 ]
