@@ -54,10 +54,44 @@ def _parse_json_safe(raw: Any, default: Any = None) -> Any:
     return default
 
 
+def _split_chokepoints(raw: Optional[str]) -> list:
+    if not raw:
+        return []
+    return [item.strip() for item in str(raw).split(";") if item.strip()]
+
+
+def _classify_hhi(hhi: Optional[float]) -> str:
+    val = float(hhi or 0.0)
+    if val >= 5000.0:
+        return "MONOPOLY_RISK"
+    if val >= 2500.0:
+        return "HIGHLY_CONCENTRATED"
+    if val >= 1500.0:
+        return "MODERATELY_CONCENTRATED"
+    return "COMPETITIVE"
+
+
 def _build_node_payload(row: sqlite3.Row) -> Dict[str, Any]:
     r = dict(row)
     meta = _parse_json_safe(r.get("metadata"), default={}) or {}
     hcc = _parse_json_safe(r.get("high_concentration_customer_json"), default=None)
+
+    subsector: Optional[Dict[str, Any]] = None
+    if r.get("subsector_id") is not None and r.get("subsector_code"):
+        hhi_val = float(r["subsector_hhi_index"] or 0.0)
+        desc = r.get("subsector_description") or ""
+        subsector = {
+            "subsector_id": r["subsector_id"],
+            "layer_id": r["layer_id"],
+            "code": r["subsector_code"],
+            "name_zh": r["subsector_name_zh"],
+            "name_en": r["subsector_name_en"],
+            "hhi_index": hhi_val,
+            "hhi_tier": _classify_hhi(hhi_val),
+            "avg_margin_pct": float(r["subsector_avg_margin_pct"] or 0.0),
+            "description": desc,
+            "chokepoints": _split_chokepoints(desc),
+        }
 
     financial_profile: Optional[Dict[str, Any]] = None
     if r.get("company_id") is not None:
@@ -95,6 +129,7 @@ def _build_node_payload(row: sqlite3.Row) -> Dict[str, Any]:
         "name_en": r["name_en"],
         "layer_id": r["layer_id"],
         "subsector_id": r["subsector_id"],
+        "subsector": subsector,
         "company_id": r["company_id"],
         "elasticity_score": r["elasticity_score"],
         "global_market_share_pct": r["global_market_share_pct"],
@@ -105,24 +140,100 @@ def _build_node_payload(row: sqlite3.Row) -> Dict[str, Any]:
 
 @app.get("/api/v1/health")
 def health_check():
-    return {"status": "healthy", "service": "Tech Supply Chain Atlas API", "version": "1.0.0"}
+    return {"status": "healthy", "service": "Tech Supply Chain Atlas API", "version": "2.0.0"}
 
 
 @app.get("/api/v1/layers")
 def get_layers():
+    """取得 8 大正交層級及其巢狀次產業 (含 HHI 集中度、平均營益率、卡脖子瓶頸與節點數)"""
     conn = get_db()
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM layers ORDER BY layer_id ASC")
         layers = [dict(row) for row in cursor.fetchall()]
+
+        cursor.execute(
+            """
+            SELECT
+                s.subsector_id, s.layer_id, s.code, s.name_zh, s.name_en,
+                s.hhi_index, s.avg_margin_pct, s.description,
+                COUNT(n.node_id) AS node_count
+            FROM subsectors s
+            LEFT JOIN nodes n ON n.subsector_id = s.subsector_id
+            GROUP BY s.subsector_id
+            ORDER BY s.layer_id ASC, s.hhi_index DESC, s.subsector_id ASC
+            """
+        )
+        subs_by_layer: Dict[int, list] = {}
+        for row in cursor.fetchall():
+            sd = dict(row)
+            hhi_val = float(sd["hhi_index"] or 0.0)
+            sd["hhi_index"] = hhi_val
+            sd["hhi_tier"] = _classify_hhi(hhi_val)
+            sd["avg_margin_pct"] = float(sd["avg_margin_pct"] or 0.0)
+            sd["chokepoints"] = _split_chokepoints(sd.get("description"))
+            subs_by_layer.setdefault(sd["layer_id"], []).append(sd)
+
+        for layer in layers:
+            layer_subs = subs_by_layer.get(layer["layer_id"], [])
+            layer["subsectors"] = layer_subs
+            layer["node_count"] = sum(int(s["node_count"]) for s in layer_subs)
     finally:
         conn.close()
     return {"data": layers}
 
 
+@app.get("/api/v1/subsectors")
+def get_subsectors(layer_id: Optional[int] = Query(None, ge=1, le=8, description="篩選特定層級 (1~8)")):
+    """取得全供應鏈次產業 HHI 市場集中度、平均利潤率與核心卡脖子瓶頸清單"""
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        base_sql = """
+            SELECT
+                s.subsector_id, s.layer_id, l.code AS layer_code, l.name_zh AS layer_name_zh,
+                s.code, s.name_zh, s.name_en, s.hhi_index, s.avg_margin_pct, s.description,
+                COUNT(n.node_id) AS node_count
+            FROM subsectors s
+            JOIN layers l ON l.layer_id = s.layer_id
+            LEFT JOIN nodes n ON n.subsector_id = s.subsector_id
+        """
+        if layer_id is not None:
+            cursor.execute(
+                base_sql + " WHERE s.layer_id = ? GROUP BY s.subsector_id ORDER BY s.hhi_index DESC, s.subsector_id ASC",
+                (layer_id,),
+            )
+        else:
+            cursor.execute(
+                base_sql + " GROUP BY s.subsector_id ORDER BY s.layer_id ASC, s.hhi_index DESC, s.subsector_id ASC"
+            )
+        subsectors = []
+        for row in cursor.fetchall():
+            sd = dict(row)
+            hhi_val = float(sd["hhi_index"] or 0.0)
+            sd["hhi_index"] = hhi_val
+            sd["hhi_tier"] = _classify_hhi(hhi_val)
+            sd["avg_margin_pct"] = float(sd["avg_margin_pct"] or 0.0)
+            sd["chokepoints"] = _split_chokepoints(sd.get("description"))
+            subsectors.append(sd)
+    finally:
+        conn.close()
+
+    monopoly_cnt = sum(1 for s in subsectors if s["hhi_index"] >= 5000.0)
+    high_conc_cnt = sum(1 for s in subsectors if s["hhi_index"] >= 2500.0)
+    return {
+        "data": subsectors,
+        "summary": {
+            "total_subsectors": len(subsectors),
+            "monopoly_risk_count": monopoly_cnt,
+            "highly_concentrated_count": high_conc_cnt,
+        },
+    }
+
+
 @app.get("/api/v1/graph")
 def get_full_graph():
-    """取得圖譜全貌 (全 70 節點含單一真相財務畫像 + 正規化物理供給依賴邊)"""
+    """取得圖譜全貌 (全節點含次產業 HHI 與單一真相財務畫像 + 正規化物理供給依賴邊)"""
     conn = get_db()
     try:
         cursor = conn.cursor()
@@ -132,6 +243,9 @@ def get_full_graph():
             SELECT
                 n.node_id, n.node_type, n.name_zh, n.name_en, n.layer_id,
                 n.subsector_id, n.company_id, n.elasticity_score, n.global_market_share_pct, n.metadata,
+                s.code AS subsector_code, s.name_zh AS subsector_name_zh, s.name_en AS subsector_name_en,
+                s.hhi_index AS subsector_hhi_index, s.avg_margin_pct AS subsector_avg_margin_pct,
+                s.description AS subsector_description,
                 c.ticker, c.exchange, c.headquarters_country,
                 c.market_cap_usd_bil, c.annual_revenue_usd_bil,
                 c.gross_margin_pct, c.operating_margin_pct, c.rd_intensity_pct,
@@ -141,6 +255,7 @@ def get_full_graph():
                 c.entity_scope, c.segment_revenue_ratio, c.is_idm,
                 c.data_source, c.fiscal_period, c.fetched_at, c.source_note
             FROM nodes n
+            LEFT JOIN subsectors s ON n.subsector_id = s.subsector_id
             LEFT JOIN companies c ON n.company_id = c.company_id
             ORDER BY n.layer_id ASC, n.node_id ASC
             """
@@ -150,6 +265,9 @@ def get_full_graph():
 
         cursor.execute("SELECT * FROM edges ORDER BY edge_id ASC")
         edges = [dict(row) for row in cursor.fetchall()]
+
+        cursor.execute("SELECT count(*) FROM subsectors")
+        total_subsectors = cursor.fetchone()[0]
     finally:
         conn.close()
 
@@ -166,6 +284,7 @@ def get_full_graph():
         "summary": {
             "total_nodes": len(nodes),
             "total_edges": len(edges),
+            "total_subsectors": total_subsectors,
             "financials_coverage_count": live_cnt + curated_cnt,
             "live_financials_count": live_cnt,
             "curated_financials_count": curated_cnt,
@@ -175,7 +294,7 @@ def get_full_graph():
 
 @app.get("/api/v1/nodes/{node_id}")
 def get_node_detail(node_id: str):
-    """取得單一節點完整財務畫像與上下游關聯"""
+    """取得單一節點完整財務畫像、次產業 HHI 與上下游關聯"""
     conn = get_db()
     try:
         cursor = conn.cursor()
@@ -184,6 +303,9 @@ def get_node_detail(node_id: str):
             SELECT
                 n.node_id, n.node_type, n.name_zh, n.name_en, n.layer_id,
                 n.subsector_id, n.company_id, n.elasticity_score, n.global_market_share_pct, n.metadata,
+                s.code AS subsector_code, s.name_zh AS subsector_name_zh, s.name_en AS subsector_name_en,
+                s.hhi_index AS subsector_hhi_index, s.avg_margin_pct AS subsector_avg_margin_pct,
+                s.description AS subsector_description,
                 c.ticker, c.exchange, c.headquarters_country,
                 c.market_cap_usd_bil, c.annual_revenue_usd_bil,
                 c.gross_margin_pct, c.operating_margin_pct, c.rd_intensity_pct,
@@ -193,6 +315,7 @@ def get_node_detail(node_id: str):
                 c.entity_scope, c.segment_revenue_ratio, c.is_idm,
                 c.data_source, c.fiscal_period, c.fetched_at, c.source_note
             FROM nodes n
+            LEFT JOIN subsectors s ON n.subsector_id = s.subsector_id
             LEFT JOIN companies c ON n.company_id = c.company_id
             WHERE n.node_id = ?
             """,
@@ -239,7 +362,7 @@ def get_systemic_risk_rankings(
     max_depth: int = Query(5, ge=1, le=10, description="最大傳導階數"),
 ):
     """
-    取得全供應鏈 70 節點之系統性風險脆弱度排行 (Systemic Risk Ranking)
+    取得全供應鏈節點之系統性風險脆弱度排行 (Systemic Risk Ranking)
     """
     try:
         rankings = calculate_systemic_risk_index(

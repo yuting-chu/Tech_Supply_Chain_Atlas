@@ -25,3 +25,25 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* React Flow Dark Theme Overrides */
+.react-flow__controls-button {
+  background-color: #0f172a !important;
+  border-bottom: 1px solid #334155 !important;
+  color: #cbd5e1 !important;
+  fill: #cbd5e1 !important;
+}
+.react-flow__controls-button:hover {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  fill: #f8fafc !important;
+}
+.react-flow__controls-button svg {
+  fill: currentColor !important;
+}
+.react-flow__minimap {
+  overflow: hidden;
+}
+.react-flow__edge-path {
+  transition: opacity 150ms ease, stroke-width 150ms ease;
+}

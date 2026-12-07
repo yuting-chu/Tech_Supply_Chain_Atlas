@@ -531,8 +531,8 @@ def calculate_systemic_risk_index(
     db_path: Optional[Path] = None,
 ) -> List[Dict[str, Any]]:
     """
-    計算全網 70 節點之「系統性風險脆弱度排行」(Systemic Risk Ranking)
-    優化：單次載入 SQLite 圖譜與傳導矩陣 (O(1) DB 讀取)，消除原本 71 次 N+1 資料庫開啟。
+    計算全網所有節點之「系統性風險脆弱度排行」(Systemic Risk Ranking)
+    優化：單次載入 SQLite 圖譜與傳導矩陣 (O(1) DB 讀取)，消除原本 N+1 資料庫開啟。
     """
     graph = load_supply_graph(db_path)
     t_bundle = build_transmission_matrix(graph, duration_days=duration_days)

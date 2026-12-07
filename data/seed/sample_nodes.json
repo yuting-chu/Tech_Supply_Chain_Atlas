@@ -166,28 +166,30 @@
   {
     "node_id": "COMP_DUPONT",
     "node_type": "COMPANY",
-    "name_zh": "杜邦 (DuPont)",
-    "name_en": "DuPont de Nemours, Inc.",
+    "name_zh": "啟諾迪 / 原杜邦電子 (Qnity)",
+    "name_en": "Qnity Electronics, Inc. (ex-DuPont Electronics)",
     "layer_id": 1,
     "subsector_code": "L1_PHOTORESIST",
     "elasticity_score": 0.25,
     "global_market_share_pct": 15.0,
     "metadata": {
-      "ticker": "DD",
+      "ticker": "Q",
       "country": "US",
-      "market_cap_bil": 35.0,
-      "role": "化學機械研磨 CMP 研磨液與墊片、高階光阻",
-      "short_en": "DuPont",
+      "market_cap_bil": 24.1,
+      "role": "原杜邦電子事業分拆獨立上市 (NYSE: Q)，主導 CMP 研磨墊、EUV/ArF 光阻與先進封裝互連材料",
+      "short_en": "Qnity (ex-DuPont)",
       "hiring_majors": [
         "CHEMISTRY",
         "MATERIALS_PHYSICS",
         "BUSINESS_MGMT",
-        "ECONOMICS_FINANCE"
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE"
       ],
       "career_paths": [
-        "化學合成研發工程師 (R&D Chemist)",
-        "原物料採購經理 (Raw Materials Procurement)",
-        "期貨避險與成本分析師"
+        "CMP 化學機械研磨墊與 EUV 光阻配方研發工程師 (Formulation Chemist)",
+        "半導體特化材料全球策略採購經理 (Electronic Materials GSM)",
+        "跨國化學品出口管制與專利合規法務 (Chemical Trade Compliance Counsel)",
+        "半導體材料定價與客戶毛利計量分析師 (Materials Pricing Analyst)"
       ]
     }
   },
@@ -503,6 +505,236 @@
         "設備客戶應用工程師 (FAE)",
         "國際出口管制合規法務",
         "跨國技術公關與文件專員"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_TRUMPF",
+    "node_type": "COMPANY",
+    "name_zh": "德國通快 (TRUMPF)",
+    "name_en": "TRUMPF SE + Co. KG",
+    "layer_id": 2,
+    "subsector_code": "L2_OPTICAL_SUBSYSTEMS",
+    "elasticity_score": 0.02,
+    "global_market_share_pct": 100.0,
+    "metadata": {
+      "ticker": "PRIVATE",
+      "country": "DE",
+      "market_cap_bil": 9.5,
+      "role": "ASML EUV 微影機高功率二氧化碳驅動雷射放大器全球 100% 獨家供應商",
+      "short_en": "TRUMPF",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "EUV 極紫外光高功率二氧化碳雷射物理工程師 (Laser Physics Engineer)",
+        "超精密光機電整合與冷卻系統工程師 (Opto-Mechatronics Engineer)",
+        "歐盟雙重用途高階雷射出口合規顧問 (EU Dual-Use Export Control Specialist)",
+        "德台跨國原廠工程培訓與技術文件溝通專家 (Technical Localization Lead)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_ASMI",
+    "node_type": "COMPANY",
+    "name_zh": "先藝半導體 (ASM International)",
+    "name_en": "ASM International N.V.",
+    "layer_id": 2,
+    "subsector_code": "L2_ETCH_DEPOSITION",
+    "elasticity_score": 0.12,
+    "global_market_share_pct": 55.0,
+    "metadata": {
+      "ticker": "ASM.AS",
+      "country": "NL",
+      "market_cap_bil": 30.1,
+      "role": "原子層沉積 (ALD) 與 GAA 奈米片磊晶 (Epitaxy) 薄膜沉積設備全球龍頭",
+      "short_en": "ASMI",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "MECHANICAL_THERMAL",
+        "LAW_TRADE_COMPLIANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "2nm GAA 原子層沉積 (ALD) 製程研發工程師 (ALD Process Engineer)",
+        "荷美日設備出口管制合規法務經理 (Export Compliance Manager)",
+        "先進晶圓廠駐廠製程支援工程師 (Field Process Support Engineer)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_AXCELIS",
+    "node_type": "COMPANY",
+    "name_zh": "亞舍立科技 (Axcelis)",
+    "name_en": "Axcelis Technologies, Inc.",
+    "layer_id": 2,
+    "subsector_code": "L2_CLEANING_ION_IMPLANT",
+    "elasticity_score": 0.16,
+    "global_market_share_pct": 42.0,
+    "metadata": {
+      "ticker": "ACLS",
+      "country": "US",
+      "market_cap_bil": 3.3,
+      "role": "Purion 高能與碳化矽 (SiC) 功率元件專用離子植入機領導廠商",
+      "short_en": "Axcelis",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "離子束物理與高壓電源系統工程師 (Ion Beam Physicist)",
+        "功率半導體晶圓廠離子植入應用工程師 (Implant FAE)",
+        "全球備品耗材與售後服務運籌經理 (Aftermarket Supply Chain Manager)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_ADVANTEST",
+    "node_type": "COMPANY",
+    "name_zh": "愛德萬測試 (Advantest)",
+    "name_en": "Advantest Corporation",
+    "layer_id": 2,
+    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
+    "elasticity_score": 0.12,
+    "global_market_share_pct": 58.0,
+    "metadata": {
+      "ticker": "6857.T",
+      "country": "JP",
+      "market_cap_bil": 130.0,
+      "role": "V93000 AI GPU/SoC 與 HBM 高速記憶體自動測試機台 (ATE) 全球第一大霸主",
+      "short_en": "Advantest",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "V93000 高速 AI 晶片測試程式與硬體系統架構師 (ATE Application Engineer)",
+        "日台美大客戶技術業務與長約定價經理 (Key Account Commercial Manager)",
+        "跨國測試系統技術文件與雙語培訓專案經理 (Bilingual Technical Trainer)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_TERADYNE",
+    "node_type": "COMPANY",
+    "name_zh": "泰瑞達 (Teradyne)",
+    "name_en": "Teradyne, Inc.",
+    "layer_id": 2,
+    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
+    "elasticity_score": 0.12,
+    "global_market_share_pct": 35.0,
+    "metadata": {
+      "ticker": "TER",
+      "country": "US",
+      "market_cap_bil": 36.8,
+      "role": "UltraFLEX 系列行動 SoC、客製化 AI ASIC 與車用晶片自動測試機台 (ATE) 雙寡占巨頭",
+      "short_en": "Teradyne",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "UltraFLEX 混合訊號與射頻測試應用工程師 (ATE Systems Engineer)",
+        "測試設備資本支出週期與產品線獲利分析師 (FP&A / Pricing Analyst)",
+        "工業協作機器人與自動化測試全球業務開發經理 (Business Development)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_DISCO",
+    "node_type": "COMPANY",
+    "name_zh": "迪思科 (DISCO)",
+    "name_en": "DISCO Corporation",
+    "layer_id": 2,
+    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
+    "elasticity_score": 0.14,
+    "global_market_share_pct": 75.0,
+    "metadata": {
+      "ticker": "6146.T",
+      "country": "JP",
+      "market_cap_bil": 31.6,
+      "role": "晶圓減薄研磨 (Grinder)、雷射隱形切割 (Dicer) 與 HBM/SiC 超薄晶圓加工機台全球 >70% 壟斷",
+      "short_en": "DISCO",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "超薄 HBM 與碳化矽晶圓雷射切割製程應用工程師 (Dicing Process Engineer)",
+        "高毛利鑽石刀輪耗材全球供應鏈運籌經理 (Consumables SCM Manager)",
+        "日系總部與台灣封測廠跨文化客戶支援專員 (Bilingual Customer Liaison)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_BESI",
+    "node_type": "COMPANY",
+    "name_zh": "貝思半導體 (BESI)",
+    "name_en": "BE Semiconductor Industries N.V.",
+    "layer_id": 2,
+    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
+    "elasticity_score": 0.14,
+    "global_market_share_pct": 65.0,
+    "metadata": {
+      "ticker": "BESI.AS",
+      "country": "NL",
+      "market_cap_bil": 11.9,
+      "role": "亞微米級混合鍵合 (Hybrid Bonding) 與先進封裝固晶機台全球領導霸主",
+      "short_en": "BESI",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "亞微米精度混合鍵合機電控制與視覺對位工程師 (Mechatronics Engineer)",
+        "先進封裝設備訂單週期與投資人關係分析師 (IR & Cycle Analyst)",
+        "亞歐封測大廠策略業務與交期規劃經理 (Strategic Account Manager)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_NAURA",
+    "node_type": "COMPANY",
+    "name_zh": "北方華創 (NAURA)",
+    "name_en": "NAURA Technology Group Co., Ltd.",
+    "layer_id": 2,
+    "subsector_code": "L2_ETCH_DEPOSITION",
+    "elasticity_score": 0.3,
+    "global_market_share_pct": 4.5,
+    "metadata": {
+      "ticker": "002371.SZ",
+      "country": "CN",
+      "market_cap_bil": 54.3,
+      "role": "中國最大半導體前段設備平台商 (蝕刻/PVD/CVD/氧化爐/清洗)，去美化國產替代核心樞紐",
+      "short_en": "NAURA",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "LAW_TRADE_COMPLIANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "電漿蝕刻與 PVD 薄膜沉積腔體研發工程師 (Chamber Design Engineer)",
+        "國產設備零組件自主可控供應鏈開發經理 (Localization Sourcing Manager)",
+        "跨境貿易合規與實體清單法務風險分析師 (Sanctions Compliance Analyst)"
       ]
     }
   },
@@ -953,6 +1185,35 @@
     }
   },
   {
+    "node_id": "COMP_HUAWEI_HISILICON",
+    "node_type": "COMPANY",
+    "name_zh": "華為海思 (Huawei HiSilicon)",
+    "name_en": "HiSilicon (Huawei Technologies Co., Ltd.)",
+    "layer_id": 4,
+    "subsector_code": "L4_AI_ACCELERATOR_GPU",
+    "elasticity_score": 0.28,
+    "global_market_share_pct": 4.0,
+    "metadata": {
+      "ticker": "PRIVATE",
+      "country": "CN",
+      "market_cap_bil": 110.0,
+      "role": "中國本土最高階 AI 訓練推論晶片 (昇騰 Ascend 910) 與麒麟 (Kirin) SoC 晶片設計核心",
+      "short_en": "HiSilicon",
+      "hiring_majors": [
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "LAW_TRADE_COMPLIANCE",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "昇騰 AI NPU 架構與 CANN 算子編譯器核心工程師 (AI Chip Architect)",
+        "多重曝光與先進封裝等效良率成本精算師 (Silicon Cost & Yield Analyst)",
+        "國際智財與出口管制法規應對顧問 (IP & Export Sanctions Counsel)"
+      ]
+    }
+  },
+  {
     "node_id": "COMP_TSMC",
     "node_type": "COMPANY",
     "name_zh": "台灣積體電路 (TSMC)",
@@ -1168,6 +1429,121 @@
     }
   },
   {
+    "node_id": "COMP_STM",
+    "node_type": "COMPANY",
+    "name_zh": "意法半導體 (STMicroelectronics)",
+    "name_en": "STMicroelectronics N.V.",
+    "layer_id": 5,
+    "subsector_code": "L5_POWER_COMPOUND",
+    "elasticity_score": 0.22,
+    "global_market_share_pct": 16.0,
+    "metadata": {
+      "ticker": "STM",
+      "country": "CH",
+      "market_cap_bil": 37.9,
+      "role": "歐洲車用碳化矽 (SiC) 逆變器功率模組、STM32 微控制器與 MEMS 感測器 IDM 巨頭",
+      "short_en": "STMicro",
+      "hiring_majors": [
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "碳化矽 (SiC) 功率元件製程與車規可靠性工程師 (SiC Device Engineer)",
+        "歐亞電動車 OEM 車用晶片長約定價與產能規劃師 (Auto Capacity Strategist)",
+        "跨歐洲多國廠區公共事務與永續 ESG 溝通專員 (Corporate Affairs Lead)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_NXP",
+    "node_type": "COMPANY",
+    "name_zh": "恩智浦半導體 (NXP)",
+    "name_en": "NXP Semiconductors N.V.",
+    "layer_id": 5,
+    "subsector_code": "L5_POWER_COMPOUND",
+    "elasticity_score": 0.24,
+    "global_market_share_pct": 14.5,
+    "metadata": {
+      "ticker": "NXPI",
+      "country": "NL",
+      "market_cap_bil": 67.7,
+      "role": "全球車用微控制器 (MCU)、77GHz 車用毫米波雷達與安全 NFC 晶片 IDM 領導廠商",
+      "short_en": "NXP",
+      "hiring_majors": [
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "車用功能安全 (ISO 26262) MCU 與雷達系統架構師 (Automotive SoC Architect)",
+        "混合製造 (自建廠+委外代工) 全球產能配置分析師 (Hybrid Fab SCM Strategist)",
+        "歐盟晶片法案補助與跨國合資廠法務顧問 (EU Chips Act Legal Counsel)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_ONSEMI",
+    "node_type": "COMPANY",
+    "name_zh": "安森美 (onsemi)",
+    "name_en": "ON Semiconductor Corporation",
+    "layer_id": 5,
+    "subsector_code": "L5_POWER_COMPOUND",
+    "elasticity_score": 0.25,
+    "global_market_share_pct": 12.0,
+    "metadata": {
+      "ticker": "ON",
+      "country": "US",
+      "market_cap_bil": 25.8,
+      "role": "垂直整合碳化矽 (EliteSiC) 功率元件、AI 伺服器多相電源與車用 ADAS 影像感測器 IDM 大廠",
+      "short_en": "onsemi",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "CHEMISTRY",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "8 吋碳化矽長晶至封裝垂直整合製程工程師 (SiC Vertical Integration Engineer)",
+        "車廠長期供貨協議 (LTSA) 財務毛利與庫存風險分析師 (LTSA Financial Analyst)",
+        "AI 資料中心 48V 智慧電源產品經理 (Intelligent Power PM)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_WOLFSPEED",
+    "node_type": "COMPANY",
+    "name_zh": "沃爾夫斯皮德 (Wolfspeed)",
+    "name_en": "Wolfspeed, Inc.",
+    "layer_id": 5,
+    "subsector_code": "L5_POWER_COMPOUND",
+    "elasticity_score": 0.2,
+    "global_market_share_pct": 30.0,
+    "metadata": {
+      "ticker": "WOLF",
+      "country": "US",
+      "market_cap_bil": 1.1,
+      "role": "全球 200mm (8吋) 碳化矽 (SiC) 單晶基板與寬能隙功率半導體開創者 (2025 年完成財務重整)",
+      "short_en": "Wolfspeed",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "200mm 碳化矽晶錠昇華長晶與低微管缺陷物理師 (SiC Crystal Growth Physicist)",
+        "重資產晶圓廠資本結構與債務重整財務分析師 (Capital Markets / Restructuring Analyst)",
+        "美國國防與晶片法案補助合規專員 (Federal Grant & CFIUS Compliance)"
+      ]
+    }
+  },
+  {
     "node_id": "COMP_ASE_GROUP",
     "node_type": "COMPANY",
     "name_zh": "日月光投控 (ASE Group)",
@@ -1356,6 +1732,119 @@
         "先進封裝研發工程師 (CoWoS R&D)",
         "外包排程經理 (OSAT Program Manager)",
         "載板物料成本分析師"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_FORMFACTOR",
+    "node_type": "COMPANY",
+    "name_zh": "福達電子 (FormFactor)",
+    "name_en": "FormFactor, Inc.",
+    "layer_id": 6,
+    "subsector_code": "L6_TESTING_SERVICES",
+    "elasticity_score": 0.14,
+    "global_market_share_pct": 32.0,
+    "metadata": {
+      "ticker": "FORM",
+      "country": "US",
+      "market_cap_bil": 6.2,
+      "role": "全球第一大先進 MEMS 晶圓探針卡 (Probe Card) 與 HBM 高頻晶圓測試介面龍頭",
+      "short_en": "FormFactor",
+      "hiring_majors": [
+        "MECHANICAL_THERMAL",
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "HBM 高頻細間距 MEMS 微機電探針卡設計工程師 (MEMS Probe Card Engineer)",
+        "先進晶圓測試介面關鍵耗材業務與交期經理 (Test Interface Account Manager)",
+        "低溫矽光子與量子晶片探針台系統工程師 (Cryogenic Systems Engineer)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_MPI",
+    "node_type": "COMPANY",
+    "name_zh": "旺矽科技 (MPI)",
+    "name_en": "MPI Corporation",
+    "layer_id": 6,
+    "subsector_code": "L6_TESTING_SERVICES",
+    "elasticity_score": 0.16,
+    "global_market_share_pct": 18.0,
+    "metadata": {
+      "ticker": "6223.TWO",
+      "country": "TW",
+      "market_cap_bil": 13.4,
+      "role": "台灣第一大 AI GPU/ASIC 垂直探針卡 (VPC/MEMS) 與高低溫工程探針台隱形冠軍",
+      "short_en": "MPI",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI GPU 高電流高速訊號探針卡 (SI/PI) 研發工程師 (Probe Card SI Engineer)",
+        "北美雲端自研 ASIC 大客戶技術業務經理 (Global ASIC Account Manager)",
+        "高階探針卡產能擴張與毛利結構財務分析師 (CapEx & Margin Analyst)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_PTI",
+    "node_type": "COMPANY",
+    "name_zh": "力成科技 (PTI)",
+    "name_en": "Powertech Technology Inc.",
+    "layer_id": 6,
+    "subsector_code": "L6_ADVANCED_PACKAGING",
+    "elasticity_score": 0.25,
+    "global_market_share_pct": 12.0,
+    "metadata": {
+      "ticker": "6239.TW",
+      "country": "TW",
+      "market_cap_bil": 4.5,
+      "role": "全球最大專業記憶體封測大廠 (DRAM/NAND/HBM) 並領先佈局面板級扇出型封裝 (FOPLP)",
+      "short_en": "PTI",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "FOPLP 面板級扇出型封裝與 3D 堆疊製程整合工程師 (Advanced Packaging PIE)",
+        "日美記憶體大廠 (Kioxia/Micron) 委外封測專案管理師 (OSAT Program Manager)",
+        "封測產能稼動率與折舊攤提成本分析師 (Utilization & Cost Modeler)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_JCET",
+    "node_type": "COMPANY",
+    "name_zh": "長電科技 (JCET)",
+    "name_en": "JCET Group Co., Ltd.",
+    "layer_id": 6,
+    "subsector_code": "L6_ADVANCED_PACKAGING",
+    "elasticity_score": 0.28,
+    "global_market_share_pct": 10.5,
+    "metadata": {
+      "ticker": "600584.SS",
+      "country": "CN",
+      "market_cap_bil": 14.2,
+      "role": "中國第一大、全球第三大 OSAT 封測廠，推出 XDFOI 2.5D/3D Chiplet 高密度異質整合封裝",
+      "short_en": "JCET",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "XDFOI Chiplet 先進封裝熱力學與良率工程師 (Chiplet Packaging Engineer)",
+        "跨境多廠區 (中國/新加坡/韓國) 供應鏈合規與客戶運籌經理 (Cross-Border SCM)",
+        "汽車電子與高算力封裝產品線商務拓展主管 (Automotive OSAT BD)"
       ]
     }
   },
@@ -1633,6 +2122,293 @@
       "career_paths": [
         "高階手機鏡頭全球專利池攻防法務 (Optical Patent Litigation Counsel)",
         "極致非球面塑膠鏡片射出成型製程工程師"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_SAMSUNG_MEMORY",
+    "node_type": "COMPANY",
+    "name_zh": "三星記憶體 (Samsung Memory)",
+    "name_en": "Samsung Electronics (Memory Business)",
+    "layer_id": 7,
+    "subsector_code": "L7_HBM_MEMORY",
+    "elasticity_score": 0.14,
+    "global_market_share_pct": 38.0,
+    "metadata": {
+      "ticker": "005930.KS",
+      "country": "KR",
+      "market_cap_bil": 888.0,
+      "role": "全球第一大 DRAM 與 3D NAND 快閃記憶體製造商，與 SK海力士、美光共築 HBM/DRAM 三寡占",
+      "short_en": "Samsung Memory",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "HBM4 銅混合鍵合與 1c 奈米 DRAM 元件物理工程師 (Memory Device Physicist)",
+        "全球記憶體供需循環與現貨/合約價計量預測分析師 (Memory Market Econometrician)",
+        "北美雲端巨頭伺服器 DDR5/eSSD 大宗合約談判經理 (Enterprise Memory Sales)",
+        "美韓半導體對中 HBM 出口管制合規顧問 (HBM Trade Compliance Counsel)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_KIOXIA",
+    "node_type": "COMPANY",
+    "name_zh": "鎧俠 (Kioxia)",
+    "name_en": "Kioxia Holdings Corporation",
+    "layer_id": 7,
+    "subsector_code": "L7_HBM_MEMORY",
+    "elasticity_score": 0.22,
+    "global_market_share_pct": 14.0,
+    "metadata": {
+      "ticker": "285A.T",
+      "country": "JP",
+      "market_cap_bil": 104.5,
+      "role": "原東芝記憶體，BiCS FLASH 3D NAND 發明者與企業級 AI SSD 核心大廠 (2024 年 12 月 TSE 上市)",
+      "short_en": "Kioxia",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "300 層以上 BiCS 3D NAND 通道蝕刻與 CBA 鍵合工程師 (3D NAND Process Engineer)",
+        "四日市/北上晶圓廠合資產能分攤與資本支出財務模型師 (JV CapEx Analyst)",
+        "日美合資廠跨國專案溝通與企業投資人關係專員 (Bilingual IR & JV Liaison)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_SANDISK",
+    "node_type": "COMPANY",
+    "name_zh": "閃迪 / 原威騰快閃 (SanDisk)",
+    "name_en": "SanDisk Corporation (ex-WDC Flash)",
+    "layer_id": 7,
+    "subsector_code": "L7_HBM_MEMORY",
+    "elasticity_score": 0.22,
+    "global_market_share_pct": 12.5,
+    "metadata": {
+      "ticker": "SNDK",
+      "country": "US",
+      "market_cap_bil": 116.6,
+      "role": "2025 年 2 月自 Western Digital 分拆獨立上市之純快閃記憶體 (NAND/eSSD) 巨頭，與鎧俠深度合資製造",
+      "short_en": "SanDisk",
+      "hiring_majors": [
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "AI 資料中心 PCIe Gen5/Gen6 企業級 SSD 韌體架構師 (eSSD Firmware Architect)",
+        "NAND 位元供給彈性與定價策略計量分析師 (Bit Supply Pricing Strategist)",
+        "全球快閃記憶體通路與雲端 OEM 策略採購主管 (Flash OEM Operations)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_YMTC",
+    "node_type": "COMPANY",
+    "name_zh": "長江存儲 (YMTC)",
+    "name_en": "Yangtze Memory Technologies Corp.",
+    "layer_id": 7,
+    "subsector_code": "L7_HBM_MEMORY",
+    "elasticity_score": 0.28,
+    "global_market_share_pct": 13.0,
+    "metadata": {
+      "ticker": "PRIVATE",
+      "country": "CN",
+      "market_cap_bil": 36.0,
+      "role": "中國第一大 3D NAND 記憶體廠，以原創 Xtacking 晶圓鍵合架構突破美國實體清單封鎖",
+      "short_en": "YMTC",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "CHEMISTRY",
+        "LAW_TRADE_COMPLIANCE",
+        "BUSINESS_MGMT"
+      ],
+      "career_paths": [
+        "Xtacking 3D NAND 混合鍵合與高深寬比製程工程師 (Xtacking Integration Engineer)",
+        "國產設備替代導入驗證與供應鏈韌性專案經理 (Fab Localization Lead)",
+        "國際記憶體架構專利防禦與合規法務 (Memory Patent & Compliance Counsel)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_CXMT",
+    "node_type": "COMPANY",
+    "name_zh": "長鑫存儲 (CXMT)",
+    "name_en": "ChangXin Memory Technologies, Inc.",
+    "layer_id": 7,
+    "subsector_code": "L7_HBM_MEMORY",
+    "elasticity_score": 0.28,
+    "global_market_share_pct": 8.0,
+    "metadata": {
+      "ticker": "688825.SS",
+      "country": "CN",
+      "market_cap_bil": 370.0,
+      "role": "中國第一大動態隨機存取記憶體 (DDR5/LPDDR5X/HBM) 廠 (2026 年 7 月上交所科創板上市)",
+      "short_en": "CXMT",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "ECONOMICS_FINANCE",
+        "BUSINESS_MGMT",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "先進 DRAM 電容微縮與 HBM 封裝測試研發工程師 (DRAM Process Engineer)",
+        "科創板上市後資本支出與產能擴張財務戰略分析師 (Strategic Finance Analyst)",
+        "大中華區伺服器與手機 OEM 記憶體導入運籌經理 (Memory Supply Chain Lead)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_COHERENT",
+    "node_type": "COMPANY",
+    "name_zh": "高意科技 (Coherent)",
+    "name_en": "Coherent Corp.",
+    "layer_id": 7,
+    "subsector_code": "L7_OPTICAL_INTERCONNECT",
+    "elasticity_score": 0.18,
+    "global_market_share_pct": 22.0,
+    "metadata": {
+      "ticker": "COHR",
+      "country": "US",
+      "market_cap_bil": 48.1,
+      "role": "AI 資料中心 800G/1.6T 光收發模組、磷化銦 (InP) 雷射晶片與先進雷射光學全球領導者",
+      "short_en": "Coherent",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "1.6T 矽光子與磷化銦 EML 雷射光電設計工程師 (Optical Transceiver Engineer)",
+        "北美雲端巨頭 AI 光互連長約產能規劃與定價經理 (Datacom Optical PM)",
+        "化合物半導體晶圓廠營運成本分析師 (Photonics Fab Cost Analyst)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_LUMENTUM",
+    "node_type": "COMPANY",
+    "name_zh": "魯門特姆 (Lumentum)",
+    "name_en": "Lumentum Holdings Inc.",
+    "layer_id": 7,
+    "subsector_code": "L7_OPTICAL_INTERCONNECT",
+    "elasticity_score": 0.16,
+    "global_market_share_pct": 28.0,
+    "metadata": {
+      "ticker": "LITE",
+      "country": "US",
+      "market_cap_bil": 52.4,
+      "role": "200G/lane EML 雷射光源晶片、共同封裝光學 (CPO) 連續波雷射與全光交換機 (OCS) 核心霸主",
+      "short_en": "Lumentum",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "200G EML 與 CPO 連續波雷射晶片磊晶研發工程師 (Laser Diode Physicist)",
+        "AI 叢集全光交換機 (OCS) 系統架構師 (Optical Switching Architect)",
+        "光晶片產能爬坡與大客戶訂單週期分析師 (Demand Planning Analyst)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_AMPHENOL",
+    "node_type": "COMPANY",
+    "name_zh": "安費諾 (Amphenol)",
+    "name_en": "Amphenol Corporation",
+    "layer_id": 7,
+    "subsector_code": "L7_OPTICAL_INTERCONNECT",
+    "elasticity_score": 0.14,
+    "global_market_share_pct": 35.0,
+    "metadata": {
+      "ticker": "APH",
+      "country": "US",
+      "market_cap_bil": 195.9,
+      "role": "NVIDIA GB200/NVL72 超高速背板銅纜組件與全球第一大資料中心高速互連連接器巨頭",
+      "short_en": "Amphenol",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE"
+      ],
+      "career_paths": [
+        "224G PAM4 高速銅纜與背板訊號完整性工程師 (High-Speed SI Engineer)",
+        "跨國事業部併購整合 (M&A) 與財務績效分析師 (Corporate M&A Analyst)",
+        "超大規模 AI 機櫃互連全球供應鏈總監 (Hyperscale Interconnect GSM)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_INNOLIGHT",
+    "node_type": "COMPANY",
+    "name_zh": "中際旭創 (InnoLight)",
+    "name_en": "Zhongji Innolight Co., Ltd.",
+    "layer_id": 7,
+    "subsector_code": "L7_OPTICAL_INTERCONNECT",
+    "elasticity_score": 0.22,
+    "global_market_share_pct": 34.0,
+    "metadata": {
+      "ticker": "300308.SZ",
+      "country": "CN",
+      "market_cap_bil": 67.5,
+      "role": "全球市佔第一大 800G / 1.6T AI 資料中心高速光收發模組製造龍頭 (泰國+中國雙基地)",
+      "short_en": "InnoLight",
+      "hiring_majors": [
+        "EE_CS",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "1.6T 矽光子光模組封裝與高速光電測試工程師 (Optical Module R&D)",
+        "東南亞 (泰國) 海外產能擴張與關稅合規營運經理 (Global Ops & Tariff Lead)",
+        "北美四大雲端巨頭光模組大客戶專案經理 (Hyperscale Account PM)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_LITEON",
+    "node_type": "COMPANY",
+    "name_zh": "光寶科技 (Lite-On)",
+    "name_en": "Lite-On Technology Corporation",
+    "layer_id": 7,
+    "subsector_code": "L7_POWER_SUPPLY",
+    "elasticity_score": 0.26,
+    "global_market_share_pct": 22.0,
+    "metadata": {
+      "ticker": "2301.TW",
+      "country": "TW",
+      "market_cap_bil": 14.4,
+      "role": "全球前二大 AI 伺服器大功率 Power Shelf、備援電池模組 (BBU) 與機櫃液冷電源整合大廠",
+      "short_en": "Lite-On",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "AI 伺服器 33kW Power Shelf 與 BBU 高壓電源架構師 (Power Systems Architect)",
+        "雲端伺服器電源全球戰略採購與 ESG 減碳供應鏈經理 (Green SCM Manager)",
+        "跨國企業永續與投資人關係溝通專員 (ESG & IR Communications)"
       ]
     }
   },
@@ -1981,6 +2757,66 @@
         "自駕車晶片與 Dojo 超級電腦供應鏈採購主管 (Autopilot Supply Chain Lead)",
         "車規半導體原廠長期直供合約策略師 (Automotive Semiconductor Strategist)",
         "FSD 類神經網絡推論晶片韌體工程師"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_CELESTICA",
+    "node_type": "COMPANY",
+    "name_zh": "天弘科技 (Celestica)",
+    "name_en": "Celestica Inc.",
+    "layer_id": 8,
+    "subsector_code": "L8_AI_SERVERS",
+    "elasticity_score": 0.28,
+    "global_market_share_pct": 14.0,
+    "metadata": {
+      "ticker": "CLS",
+      "country": "CA",
+      "market_cap_bil": 25.9,
+      "role": "北美雲端巨頭 800G AI 乙太網交換機與客製化 ASIC (Google TPU / AWS Trainium) 整櫃系統 ODM 龍頭",
+      "short_en": "Celestica",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "800G/1.6T AI 網路交換機與客製化 ASIC 伺服器系統架構師 (Hardware Systems Architect)",
+        "北美 Hyperscaler 百億美元級雲端硬體專案總監 (Cloud Hardware Program Director)",
+        "跨國製造基地 (泰國/馬來西亞/墨西哥) 關稅最佳化與運籌財務分析師 (Global Footprint Analyst)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_HUAWEI_ICT",
+    "node_type": "COMPANY",
+    "name_zh": "華為技術 (Huawei)",
+    "name_en": "Huawei Technologies Co., Ltd.",
+    "layer_id": 8,
+    "subsector_code": "L8_END_DEVICES_OEM",
+    "elasticity_score": 0.3,
+    "global_market_share_pct": 14.0,
+    "metadata": {
+      "ticker": "PRIVATE",
+      "country": "CN",
+      "market_cap_bil": 180.0,
+      "role": "中國最大 ICT 終端、昇騰 AI 算力叢集、華為雲與智慧汽車解決方案巨頭 (海思母體)",
+      "short_en": "Huawei",
+      "hiring_majors": [
+        "EE_CS",
+        "MECHANICAL_THERMAL",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "昇騰 CloudMatrix 超節點 AI 系統硬體架構師 (AI Cluster Architect)",
+        "全球去美化供應鏈備援與運籌總監 (Resilient Supply Chain Director)",
+        "跨國出口管制、標準必要專利 (SEP) 與貿易合規法務 (Global IP & Sanctions Counsel)",
+        "國際公關危機溝通與多語系企業傳播專家 (Global Corporate Affairs)"
       ]
     }
   }

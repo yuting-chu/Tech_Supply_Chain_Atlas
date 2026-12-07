@@ -64,31 +64,40 @@ class TestDatabaseAndSeeds(unittest.TestCase):
         self.conn.rollback()
 
     def test_database_record_counts_and_full_company_linkage(self):
-        """驗證 8 大層級、70 檔節點與 70 筆隔離之企業財報記錄完全 1-to-1 連結"""
+        """驗證 8 大層級、32 次產業、99 檔節點與 99 筆隔離之企業財報記錄完全 1-to-1 連結"""
+        with open(NODES_SEED, "r", encoding="utf-8") as f:
+            seed_nodes = json.load(f)
         with open(EDGES_SEED, "r", encoding="utf-8") as f:
             seed_edges = json.load(f)
 
         self.cursor.execute("SELECT count(*) FROM layers")
         self.assertEqual(self.cursor.fetchone()[0], 8, "應有 8 大層級")
 
+        self.cursor.execute("SELECT count(*) FROM subsectors")
+        self.assertEqual(self.cursor.fetchone()[0], 32, "應有 32 個 MECE 次產業分類")
+
         self.cursor.execute("SELECT count(*) FROM nodes")
-        self.assertEqual(self.cursor.fetchone()[0], 70, "節點數應精確為 70 檔")
+        self.assertEqual(self.cursor.fetchone()[0], len(seed_nodes), "節點數須與種子檔精確一致")
+        self.assertEqual(len(seed_nodes), 99, "擴充後節點數應精確為 99 檔")
 
         self.cursor.execute("SELECT count(*) FROM companies")
-        self.assertEqual(self.cursor.fetchone()[0], 70, "companies 表應精確涵蓋全 70 家企業（無 AAPL 覆蓋衝突）")
+        self.assertEqual(self.cursor.fetchone()[0], 99, "companies 表應精確涵蓋全 99 家企業（無共用 ticker 覆蓋衝突）")
 
         self.cursor.execute("SELECT count(*) FROM nodes WHERE company_id IS NOT NULL")
-        self.assertEqual(self.cursor.fetchone()[0], 70, "全 70 個節點均須連結至 companies")
+        self.assertEqual(self.cursor.fetchone()[0], 99, "全 99 個節點均須連結至 companies")
 
         self.cursor.execute("SELECT count(DISTINCT company_id) FROM nodes")
-        self.assertEqual(self.cursor.fetchone()[0], 70, "每個企業節點須對應獨立 company_id")
+        self.assertEqual(self.cursor.fetchone()[0], 99, "每個企業節點須對應獨立 company_id")
+
+        self.cursor.execute("SELECT count(*) FROM nodes WHERE subsector_id IS NOT NULL")
+        self.assertEqual(self.cursor.fetchone()[0], 99, "全 99 個節點均須對應有效 subsector_id")
 
         self.cursor.execute("SELECT count(*) FROM edges")
         self.assertEqual(self.cursor.fetchone()[0], len(seed_edges), "依賴邊數量須精確對齊正規化種子檔")
-        self.assertGreaterEqual(len(seed_edges), 140, "正規化且消除孤立節點後依賴邊數應顯著擴充")
+        self.assertGreaterEqual(len(seed_edges), 280, "擴充 99 家企業後正規化依賴邊數應顯著擴充")
 
-    def test_all_70_companies_complete_non_null_financials(self):
-        """驗證全 70 家公司具備非空營收、毛利率、營業利益率、研發強度、存貨天數與資料來源溯源"""
+    def test_all_companies_complete_non_null_financials(self):
+        """驗證全 99 家公司具備非空營收、毛利率、營業利益率、研發強度、存貨天數與資料來源溯源"""
         self.cursor.execute(
             """
             SELECT n.node_id, c.ticker, c.annual_revenue_usd_bil, c.gross_margin_pct,
@@ -100,7 +109,7 @@ class TestDatabaseAndSeeds(unittest.TestCase):
             """
         )
         rows = self.cursor.fetchall()
-        self.assertEqual(len(rows), 70)
+        self.assertEqual(len(rows), 99)
 
         for r in rows:
             nid = r["node_id"]
@@ -120,35 +129,62 @@ class TestDatabaseAndSeeds(unittest.TestCase):
             self.assertGreaterEqual(r["segment_revenue_ratio"], 0.0)
             self.assertLessEqual(r["segment_revenue_ratio"], 1.0)
 
-    def test_scope_isolation_and_curated_fallbacks(self):
-        """驗證 Apple Silicon 內部隔離、多角化集團部門佔比及下市/私有企業年報策展口徑"""
+    def test_scope_isolation_dupont_spinoff_and_curated_fallbacks(self):
+        """驗證 Apple/Huawei 內部隔離、Samsung 雙部門拆分、DuPont/Qnity 分拆後口徑及私有企業年報策展溯源"""
         self.cursor.execute(
-            "SELECT node_id, company_id, ticker, entity_scope, segment_revenue_ratio, data_source FROM companies"
+            "SELECT node_id, company_id, ticker, name_en, entity_scope, segment_revenue_ratio, data_source, source_note, geopolitical_status FROM companies"
         )
         by_node = {r["node_id"]: dict(r) for r in self.cursor.fetchall()}
 
-        # Apple Silicon vs Apple 隔離 (杜絕 AAPL 重複覆蓋與重複計算)
+        # 1. DuPont 分拆後 Qnity Electronics (NYSE: Q) 純電子材料合併口徑驗證
+        qnity = by_node["COMP_DUPONT"]
+        self.assertEqual(qnity["ticker"], "Q", "COMP_DUPONT 分拆後須指向 Qnity Electronics (NYSE: Q)")
+        self.assertEqual(qnity["entity_scope"], "CONSOLIDATED")
+        self.assertEqual(qnity["segment_revenue_ratio"], 1.0)
+        self.assertIn("Qnity", qnity["name_en"])
+        self.assertIn("Qnity", qnity["source_note"])
+
+        # 2. Apple Silicon vs Apple 與 Huawei HiSilicon vs Huawei ICT 內部隔離 (杜絕重複計算)
         self.assertNotEqual(by_node["COMP_APPLE_SILICON"]["company_id"], by_node["COMP_APPLE"]["company_id"])
         self.assertEqual(by_node["COMP_APPLE_SILICON"]["entity_scope"], "INTERNAL_DIVISION")
         self.assertEqual(by_node["COMP_APPLE_SILICON"]["segment_revenue_ratio"], 0.0)
         self.assertEqual(by_node["COMP_APPLE"]["entity_scope"], "CONSOLIDATED")
         self.assertEqual(by_node["COMP_APPLE"]["segment_revenue_ratio"], 1.0)
 
-        # 多角化集團部門佔比
-        for bu_node in ("COMP_SIEMENS_EDA", "COMP_SAMSUNG_FOUNDRY", "COMP_AMAZON", "COMP_GOOGLE"):
+        self.assertNotEqual(by_node["COMP_HUAWEI_HISILICON"]["company_id"], by_node["COMP_HUAWEI_ICT"]["company_id"])
+        self.assertEqual(by_node["COMP_HUAWEI_HISILICON"]["entity_scope"], "INTERNAL_DIVISION")
+        self.assertEqual(by_node["COMP_HUAWEI_HISILICON"]["segment_revenue_ratio"], 0.0)
+        self.assertEqual(by_node["COMP_HUAWEI_ICT"]["entity_scope"], "CONSOLIDATED")
+        self.assertEqual(by_node["COMP_HUAWEI_ICT"]["segment_revenue_ratio"], 1.0)
+
+        # 3. Samsung Foundry (0.10) vs Samsung Memory (0.30) 隔離驗證
+        self.assertNotEqual(by_node["COMP_SAMSUNG_FOUNDRY"]["company_id"], by_node["COMP_SAMSUNG_MEMORY"]["company_id"])
+        self.assertEqual(by_node["COMP_SAMSUNG_FOUNDRY"]["ticker"], "005930.KS")
+        self.assertEqual(by_node["COMP_SAMSUNG_MEMORY"]["ticker"], "005930.KS")
+        self.assertEqual(by_node["COMP_SAMSUNG_FOUNDRY"]["entity_scope"], "BUSINESS_UNIT")
+        self.assertEqual(by_node["COMP_SAMSUNG_MEMORY"]["entity_scope"], "BUSINESS_UNIT")
+        samsung_ds_sum = by_node["COMP_SAMSUNG_FOUNDRY"]["segment_revenue_ratio"] + by_node["COMP_SAMSUNG_MEMORY"]["segment_revenue_ratio"]
+        self.assertLessEqual(samsung_ds_sum, 0.45, "三星代工與記憶體部門佔比合計不得超過集團半導體事業群實際比重")
+
+        # 4. 多角化集團部門佔比
+        for bu_node in ("COMP_SIEMENS_EDA", "COMP_SAMSUNG_FOUNDRY", "COMP_SAMSUNG_MEMORY", "COMP_AMAZON", "COMP_GOOGLE", "COMP_TRUMPF", "COMP_AMPHENOL"):
             self.assertEqual(by_node[bu_node]["entity_scope"], "BUSINESS_UNIT", f"{bu_node} 應為 BUSINESS_UNIT")
             self.assertGreater(by_node[bu_node]["segment_revenue_ratio"], 0.0)
             self.assertLess(by_node[bu_node]["segment_revenue_ratio"], 1.0)
 
-        # 非公開與已下市企業年報策展溯源
-        for curated_node in ("COMP_CARL_ZEISS", "COMP_JSR", "COMP_SHINKO", "COMP_ALPHAWAVE"):
+        # 5. 非公開與已下市企業年報策展溯源
+        for curated_node in ("COMP_CARL_ZEISS", "COMP_JSR", "COMP_SHINKO", "COMP_ALPHAWAVE", "COMP_TRUMPF", "COMP_HUAWEI_HISILICON", "COMP_HUAWEI_ICT", "COMP_YMTC"):
             self.assertEqual(by_node[curated_node]["data_source"], "annual_report_curated")
 
-        # 驗證快照檔存在且含時間戳
+        # 6. 地緣政治中國替代對照組標籤驗證
+        for el_node in ("COMP_SMIC", "COMP_NAURA", "COMP_HUAWEI_HISILICON", "COMP_HUAWEI_ICT", "COMP_YMTC"):
+            self.assertEqual(by_node[el_node]["geopolitical_status"], "ENTITY_LIST", f"{el_node} 應標記為 ENTITY_LIST")
+
+        # 7. 驗證快照檔存在且含時間戳
         self.assertTrue(FINANCIALS_SNAPSHOT.exists())
         with open(FINANCIALS_SNAPSHOT, "r", encoding="utf-8") as f:
             snap = json.load(f)
-        self.assertEqual(snap["metadata"]["total_companies"], 70)
+        self.assertEqual(snap["metadata"]["total_companies"], 99)
         self.assertTrue(bool(snap["metadata"]["generated_at"]))
 
     def test_all_nodes_have_bilingual_names(self):
@@ -310,9 +346,13 @@ class TestSimulationEngine(unittest.TestCase):
             self.assertGreaterEqual(map180[nid], map90[nid], f"{nid} 在 180 天衝擊不可小於 90 天")
 
     def test_systemic_risk_index_tsmc_top_3_and_bilingual(self):
-        """驗證系統性風險排行涵蓋 70 節點、具雙語欄位，且台積電位居前 3 名"""
+        """驗證系統性風險排行涵蓋全 99 節點、純 DAG (rho=0)、具雙語欄位，且台積電位居前 3 名"""
+        graph = load_supply_graph(DB_PATH)
+        _, _, rho = build_transmission_matrix(graph, duration_days=90)
+        self.assertEqual(rho, 0.0, f"全供應鏈拓撲應為嚴格有向無環圖 (DAG, rho=0)，但測得 rho={rho}")
+
         rankings = calculate_systemic_risk_index(shock_magnitude_pct=50.0, duration_days=90, max_depth=5)
-        self.assertEqual(len(rankings), 70)
+        self.assertEqual(len(rankings), 99)
 
         top3_ids = [r["node_id"] for r in rankings[:3]]
         self.assertIn("COMP_TSMC", top3_ids, f"台積電必須進入系統性風險前三名，實際前五名: {[r['node_id'] for r in rankings[:5]]}")
@@ -326,6 +366,16 @@ class TestSimulationEngine(unittest.TestCase):
         for r in rankings[:10]:
             self.assertTrue(bool(r["name_zh"]))
             self.assertTrue(bool(r["name_en"]))
+
+    def test_china_counterfactual_shock_isolation(self):
+        """回歸測試：驗證中國去美化對照組 (NAURA -> SMIC/YMTC/CXMT -> JCET -> HiSilicon -> Huawei) 連通且海思 VAaR 為 0"""
+        res = simulate_supply_shock("COMP_NAURA", 50.0, max_depth=5, duration_days=90, log_to_db=False)
+        by_id = {x["node_id"]: x for x in res["affected_nodes"]}
+        for expected in ("COMP_SMIC", "COMP_YMTC", "COMP_CXMT", "COMP_JCET", "COMP_HUAWEI_HISILICON", "COMP_HUAWEI_ICT"):
+            self.assertIn(expected, by_id, f"北方華創斷供必須傳導至 {expected}")
+        self.assertEqual(by_id["COMP_HUAWEI_HISILICON"]["entity_scope"], "INTERNAL_DIVISION")
+        self.assertEqual(by_id["COMP_HUAWEI_HISILICON"]["value_added_loss_bil"], 0.0)
+        self.assertGreater(by_id["COMP_HUAWEI_ICT"]["value_added_loss_bil"], 0.0)
 
     def test_cyclic_graph_convergence_and_bounded_severity(self):
         """邊界測試：建構含強回饋迴圈之有環圖，驗證 O-Ring 不動點收斂與嚴重度嚴格落在 [0, 100]"""
@@ -526,10 +576,10 @@ class TestETLAndDatabaseRobustness(unittest.TestCase):
 
         holder = get_db_connection(DB_PATH)
         try:
-            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 70)
+            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 99)
             init_database()
-            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 70)
-            self.assertEqual(holder.execute("SELECT count(*) FROM companies").fetchone()[0], 70)
+            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 99)
+            self.assertEqual(holder.execute("SELECT count(*) FROM companies").fetchone()[0], 99)
             self.assertEqual(holder.execute("PRAGMA foreign_key_check;").fetchall(), [])
         finally:
             holder.close()
@@ -555,15 +605,38 @@ class TestFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(str(conn.execute("PRAGMA journal_mode;").fetchone()[0]).lower(), "wal")
         conn.close()
 
-    def test_api_layers(self):
-        from main import get_layers
+    def test_api_layers_and_subsectors(self):
+        from main import get_layers, get_subsectors
 
         res = get_layers()
         layers = res["data"]
         self.assertEqual(len(layers), 8)
+        total_sub_nested = 0
+        total_node_nested = 0
         for layer in layers:
             self.assertTrue(bool(layer["name_zh"]))
             self.assertTrue(bool(layer["name_en"]))
+            self.assertIn("subsectors", layer)
+            self.assertGreater(len(layer["subsectors"]), 0)
+            total_sub_nested += len(layer["subsectors"])
+            total_node_nested += int(layer["node_count"])
+            for sub in layer["subsectors"]:
+                self.assertIn("hhi_index", sub)
+                self.assertIn("hhi_tier", sub)
+                self.assertIn("avg_margin_pct", sub)
+                self.assertIn("chokepoints", sub)
+                self.assertGreater(sub["node_count"], 0, f"次產業 {sub['code']} 不應為空")
+        self.assertEqual(total_sub_nested, 32)
+        self.assertEqual(total_node_nested, 99)
+
+        sub_res = get_subsectors(layer_id=None)
+        self.assertEqual(sub_res["summary"]["total_subsectors"], 32)
+        self.assertEqual(len(sub_res["data"]), 32)
+        self.assertGreater(sub_res["summary"]["highly_concentrated_count"], 15)
+
+        l2_subs = get_subsectors(layer_id=2)["data"]
+        self.assertEqual(len(l2_subs), 6)
+        self.assertTrue(all(s["layer_id"] == 2 for s in l2_subs))
 
     def test_api_graph_single_source_of_truth_financials(self):
         from main import get_full_graph
@@ -573,9 +646,10 @@ class TestFastAPIEndpoints(unittest.TestCase):
         edges = res["edges"]
         summary = res["summary"]
 
-        self.assertEqual(len(nodes), 70)
-        self.assertEqual(summary["financials_coverage_count"], 70)
-        self.assertGreaterEqual(len(edges), 140)
+        self.assertEqual(len(nodes), 99)
+        self.assertEqual(summary["financials_coverage_count"], 99)
+        self.assertEqual(summary["total_subsectors"], 32)
+        self.assertGreaterEqual(len(edges), 280)
 
         for n in nodes:
             self.assertTrue(bool(n["name_zh"]))
@@ -584,6 +658,11 @@ class TestFastAPIEndpoints(unittest.TestCase):
             self.assertIn("short_en", meta)
             self.assertIn("hiring_majors", meta)
             self.assertIn("career_paths", meta)
+
+            sub = n.get("subsector")
+            self.assertIsNotNone(sub, f"API /graph 節點 {n['node_id']} 缺少 subsector")
+            self.assertIn("hhi_index", sub)
+            self.assertIn("chokepoints", sub)
 
             fp = n.get("financial_profile")
             self.assertIsNotNone(fp, f"API /graph 節點 {n['node_id']} 缺少 financial_profile")
@@ -601,6 +680,12 @@ class TestFastAPIEndpoints(unittest.TestCase):
         res = get_node_detail("COMP_TSMC")["data"]
         self.assertEqual(res["node_id"], "COMP_TSMC")
         self.assertIsNotNone(res["financial_profile"])
+        self.assertIsNotNone(res["subsector"])
+
+        qnity = get_node_detail("COMP_DUPONT")["data"]
+        self.assertEqual(qnity["financial_profile"]["ticker"], "Q")
+        self.assertEqual(qnity["financial_profile"]["entity_scope"], "CONSOLIDATED")
+        self.assertEqual(qnity["financial_profile"]["segment_revenue_ratio"], 1.0)
 
         with self.assertRaises(HTTPException) as ctx:
             get_node_detail("COMP_DOES_NOT_EXIST")
@@ -625,7 +710,7 @@ class TestFastAPIEndpoints(unittest.TestCase):
         conn.close()
 
         rankings = get_systemic_risk_rankings(shock_pct=50.0, duration_days=90, max_depth=5)["data"]
-        self.assertEqual(len(rankings), 70)
+        self.assertEqual(len(rankings), 99)
         self.assertIn("COMP_TSMC", [r["node_id"] for r in rankings[:3]])
 
 

@@ -51,11 +51,14 @@
       },
       {
         "code": "L2_OPTICAL_SUBSYSTEMS",
-        "name_zh": "微影反射光學次系統",
-        "name_en": "Lithography Optical Subsystems",
-        "hhi_index": 10000,
-        "avg_margin_pct": 42.0,
-        "chokepoints": ["蔡司 Carl Zeiss SMT 獨家提供微影反射鏡，原子級表面平整度"]
+        "name_zh": "微影光學反射與雷射光源次系統",
+        "name_en": "Lithography Optical & Laser Subsystems",
+        "hhi_index": 9600,
+        "avg_margin_pct": 40.0,
+        "chokepoints": [
+          "蔡司 Carl Zeiss SMT 獨家提供 EUV 微影反射鏡，原子級表面平整度",
+          "德國通快 TRUMPF 獨家提供 ASML EUV 高功率二氧化碳驅動雷射放大器"
+        ]
       },
       {
         "code": "L2_ETCH_DEPOSITION",
@@ -63,7 +66,7 @@
         "name_en": "Etch, Deposition & Track Systems",
         "hhi_index": 3100,
         "avg_margin_pct": 29.5,
-        "chokepoints": ["TEL 塗布顯影機市佔 85%", "高深寬比原子層沉積 (ALD)"]
+        "chokepoints": ["TEL 塗布顯影機市佔 85%", "ASMI 原子層沉積 (ALD) 市佔逾 55%"]
       },
       {
         "code": "L2_METROLOGY_INSPECTION",
@@ -79,7 +82,19 @@
         "name_en": "Wafer Cleaning & Ion Implantation",
         "hhi_index": 2900,
         "avg_margin_pct": 22.0,
-        "chokepoints": ["SCREEN 單晶圓濕法清洗市佔 45%", "Axcelis 高能離子植入技術"]
+        "chokepoints": ["SCREEN 單晶圓濕法清洗市佔 45%", "Axcelis 高能與 SiC 離子植入機領導地位"]
+      },
+      {
+        "code": "L2_TEST_PACKAGING_EQUIP",
+        "name_zh": "後段測試機台 (ATE) 與先進封裝切割/鍵合設備",
+        "name_en": "ATE Test & Advanced Packaging Equipment",
+        "hhi_index": 4600,
+        "avg_margin_pct": 36.0,
+        "chokepoints": [
+          "Advantest 與 Teradyne 雙寡占全球 >85% AI SoC 與 HBM 自動測試機台 (ATE)",
+          "DISCO 壟斷全球 >70% 晶圓減薄研磨與切割機台",
+          "BESI 主導 CoWoS / HBM4 混合鍵合 (Hybrid Bonding) 核心設備"
+        ]
       }
     ]
   },
@@ -229,11 +244,25 @@
     "subsectors": [
       {
         "code": "L7_HBM_MEMORY",
-        "name_zh": "高頻寬記憶體 (HBM) 與先進 DRAM",
-        "name_en": "HBM & Advanced DRAM",
+        "name_zh": "高頻寬記憶體 (HBM)、先進 DRAM 與 3D NAND",
+        "name_en": "HBM, Advanced DRAM & 3D NAND Memory",
         "hhi_index": 4200,
         "avg_margin_pct": 38.0,
-        "chokepoints": ["SK海力士在 HBM3e 先進 MR-MUF 封裝技術優勢"]
+        "chokepoints": [
+          "SK海力士、三星記憶體與美光三寡占全球 >95% DRAM/HBM 產能",
+          "高層數 3D NAND (Kioxia/SanDisk/YMTC) 支撐 AI 資料中心企業級 eSSD 吞吐"
+        ]
+      },
+      {
+        "code": "L7_OPTICAL_INTERCONNECT",
+        "name_zh": "AI 高速光收發模組、光學雷射與高速互連",
+        "name_en": "AI Optical Interconnects & High-Speed Links",
+        "hhi_index": 2700,
+        "avg_margin_pct": 26.0,
+        "chokepoints": [
+          "800G/1.6T 光收發模組與磷化銦 EML/CW 雷射晶片產能瓶頸 (Coherent/Lumentum/中際旭創)",
+          "NVL72 超高速背板銅纜與高頻連接器獨家規格認證 (Amphenol)"
+        ]
       },
       {
         "code": "L7_THERMAL_COOLING",

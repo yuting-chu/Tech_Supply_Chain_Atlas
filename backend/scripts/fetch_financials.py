@@ -2,13 +2,15 @@
 自動化財報擷取與單一真相快照產生腳本 (Automated Financials ETL via yfinance)
 ===========================================================================
 遵循真實性與可檢驗性 (Reproducibility) 原則：
-1. 由 data/seed/sample_nodes.json 讀取 70 家半導體與科技硬體企業節點。
+1. 由 data/seed/sample_nodes.json 讀取全部半導體與科技硬體企業節點 (99 家)。
 2. 透過 yfinance 抓取最新公開財報 (Annual / TTM) 與即時匯率，換算為 USD 計價口徑。
-3. 針對非公開/已下市主體 (Carl Zeiss SMT, JSR, Shinko, Alphawave) 或 yfinance 財報欄位缺漏項目，
-   以年報策展數據補齊並明確標註 data_source 與 source_note，絕不捏造隨機數值或殘留靜默空值。
+3. 針對非公開/已下市主體 (Carl Zeiss SMT, JSR, Shinko, Alphawave, TRUMPF, Huawei / HiSilicon, YMTC) 或 yfinance 財報欄位缺漏項目，
+   以年報/招股書策展數據補齊並明確標註 data_source 與 source_note，絕不捏造隨機數值或殘留靜默空值。
 4. 嚴格執行範疇隔離 (Scope Isolation)：
-   - COMP_APPLE_SILICON 標記為 INTERNAL_DIVISION (segment_revenue_ratio = 0.0)，杜絕與 COMP_APPLE 重複計算。
-   - 多角化集團 (Siemens EDA, Samsung Foundry, Amazon AWS, Google Cloud, DuPont E&I, Linde/Air Liquide Electronics, Nikon Precision, Shin-Etsu Electronic Materials)
+   - COMP_APPLE_SILICON 與 COMP_HUAWEI_HISILICON 標記為 INTERNAL_DIVISION (segment_revenue_ratio = 0.0)，杜絕與母公司 COMP_APPLE / COMP_HUAWEI_ICT 重複計算。
+   - COMP_DUPONT 已隨 2025/11/01 杜邦電子事業免稅分拆更新為 Qnity Electronics (NYSE: Q)，改以 100% 純電子材料 CONSOLIDATED (segment_revenue_ratio = 1.0) 計入。
+   - 三星電子 (005930.KS) 嚴格拆分為 COMP_SAMSUNG_FOUNDRY (0.10) 與 COMP_SAMSUNG_MEMORY (0.30)，合計 0.40 嚴格對齊 DS 半導體事業群營收佔比 (~39%)，杜絕重複計算。
+   - 多角化集團 (Siemens EDA, Amazon AWS, Google Cloud, Linde/Air Liquide, Nikon, Shin-Etsu, TRUMPF, Amphenol)
      保留母公司合併財務比率，同時標註 BUSINESS_UNIT 與年報佐證之 segment_revenue_ratio。
 5. 輸出可重現、含時間戳之靜態快照 data/seed/financials_snapshot.json，供 init_db.py 離線確定性匯入。
 """
@@ -132,11 +134,15 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "capex_cyclicality": "MEDIUM",
     },
     "COMP_DUPONT": {
-        "entity_scope": "BUSINESS_UNIT",
-        "segment_revenue_ratio": 0.48,
-        "scope_note": "DuPont Electronics & Industrial (E&I) 部門 (CMP 研磨墊/光阻/先進封裝材料) 佔合併營收約 48% (FY2024 10-K)",
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "scope_note": (
+            "2025年11月1日自杜邦 (DuPont, DD) 完成免稅分拆獨立上市 (NYSE: Q)，更名為 Qnity Electronics (啟諾迪)，"
+            "為 100% 純半導體技術與先進電子互連材料公司，故以合併口徑 CONSOLIDATED (segment_revenue_ratio=1.0) 計入，"
+            "徹底修正原 DD 剩餘工業集團之範疇錯配。"
+        ),
         "moat_tier": "WIDE_MOAT",
-        "moat_type": "IC1000 系列 CMP 化學機械研磨墊與聚醯亞胺薄膜市佔領導與製程認證壁壘",
+        "moat_type": "承襲原杜邦電子與羅門哈斯逾 50 年技術積累，主導 IC1000 CMP 化學機械研磨墊、EUV/ArF 光阻與先進封裝互連材料認證壁壘",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
     },
@@ -794,6 +800,304 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "HIGH",
     },
+
+    # --- 擴充 29 家關鍵核心巨頭 (L2 / L4 / L5 / L6 / L7 / L8) ---
+    "COMP_TRUMPF": {
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.27,
+        "scope_note": "TRUMPF FY2024/25 年報揭露 EUV 業務 (€724M) 與電子電源業務 (€442M) 合計 €1,166M，佔集團總營收 €4,329M 之 26.9% (~27%)",
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "ASML EUV 微影機高功率二氧化碳驅動雷射放大器全球 100% 獨家供應，極高精密光機電與雷射專利壁壘",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "EUV 驅動雷射系統隨 ASML 微影機受歐盟與德國出口管制審查",
+        "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "艾司摩爾 (ASML)",
+            "exposurePct": 62.0,
+            "riskNote": "EUV 雷射事業營收幾乎全數綁定 ASML EUV 曝光機出貨節奏",
+        },
+    },
+    "COMP_ASMI": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "原子層沉積 (ALD) 全球逾 55% 壟斷與 2nm GAA 奈米片矽鍺磊晶 (Epitaxy) 領先優勢",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "受荷蘭與美國出口管制規則限制最先進 ALD/Epitaxy 設備對中銷售",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_AXCELIS": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "Purion 系列高能與碳化矽 (SiC) 功率元件高溫離子植入機技術與裝機基數領導地位",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "部分高階離子植入機台對中國特定先進晶圓廠出貨需經美國 BIS 許可",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_ADVANTEST": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "V93000 AI GPU/SoC 與 HBM 高速記憶體自動測試機台 (ATE) 全球第一大市佔與軟硬體測試生態鎖定",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "先進 AI SoC 與 HBM 高速測試系統受日本先進半導體設備出口審查",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_TERADYNE": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "UltraFLEX SoC/ASIC 自動測試機台與 Advantest 構成全球 >85% ATE 雙寡占壁壘",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "高階 AI 與先進節點自動化測試設備受美國商務部 BIS 出口管制規範",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_DISCO": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "晶圓減薄研磨、雷射隱形切割機台 (>70% 全球市佔) 與高毛利鑽石刀輪耗材剃刀刀片商業模式",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "高階先進封裝與碳化矽雷射切割設備受日本出口審查規範",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_BESI": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "亞微米級混合鍵合 (Hybrid Bonding) 機台全球領導地位，深度綁定 TSMC SoIC、Intel Foveros 與 HBM4 路線圖",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "先進 3D 混合鍵合設備屬歐盟與美國先進封裝關鍵技術審查範疇",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_NAURA": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "中國最完整前段半導體設備平台 (蝕刻/PVD/CVD/氧化/清洗)，高度受惠中國晶圓廠去美化國產替代",
+        "geopolitical_status": "ENTITY_LIST",
+        "geopolitical_note": "2024 年 12 月遭美國商務部 BIS 列入實體清單 (Entity List)，為中國設備自主化核心樞紐",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_HUAWEI_HISILICON": {
+        "entity_scope": "INTERNAL_DIVISION",
+        "segment_revenue_ratio": 0.0,
+        "scope_note": "華為技術有限公司內部晶片設計部門；引用母公司華為 2025 審計年報財務比率供參考，segment_revenue_ratio=0.0 以杜絕與 L8 COMP_HUAWEI_ICT 重複計算",
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "昇騰 Ascend AI NPU 晶片與 CANN 軟體棧、麒麟 SoC 設計能力，為中國唯一具備規模化 AI 算力替代能力之晶片核心",
+        "geopolitical_status": "ENTITY_LIST",
+        "geopolitical_note": "受美國商務部實體清單與 FDPR 全面封鎖台積電與美系 EDA 取得，轉向中芯國際 N+2 國產代工",
+        "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "華為技術 (Huawei 內部專屬)",
+            "exposurePct": 100.0,
+            "riskNote": "100% 內部供應華為昇騰 AI 算力叢集與終端硬體，無外部營收",
+        },
+    },
+    "COMP_STM": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "車用碳化矽 (SiC) 牽引逆變器功率模組先發優勢、STM32 龐大開發者生態與歐洲 200mm SiC 垂直產能",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "蘋果 / 特斯拉 (Apple & Tesla)",
+            "exposurePct": 22.0,
+            "riskNote": "第一大客戶蘋果佔比約 15% 左右，電動車 SiC 需求高度連動特斯拉出貨週期",
+        },
+    },
+    "COMP_NXP": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "全球車用微控制器 (S32)、77GHz 雷達與安全 NFC 晶片龍頭，具備長車規認證週期與極高客戶轉換成本",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+    },
+    "COMP_ONSEMI": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "垂直整合 EliteSiC 碳化矽長晶至封裝產能、車用 ADAS 影像感測器與 AI 資料中心智慧電源級",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_WOLFSPEED": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "scope_note": "2025 年 9 月 29 日完成預先包裝 Chapter 11 債務重整 (削減約 70% 債務) 後重新出發，聚焦 200mm SiC 基板與功率元件量產",
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "200mm (8吋) 碳化矽單晶基板昇華長晶專利積累與美國本土寬能隙功率半導體戰略產能",
+        "geopolitical_status": "CHIPS_ACT_BENEFICIARY",
+        "geopolitical_note": "與美國商務部簽署 CHIPS Act 初步補助條款支持北卡羅來納與紐約 200mm SiC 晶圓廠",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_FORMFACTOR": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "全球第一大先進 MEMS 晶圓探針卡供應商，主導 HBM/DRAM 高密度細間距晶圓測試消耗性介面",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+    },
+    "COMP_MPI": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "高電流 AI GPU/ASIC 垂直探針卡 (VPC/MEMS) 自製探針頭與高低溫工程探針台垂直整合優勢",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+    },
+    "COMP_PTI": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "全球最大專業記憶體 OSAT 規模與 FOPLP 面板級扇出型先進封裝先發量產能力",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "鎧俠 (Kioxia)",
+            "exposurePct": 28.0,
+            "riskNote": "記憶體封測業務與鎧俠、美光等少數記憶體巨頭高度連動",
+        },
+    },
+    "COMP_JCET": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "全球第三大 OSAT、併購星科金朋 (STATS ChipPAC) 與晟碟上海廠建立高階 XDFOI Chiplet 封裝規模",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+    },
+    "COMP_SAMSUNG_MEMORY": {
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.30,
+        "scope_note": "三星記憶體事業部 (DRAM/HBM/3D NAND) 佔三星電子 (005930.KS) 合併營收約 30% (FY2025 DS 部門佔總營收 39%，其中記憶體佔 DS 比重約 77–84%，與 COMP_SAMSUNG_FOUNDRY 之 10% 合計 40%，杜絕重複計算)",
+        "is_idm": True,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "全球最大 DRAM 與 3D NAND 產能規模、先進 1c DRAM 與次世代 HBM4 一體化製造實力",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "受美國商務部 BIS 針對 HBM2 及以上高頻寬記憶體之對中出口管制規範",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_KIOXIA": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "BiCS FLASH 3D NAND 發明者與四日市/北上超大型合資晶圓廠規模經濟 (2024 年 12 月 TSE 上市)",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_SANDISK": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "scope_note": "2025 年 2 月 24 日自 Western Digital (WDC) 完成免稅分拆獨立於 NASDAQ 掛牌 (SNDK)，為 100% 純快閃記憶體 (NAND/eSSD) 企業",
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "與鎧俠深度合資共享四日市/北上 3D NAND 產能、CBA 晶圓鍵合技術與企業級 AI SSD 品牌市佔",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_YMTC": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "原創 Xtacking 3D NAND 晶圓鍵合架構與高層數快閃記憶體國產自主量產能力",
+        "geopolitical_status": "ENTITY_LIST",
+        "geopolitical_note": "自 2022 年 12 月起名列美國商務部實體清單 (Entity List)，全面受限取得美系先進製程設備",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_CXMT": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "is_idm": True,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "中國最大 DRAM 記憶體 IDM 廠 (DDR5/LPDDR5X/HBM 佈局)，2026 年 7 月於上交所科創板上市 (688825.SS)",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "面臨美國商務部先進 DRAM 設備 (18nm 以下) 出口管制與美國國防授權法 (NDAA) 政府採購限制",
+        "capex_cyclicality": "HIGH",
+    },
+    "COMP_COHERENT": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "垂直整合磷化銦 (InP) 雷射晶圓廠、800G/1.6T AI 光收發模組與工業雷射光學專利群",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+    },
+    "COMP_LUMENTUM": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "200G/lane EML 與 CPO 連續波雷射晶片稀缺產能及 AI 叢集全光交換機 (OCS) 技術壁壘",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "谷歌 / 超大規模雲端客戶 (Google & CSPs)",
+            "exposurePct": 26.0,
+            "riskNote": "雲端光交換機與高階 EML 雷射高度集中於少數超大規模 AI 資料中心巨頭",
+        },
+    },
+    "COMP_AMPHENOL": {
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.52,
+        "scope_note": "Amphenol FY2025 Form 10-K 揭露 Communications Solutions 部門 (含 IT Datacom 36% + Communications Networks 16.2%) 佔合併淨銷售額 52.2%，隔離航太國防與傳統工業連接器業務",
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "224G PAM4 超高速銅纜背板 (NVL72 Cable Cartridge) 與資料中心高速互連規格主導及卓越併購整合能力",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "LOW",
+    },
+    "COMP_INNOLIGHT": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "全球第一大 800G/1.6T 光收發模組大規模良率製造、矽光子佈局與泰國/中國雙產能敏捷交付",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "北美 AI 雲端巨頭 (Google / AWS / NVIDIA)",
+            "exposurePct": 45.0,
+            "riskNote": "800G/1.6T 光模組出貨高度連動北美少數 Hyperscaler AI 資本支出",
+        },
+    },
+    "COMP_LITEON": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "全球前二大 AI 伺服器大功率 Power Shelf、BBU 備援電池模組與機櫃電力整合認證資格",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "LOW",
+    },
+    "COMP_CELESTICA": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "NARROW_MOAT",
+        "moat_type": "超大規模雲端 800G 乙太網交換機與客製化 AI ASIC (TPU/Trainium) 系統整合設計代工領先地位",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "谷歌 / 亞馬遜 (Google & AWS)",
+            "exposurePct": 55.0,
+            "riskNote": "Connectivity & Cloud Solutions (CCS) 成長高度依賴前兩大雲端巨頭客製化硬體標案",
+        },
+    },
+    "COMP_HUAWEI_ICT": {
+        "entity_scope": "CONSOLIDATED",
+        "segment_revenue_ratio": 1.0,
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "全棧自主可控 ICT 系統、鴻蒙作業系統、昇騰 AI 算力叢集與逾 20% 營收等級超高研發投入護城河",
+        "geopolitical_status": "ENTITY_LIST",
+        "geopolitical_note": "自 2019 年 5 月名列美國商務部實體清單，推動中國本土半導體全鏈去美化生態系",
+        "capex_cyclicality": "MEDIUM",
+    },
 }
 
 # ==============================================================================
@@ -860,6 +1164,70 @@ CURATED_ANNUAL_REPORT_DATA: Dict[str, Dict[str, Any]] = {
             "Financials curated from Alphawave IP Group plc FY2024 Annual Report ($307.6M revenue)."
         ),
     },
+    "COMP_TRUMPF": {
+        "exchange": "PRIVATE",
+        "market_cap_usd_bil": 9.5,  # Implied private enterprise benchmark (~2.0x FY24/25 revenue €4.33B / EUV strategic premium)
+        "annual_revenue_usd_bil": 4.71,  # €4,329M / 0.92 EUR per USD
+        "gross_margin_pct": 46.0,  # HGB material cost ratio ~54% -> value-added gross margin ~46%
+        "operating_margin_pct": 5.3,  # Adjusted EBIT €230M / €4,329M = 5.3% (reported EBIT €59M = 1.4% incl. restructuring)
+        "rd_intensity_pct": 12.0,  # €519M / €4,329M = 11.99%
+        "inventory_days": 120.0,
+        "capex_intensity_pct": 3.35,  # €145M operating investing outflow / €4,329M = 3.35%
+        "fiscal_period": "FY2024/25 (Ended Jun 2025)",
+        "source_note": (
+            "TRUMPF SE + Co. KG FY2024/25 Annual Report (ended June 30, 2025): Group sales €4,329M (~$4.71B), "
+            "R&D €519M (12.0%), Adjusted EBIT €230M (5.3%; reported EBIT €59M / 1.4% after restructuring), "
+            "CapEx €145M (3.35%). EUV (€724M) + Electronics (€442M) = 26.9% of group sales. Privately held family-owned."
+        ),
+    },
+    "COMP_HUAWEI_HISILICON": {
+        "exchange": "PRIVATE",
+        "market_cap_usd_bil": 180.0,  # Parent Huawei Group employee-owned benchmark
+        "annual_revenue_usd_bil": 123.21,  # Parent Huawei FY2025 CNY 880.94B / 7.15 (ratio=0.0 isolates VAaR)
+        "gross_margin_pct": 46.35,  # CNY 408.30B / CNY 880.94B = 46.35%
+        "operating_margin_pct": 11.0,  # CNY 96.94B / CNY 880.94B = 11.00%
+        "rd_intensity_pct": 21.83,  # CNY 192.31B / CNY 880.94B = 21.83%
+        "inventory_days": 85.0,
+        "capex_intensity_pct": 5.5,
+        "fiscal_period": "FY2025 (Audited IFRS)",
+        "source_note": (
+            "Curated from parent Huawei Investment & Holding Co., Ltd. FY2025 Audited Annual Report (CNY 880.94B revenue, "
+            "46.3% gross margin, 11.0% operating margin, CNY 192.31B / 21.8% R&D). "
+            "HiSilicon is a 100% captive internal division (segment_revenue_ratio=0.0) to prevent double-counting with COMP_HUAWEI_ICT."
+        ),
+    },
+    "COMP_HUAWEI_ICT": {
+        "exchange": "PRIVATE",
+        "market_cap_usd_bil": 180.0,  # Employee-owned private benchmark (Equity CNY 600.1B, Net Profit CNY 68.0B)
+        "annual_revenue_usd_bil": 123.21,  # CNY 880,941M / 7.15
+        "gross_margin_pct": 46.35,  # CNY 408,298M / CNY 880,941M = 46.35%
+        "operating_margin_pct": 11.0,  # CNY 96,937M / CNY 880,941M = 11.00%
+        "rd_intensity_pct": 21.83,  # CNY 192,310M / CNY 880,941M = 21.83%
+        "inventory_days": 85.0,
+        "capex_intensity_pct": 5.5,
+        "fiscal_period": "FY2025 (Audited IFRS)",
+        "source_note": (
+            "Huawei Investment & Holding Co., Ltd. FY2025 Audited Annual Report (IFRS): Revenue CNY 880.94B (~$123.21B), "
+            "Gross Profit CNY 408.30B (46.35%), Operating Profit CNY 96.94B (11.0%), Net Profit CNY 68.0B, "
+            "R&D CNY 192.31B (21.83%), Total Assets CNY 1,334.93B, Equity CNY 600.12B."
+        ),
+    },
+    "COMP_YMTC": {
+        "exchange": "PRIVATE (STAR IPO Filed)",
+        "market_cap_usd_bil": 36.4,  # Pre-IPO valuation benchmark ~RMB 260B (range RMB 200B-330B)
+        "annual_revenue_usd_bil": 8.84,  # FY2025 RMB 63.185B / 7.15
+        "gross_margin_pct": 35.3,  # FY2025 audited consolidated gross margin 35.30%
+        "operating_margin_pct": 23.5,  # FY2025 net profit RMB 14.211B (22.5% net margin -> ~23.5% operating margin)
+        "rd_intensity_pct": 8.84,  # FY2025 R&D RMB 5.585B / RMB 63.185B = 8.84%
+        "inventory_days": 110.0,
+        "capex_intensity_pct": 33.0,  # Heavy 3D NAND fab expansion (RMB 20.8B fab upgrade plan in IPO prospectus)
+        "fiscal_period": "FY2025 (STAR Prospectus)",
+        "source_note": (
+            "Curated from Changcun Holdings / YMTC SSE STAR Market IPO Prospectus (filed Aug 2026, audited FY2025): "
+            "Revenue RMB 63.185B (~$8.84B), Gross Margin 35.30%, Net Profit RMB 14.211B (22.5%), "
+            "R&D RMB 5.585B (8.84% of revenue). Pre-IPO implied valuation ~RMB 260B."
+        ),
+    },
 }
 
 # 次要欄位年報備援 (僅當 yfinance 即時抓取成功，但特定損益/資產負債表細項如 R&D 或 DIO 未被 Yahoo 結構化解析時啟用)
@@ -869,7 +1237,7 @@ SECONDARY_FIELD_CURATED_FALLBACKS: Dict[str, Dict[str, float]] = {
     "COMP_GLOBALWAFERS": {"rd_intensity_pct": 3.8, "inventory_days": 85.0, "capex_intensity_pct": 42.0},
     "COMP_TOK": {"rd_intensity_pct": 7.5, "inventory_days": 95.0, "capex_intensity_pct": 12.0},
     "COMP_STELLA_CHEMIFA": {"rd_intensity_pct": 4.2, "inventory_days": 78.0, "capex_intensity_pct": 8.5},
-    "COMP_DUPONT": {"rd_intensity_pct": 4.1, "inventory_days": 102.0, "capex_intensity_pct": 5.0},
+    "COMP_DUPONT": {"rd_intensity_pct": 7.2, "inventory_days": 95.0, "capex_intensity_pct": 6.5},
     "COMP_LINDE": {"rd_intensity_pct": 0.5, "inventory_days": 42.0, "capex_intensity_pct": 13.5},
     "COMP_AIR_LIQUIDE": {"rd_intensity_pct": 1.2, "inventory_days": 38.0, "capex_intensity_pct": 14.0},
     "COMP_LASERTEC": {"rd_intensity_pct": 5.5, "inventory_days": 290.0, "capex_intensity_pct": 3.5},
@@ -903,6 +1271,22 @@ SECONDARY_FIELD_CURATED_FALLBACKS: Dict[str, Dict[str, float]] = {
     "COMP_KYEC": {"rd_intensity_pct": 4.0, "inventory_days": 22.0, "capex_intensity_pct": 28.0},
     "COMP_UNIMICRON": {"rd_intensity_pct": 5.2, "inventory_days": 65.0, "capex_intensity_pct": 22.0},
     "COMP_NAN_YA_PCB": {"rd_intensity_pct": 4.5, "inventory_days": 62.0, "capex_intensity_pct": 18.0},
+    # 擴充企業之年報策展次要欄位備援 (針對 Yahoo 未拆列 R&D 之日股/美股)
+    "COMP_ADVANTEST": {"rd_intensity_pct": 10.1, "inventory_days": 145.0, "capex_intensity_pct": 5.5},
+    "COMP_DISCO": {"rd_intensity_pct": 7.3, "inventory_days": 180.0, "capex_intensity_pct": 9.0},
+    "COMP_AMPHENOL": {"rd_intensity_pct": 2.8, "inventory_days": 82.0, "capex_intensity_pct": 4.2},
+    "COMP_KIOXIA": {"rd_intensity_pct": 7.8, "inventory_days": 115.0, "capex_intensity_pct": 22.0},
+    "COMP_SAMSUNG_MEMORY": {"rd_intensity_pct": 10.5, "inventory_days": 95.0, "capex_intensity_pct": 16.5},
+    "COMP_SANDISK": {"rd_intensity_pct": 11.5, "inventory_days": 110.0, "capex_intensity_pct": 10.0},
+    "COMP_ASMI": {"rd_intensity_pct": 14.5, "inventory_days": 115.0, "capex_intensity_pct": 6.5},
+    "COMP_BESI": {"rd_intensity_pct": 10.2, "inventory_days": 130.0, "capex_intensity_pct": 4.5},
+    "COMP_CXMT": {"rd_intensity_pct": 12.0, "inventory_days": 110.0, "capex_intensity_pct": 35.0},
+    "COMP_NAURA": {"rd_intensity_pct": 13.5, "inventory_days": 220.0, "capex_intensity_pct": 8.0},
+    "COMP_JCET": {"rd_intensity_pct": 5.0, "inventory_days": 55.0, "capex_intensity_pct": 14.0},
+    "COMP_INNOLIGHT": {"rd_intensity_pct": 5.5, "inventory_days": 95.0, "capex_intensity_pct": 8.0},
+    "COMP_LITEON": {"rd_intensity_pct": 4.5, "inventory_days": 65.0, "capex_intensity_pct": 4.0},
+    "COMP_MPI": {"rd_intensity_pct": 11.0, "inventory_days": 150.0, "capex_intensity_pct": 10.0},
+    "COMP_PTI": {"rd_intensity_pct": 3.5, "inventory_days": 45.0, "capex_intensity_pct": 16.0},
 }
 
 
@@ -984,6 +1368,10 @@ def infer_exchange(ticker: str, info: Dict[str, Any]) -> str:
         return "Euronext PAR"
     if ticker.endswith(".HK"):
         return "HKEX"
+    if ticker.endswith(".SS"):
+        return "SSE"
+    if ticker.endswith(".SZ"):
+        return "SZSE"
     if ticker.endswith(".L"):
         return "LSE"
     if exch in ("NMS", "NGM", "NCM", "NASDAQ"):
@@ -1422,12 +1810,19 @@ def run_etl() -> Dict[str, Any]:
             else:
                 raw = ticker_cache[ticker]
 
+        prev_rec = existing_companies.get(nid)
+        if prev_rec and prev_rec.get("ticker") != ticker and not (
+            ticker.endswith(".TW") and prev_rec.get("ticker") == ticker[:-3] + ".TWO"
+        ):
+            # 若實體分拆或更換上市代碼 (如 DuPont DD -> Qnity Q)，禁止回退至舊主體財報快照
+            prev_rec = None
+
         rec = build_company_record(
             node,
             raw,
             fx_per_usd,
             fetched_at_iso,
-            previous_record=existing_companies.get(nid),
+            previous_record=prev_rec,
         )
         records[nid] = rec
 

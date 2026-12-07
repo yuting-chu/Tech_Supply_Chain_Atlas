@@ -42,6 +42,28 @@ export interface FinancialProfile {
   source_note?: string | null;
 }
 
+export type HHITier =
+  | 'MONOPOLY_RISK'
+  | 'HIGHLY_CONCENTRATED'
+  | 'MODERATELY_CONCENTRATED'
+  | 'COMPETITIVE';
+
+export interface Subsector {
+  subsector_id: number;
+  layer_id: number;
+  layer_code?: LayerCode;
+  layer_name_zh?: string;
+  code: string;
+  name_zh: string;
+  name_en: string;
+  hhi_index: number;
+  hhi_tier?: HHITier;
+  avg_margin_pct: number;
+  description?: string;
+  chokepoints?: string[];
+  node_count?: number;
+}
+
 export interface Layer {
   layer_id: number;
   code: LayerCode;
@@ -49,16 +71,8 @@ export interface Layer {
   name_en: string;
   description: string;
   bottleneck_risk_level: number; // 1 ~ 5
-}
-
-export interface Subsector {
-  subsector_id: number;
-  layer_id: number;
-  code: string;
-  name_zh: string;
-  name_en: string;
-  hhi_index: number;
-  avg_margin_pct: number;
+  node_count?: number;
+  subsectors?: Subsector[];
 }
 
 export type NodeType = 'COMPANY' | 'PRODUCT' | 'MATERIAL' | 'EQUIPMENT' | 'IP';
@@ -70,6 +84,7 @@ export interface AtlasNode {
   name_en: string;
   layer_id: number;
   subsector_id?: number;
+  subsector?: Subsector | null;
   company_id?: number | null;
   elasticity_score: number; // 0 (不可替代) ~ 1 (高度可替代)
   global_market_share_pct: number;
@@ -135,4 +150,20 @@ export interface ShockSimulationResponse {
     value_added_loss_bil?: number;
   }>;
   affected_nodes: AffectedNode[];
+}
+
+export interface SystemicRiskEntry {
+  node_id: string;
+  name_zh: string;
+  name_en: string;
+  short_en: string;
+  layer_id: number;
+  entity_scope: EntityScope;
+  duration_days: number;
+  downstream_affected_count: number;
+  systemic_value_added_loss_bil: number;
+  systemic_operating_profit_loss_bil: number;
+  systemic_value_loss_bil?: number;
+  ghosh_linear_multiplier?: number | null;
+  max_depth: number;
 }

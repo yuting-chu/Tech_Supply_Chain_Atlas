@@ -1,7 +1,8 @@
 import React from 'react';
-import { AtlasNode, AtlasEdge, Layer, AffectedNode, RelationType } from '../../types/atlas';
+import { AtlasNode, AtlasEdge, Layer, Subsector, AffectedNode, RelationType } from '../../types/atlas';
 import { LAYER_CAREER_PROFILES, MajorCategory, MAJOR_CATEGORIES } from '../../data/careerData';
 import { resolveNodeFinancialProfile } from '../../data/investorData';
+import { getHHIBadgeStyle } from '../LayerNav/LayerNav';
 import { formatNodeNames } from '../../utils/formatters';
 import {
   X,
@@ -20,15 +21,19 @@ import {
   ShieldCheck,
   Check,
   AlertCircle,
+  BarChart3,
+  Filter,
 } from 'lucide-react';
 
 interface DetailPanelProps {
   node: AtlasNode | null;
   layer: Layer | undefined;
+  subsector?: Subsector | null;
   edges: AtlasEdge[];
   allNodes: AtlasNode[];
   onClose: () => void;
   onSelectNode: (node: AtlasNode) => void;
+  onFilterSubsector?: (subsector: Subsector) => void;
   onTriggerShock?: (nodeId: string) => void;
   shockImpact?: AffectedNode;
   isCareerMode?: boolean;
@@ -39,10 +44,12 @@ interface DetailPanelProps {
 export const DetailPanel: React.FC<DetailPanelProps> = ({
   node,
   layer,
+  subsector,
   edges,
   allNodes,
   onClose,
   onSelectNode,
+  onFilterSubsector,
   onTriggerShock,
   shockImpact,
   isCareerMode = false,
@@ -53,6 +60,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
   const nodeMap = new Map(allNodes.map((n) => [n.id, n]));
   const invProfile = resolveNodeFinancialProfile(node);
+  const resolvedSubsector = subsector || node.subsector || null;
 
   // 涵蓋物理供貨、技術/IP授權、共同研發三類標準有向關係 (上游供給者 -> 下游需求者)
   const FLOW_RELATIONS: RelationType[] = ['SUPPLIES_TO', 'LICENSES_TO', 'CO_DEVELOPS'];
@@ -229,6 +237,112 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             </div>
           )}
         </div>
+
+        {/* 次產業結構、HHI 市場集中度與卡脖子瓶頸卡片 */}
+        {resolvedSubsector && (() => {
+          const hhiStyle = getHHIBadgeStyle(resolvedSubsector.hhi_index);
+          const hhiPct = Math.min(Math.max((resolvedSubsector.hhi_index / 10000) * 100, 4), 100);
+          const companyOm = invProfile?.operatingMarginPct;
+          const marginSpread =
+            companyOm !== undefined && companyOm !== null
+              ? companyOm - resolvedSubsector.avg_margin_pct
+              : null;
+          const chokepoints =
+            resolvedSubsector.chokepoints && resolvedSubsector.chokepoints.length > 0
+              ? resolvedSubsector.chokepoints
+              : resolvedSubsector.description
+              ? resolvedSubsector.description.split(';').map((s) => s.trim()).filter(Boolean)
+              : [];
+
+          return (
+            <div className="p-3.5 rounded-xl bg-slate-950/75 border border-cyan-900/70 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-cyan-400">
+                    <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                    <span>次產業結構與 HHI 集中度</span>
+                  </div>
+                  <div className="text-xs font-bold text-slate-100 mt-0.5">
+                    {resolvedSubsector.name_zh}
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-mono truncate">
+                    {resolvedSubsector.name_en} ({resolvedSubsector.code})
+                  </div>
+                </div>
+                {onFilterSubsector && (
+                  <button
+                    type="button"
+                    onClick={() => onFilterSubsector(resolvedSubsector)}
+                    className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-md bg-cyan-950/80 hover:bg-cyan-900/80 border border-cyan-700/70 text-[10px] font-semibold text-cyan-300 transition-colors"
+                    title="在圖譜上聚焦此細分次產業之所有企業"
+                  >
+                    <Filter className="w-3 h-3" />
+                    聚焦同業
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-slate-400">HHI 赫芬達爾指數</span>
+                  <div className="flex items-center gap-1.5">
+                    <strong className="text-slate-100">
+                      {Math.round(resolvedSubsector.hhi_index).toLocaleString()}
+                    </strong>
+                    <span className={`text-[9px] px-1.5 py-0.5 rounded border font-bold ${hhiStyle.badgeClass}`}>
+                      {hhiStyle.shortLabel}
+                    </span>
+                  </div>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${hhiStyle.barClass}`}
+                    style={{ width: `${hhiPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[10px]">
+                <div className="bg-slate-900/80 border border-slate-800 p-2 rounded-lg">
+                  <span className="text-slate-400 block">次產業平均營益率</span>
+                  <span className="text-xs font-bold font-mono text-emerald-400">
+                    {resolvedSubsector.avg_margin_pct.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-2 rounded-lg">
+                  <span className="text-slate-400 block">相對同業營益率溢價</span>
+                  <span
+                    className={`text-xs font-bold font-mono ${
+                      marginSpread === null
+                        ? 'text-slate-400'
+                        : marginSpread >= 0
+                        ? 'text-sky-300'
+                        : 'text-rose-400'
+                    }`}
+                  >
+                    {marginSpread === null
+                      ? 'N/A'
+                      : `${marginSpread >= 0 ? '+' : ''}${marginSpread.toFixed(1)} pp`}
+                  </span>
+                </div>
+              </div>
+
+              {chokepoints.length > 0 && (
+                <div className="bg-slate-900/60 border border-slate-800/80 rounded-lg p-2 space-y-1">
+                  <span className="text-[10px] font-semibold text-amber-300 block">
+                    核心卡脖子技術瓶頸 (Chokepoints)
+                  </span>
+                  {chokepoints.map((cp, idx) => (
+                    <div key={idx} className="text-[10px] text-slate-300 flex items-start gap-1.5 leading-relaxed">
+                      <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />
+                      <span>{cp}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* 📈 投資人護城河、單一真相財務與曝險透視 */}
         {node && invProfile && (
