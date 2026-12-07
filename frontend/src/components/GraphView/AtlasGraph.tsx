@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { AtlasNode, AtlasEdge, AffectedNode, InvestorFilter } from '../../types/atlas';
-import { INVESTOR_PROFILES } from '../../data/investorData';
+import { resolveNodeFinancialProfile } from '../../data/investorData';
 import { MajorCategory, getMajorRoleLabel } from '../../data/careerData';
 import { formatNodeNames } from '../../utils/formatters';
 
@@ -265,11 +265,16 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
 
           const isDimmed = selectedNode && !isRelatedToSelected && !isShockEdge;
 
-          // 貝茲曲線控制點
+          // 貝茲曲線控制點：跨層採用水平 S 曲線，同層邊 (dx=0) 採側向圓弧避免垂直重疊遮蔽節點
           const dx = tgt.x - src.x;
-          const curvePath = `M ${src.x} ${src.y} C ${src.x + dx * 0.5} ${
-            src.y
-          }, ${src.x + dx * 0.5} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+          const dy = tgt.y - src.y;
+          let curvePath: string;
+          if (Math.abs(dx) < 1) {
+            const arcOffset = Math.min(Math.max(Math.abs(dy) * 0.35, 55), 145) * (dy >= 0 ? 1 : -1);
+            curvePath = `M ${src.x} ${src.y} C ${src.x + arcOffset} ${src.y + dy * 0.25}, ${tgt.x + arcOffset} ${tgt.y - dy * 0.25}, ${tgt.x} ${tgt.y}`;
+          } else {
+            curvePath = `M ${src.x} ${src.y} C ${src.x + dx * 0.5} ${src.y}, ${src.x + dx * 0.5} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+          }
 
           const strokeWidth = Math.max(edge.dependency_weight * 3.5, 1.2);
           const strokeColor = isShockEdge
@@ -281,7 +286,7 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
             : '#475569';
 
           return (
-            <g key={edge.id || `${edge.source}-${edge.target}`}>
+            <g key={edge.id || `${edge.source}-${edge.target}-${edge.relation_type}`}>
               <path
                 d={curvePath}
                 fill="none"
@@ -297,7 +302,7 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
                     ? 'url(#arrow-active)'
                     : 'url(#arrow)'
                 }
-                opacity={isDimmed ? 0.15 : isShockEdge ? 1 : isRelatedToSelected ? 1 : 0.6}
+                opacity={isDimmed ? 0.1 : isShockEdge ? 1 : isRelatedToSelected ? 1 : edge.is_single_source ? 0.45 : 0.28}
                 className="transition-all duration-200"
               />
             </g>
@@ -314,12 +319,12 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
           const shockInfo = shockMap[node.id];
           const isShocked = Boolean(shockInfo);
 
-          // 投資人維度過濾
-          const invProfile = INVESTOR_PROFILES[node.id];
+          // 投資人維度過濾 (單一真相 API 財務畫像)
+          const invProfile = resolveNodeFinancialProfile(node);
           const matchesInvestorFilter =
             !isInvestorMode ||
             investorFilter === 'ALL' ||
-            (investorFilter === 'HIGH_MARGIN' && (invProfile?.grossMarginPct || 0) >= 50) ||
+            (investorFilter === 'HIGH_MARGIN' && (invProfile?.grossMarginPct ?? -Infinity) >= 50) ||
             (investorFilter === 'CUSTOMER_CONCENTRATION' && Boolean(invProfile?.highConcentrationCustomer)) ||
             (investorFilter === 'GEOPOLITICAL_RISK' && Boolean(invProfile?.geopoliticalStatus && invProfile.geopoliticalStatus !== 'CLEAN'));
 
@@ -515,8 +520,8 @@ export const AtlasGraph: React.FC<AtlasGraphProps> = ({
                       {isCareerMode
                         ? careerTag
                         : isInvestorMode
-                        ? invProfile?.grossMarginPct
-                          ? `毛利 ${invProfile.grossMarginPct}%`
+                        ? invProfile && invProfile.grossMarginPct !== undefined
+                          ? `毛利 ${invProfile.grossMarginPct.toFixed(1)}%`
                           : `市佔 ${node.global_market_share_pct}%`
                         : `市佔 ${node.global_market_share_pct}%`}
                     </text>

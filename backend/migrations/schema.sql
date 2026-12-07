@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- 全球科技硬體與半導體供應鏈全景圖譜 (Tech Supply Chain Atlas)
 -- 資料庫結構定義 (DDL: PostgreSQL / SQLite 相容設計)
--- 具備圖論網絡分析、投入產出矩陣 (Input-Output) 與計量衝擊傳導分析能力
+-- 具備圖論網絡分析、Ghosh 投入產出衝擊傳導與單一真相財報庫 (Single Source of Truth)
 -- ==============================================================================
 
 -- 1. 八大層級主檔 (Layer Taxonomy)
@@ -27,20 +27,41 @@ CREATE TABLE IF NOT EXISTS subsectors (
     description TEXT
 );
 
--- 3. 企業/主體基本檔 (Companies)
+-- 3. 企業/主體基本檔與單一真相財報表 (Companies - Single Source of Truth)
 CREATE TABLE IF NOT EXISTS companies (
     company_id SERIAL PRIMARY KEY,
-    ticker VARCHAR(20),                     -- 股票代號 (e.g. '2330.TW', 'NVDA', 'ASML.AS')
-    exchange VARCHAR(20),                   -- 交易所 (e.g. 'TWSE', 'NASDAQ', 'AMS')
+    node_id VARCHAR(50) UNIQUE,             -- 唯一節點識別碼 (杜絕 AAPL 等共用母公司 ticker 覆蓋衝突)
+    ticker VARCHAR(20),                     -- 股票代號 (e.g. '2330.TW', 'NVDA', 'ASML.AS', '6488.TWO')
+    exchange VARCHAR(30),                   -- 交易所 (e.g. 'TWSE', 'TPEx', 'NASDAQ', 'Euronext AMS')
     name_zh VARCHAR(100) NOT NULL,
     name_en VARCHAR(100) NOT NULL,
     headquarters_country VARCHAR(10) NOT NULL, -- 總部國別 ISO 代碼 (e.g. 'TW', 'US', 'NL', 'JP')
     market_cap_usd_bil NUMERIC(12, 2),      -- 市值 (十億美元)
-    annual_revenue_usd_bil NUMERIC(12, 2),  -- 年營收 (十億美元)
-    rd_intensity_pct NUMERIC(5, 2),         -- 研發費用佔營收比 (R&D / Revenue %)
+    annual_revenue_usd_bil NUMERIC(12, 2),  -- 年營收 / TTM 營收 (十億美元)
+    gross_margin_pct NUMERIC(6, 2),         -- 毛利率 (%)
+    operating_margin_pct NUMERIC(6, 2),     -- 營業利益率 (%)
+    rd_intensity_pct NUMERIC(6, 2),         -- 研發費用佔營收比 (R&D / Revenue %)
+    inventory_days NUMERIC(6, 2),           -- 存貨週轉天數 DIO (Days Inventory Outstanding)
+    capex_intensity_pct NUMERIC(6, 2),      -- 資本支出佔營收比 (CapEx / Revenue %)
+    moat_tier VARCHAR(20) DEFAULT 'NARROW_MOAT' CHECK(moat_tier IN ('WIDE_MOAT', 'NARROW_MOAT', 'NO_MOAT')),
+    moat_type TEXT,                         -- 護城河核心來源
+    geopolitical_status VARCHAR(50) DEFAULT 'CLEAN' CHECK(
+        geopolitical_status IN ('CLEAN', 'EXPORT_CONTROLLED', 'ENTITY_LIST', 'CHIPS_ACT_BENEFICIARY')
+    ),
+    geopolitical_note TEXT,                 -- 地緣政治出口管制/晶片法案說明
+    capex_cyclicality VARCHAR(20) DEFAULT 'MEDIUM' CHECK(capex_cyclicality IN ('HIGH', 'MEDIUM', 'LOW')),
+    high_concentration_customer_json JSONB, -- 單一客戶高集中度明細 JSON
+    entity_scope VARCHAR(30) NOT NULL DEFAULT 'CONSOLIDATED' CHECK(
+        entity_scope IN ('CONSOLIDATED', 'BUSINESS_UNIT', 'INTERNAL_DIVISION')
+    ),
+    segment_revenue_ratio NUMERIC(4, 3) NOT NULL DEFAULT 1.000 CHECK(segment_revenue_ratio BETWEEN 0 AND 1),
+    data_source VARCHAR(50) NOT NULL DEFAULT 'annual_report_curated', -- 'yfinance_live' | 'annual_report_curated'
+    fiscal_period VARCHAR(30),              -- 財報期間 (e.g. 'FY2025 / TTM')
+    fetched_at TIMESTAMP,                   -- ETL 資料擷取時間 (UTC ISO8601)
+    source_note TEXT,                       -- 資料溯源與口徑備註
     primary_subsector_id INTEGER REFERENCES subsectors(subsector_id),
     is_idm BOOLEAN DEFAULT FALSE,           -- 是否為整合元件製造廠 (IDM)
-    sanction_status VARCHAR(50) DEFAULT 'NONE', -- 制裁或實體清單狀態 (e.g. 'ENTITY_LIST', 'CLEAN')
+    sanction_status VARCHAR(50) DEFAULT 'NONE', -- 制裁或實體清單狀態 (e.g. 'ENTITY_LIST', 'NONE')
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -59,7 +80,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     metadata JSONB DEFAULT '{}'             -- 擴充彈性欄位
 );
 
--- 5. 圖譜有向加權邊表 (Edges - 供應鏈依賴關係)
+-- 5. 圖譜有向加權邊表 (Edges - 物理供給與技術授權有向邊: 上游供給者 -> 下游需求者)
 CREATE TABLE IF NOT EXISTS edges (
     edge_id SERIAL PRIMARY KEY,
     source_node_id VARCHAR(50) NOT NULL REFERENCES nodes(node_id) ON DELETE CASCADE,
@@ -68,7 +89,7 @@ CREATE TABLE IF NOT EXISTS edges (
         relation_type IN ('SUPPLIES_TO', 'DEPENDS_ON', 'LICENSES_TO', 'CO_DEVELOPS', 'SUBSTITUTES')
     ),
     dependency_weight NUMERIC(4, 3) CHECK(dependency_weight BETWEEN 0 AND 1), -- 依賴度係數 a_ij (0.000 ~ 1.000)
-    lead_time_days INTEGER,                 -- 交期/前置時間 (衡量衝擊傳導時滯)
+    lead_time_days INTEGER,                 -- 交期/前置時間 (衡量衝擊傳導時滯與緩衝)
     revenue_exposure_pct NUMERIC(5, 2),     -- 營收曝險程度 (%)
     is_single_source BOOLEAN DEFAULT FALSE, -- 是否為單一供應商獨家供貨 (Single Source)
     qualitative_notes TEXT,                 -- 產業脈絡註記
@@ -92,14 +113,19 @@ CREATE TABLE IF NOT EXISTS shock_simulation_logs (
     simulation_id SERIAL PRIMARY KEY,
     shock_trigger_node VARCHAR(50) REFERENCES nodes(node_id),
     shock_magnitude_pct NUMERIC(5, 2),       -- 衝擊幅度 (e.g. 產能中斷 50%)
+    duration_days INTEGER DEFAULT 90,        -- 斷鏈持續天數 T_shock (e.g. 30 / 90 / 180)
     propagation_depth INTEGER,               -- 傳導階數 (波及至 Tier-N)
-    total_estimated_impact_usd_bil NUMERIC(12, 2), -- 預估全供應鏈價值損失
+    total_estimated_impact_usd_bil NUMERIC(12, 2), -- 預估全供應鏈無偏附加價值損失 (VAaR, USD Bil)
+    total_operating_profit_loss_usd_bil NUMERIC(12, 2), -- 預估營業利益風險值 (OPaR, USD Bil)
     result_breakdown JSONB,                  -- 受衝擊節點的損失明細
     executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 索引優化：圖論邊查詢加速
+-- 索引優化：圖論邊與企業財報查詢加速
 CREATE INDEX IF NOT EXISTS idx_edges_source ON edges(source_node_id);
 CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(target_node_id);
 CREATE INDEX IF NOT EXISTS idx_nodes_layer ON nodes(layer_id);
+CREATE INDEX IF NOT EXISTS idx_nodes_company ON nodes(company_id);
+CREATE INDEX IF NOT EXISTS idx_companies_node ON companies(node_id);
 CREATE INDEX IF NOT EXISTS idx_companies_country ON companies(headquarters_country);
+CREATE INDEX IF NOT EXISTS idx_companies_geopolitics ON companies(geopolitical_status);

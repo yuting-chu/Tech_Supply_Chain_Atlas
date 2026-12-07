@@ -63,7 +63,7 @@
     "elasticity_score": 0.25,
     "global_market_share_pct": 17.5,
     "metadata": {
-      "ticker": "6488.TW",
+      "ticker": "6488.TWO",
       "country": "TW",
       "market_cap_bil": 6.8,
       "role": "全球第三大矽晶圓廠，跨歐美亞三地佈局",
@@ -626,7 +626,7 @@
     "elasticity_score": 0.15,
     "global_market_share_pct": 42.0,
     "metadata": {
-      "ticker": "3529.TW",
+      "ticker": "3529.TWO",
       "country": "TW",
       "market_cap_bil": 6.2,
       "role": "嵌入式非揮發性記憶體 (eNVM) 與安全防偽 PUF IP 龍頭",
@@ -1509,7 +1509,7 @@
     "elasticity_score": 0.25,
     "global_market_share_pct": 28.0,
     "metadata": {
-      "ticker": "3324.TW",
+      "ticker": "3324.TWO",
       "country": "TW",
       "market_cap_bil": 2.5,
       "role": "水冷散熱板 (Cold Plate)、分歧管與浸沒式冷卻模組",

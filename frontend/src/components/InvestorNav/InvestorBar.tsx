@@ -6,12 +6,16 @@ interface InvestorBarProps {
   selectedFilter: InvestorFilter;
   onSelectFilter: (filter: InvestorFilter) => void;
   onClose: () => void;
+  matchingCount?: number;
+  totalCount?: number;
 }
 
 export const InvestorBar: React.FC<InvestorBarProps> = ({
   selectedFilter,
   onSelectFilter,
   onClose,
+  matchingCount,
+  totalCount,
 }) => {
   return (
     <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 w-11/12 max-w-4xl bg-slate-900/95 border border-amber-600/60 rounded-xl shadow-2xl backdrop-blur-md p-3 select-none">
@@ -56,7 +60,7 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
             }`}
           >
             {selectedFilter === 'HIGH_MARGIN' && <Check className="w-3 h-3 text-white" />}
-            💎 頂級護城河 (毛利 &gt; 50%)
+            💎 頂級護城河 (毛利 ≥ 50%)
           </button>
 
           <button
@@ -68,7 +72,7 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
             }`}
           >
             {selectedFilter === 'CUSTOMER_CONCENTRATION' && <Check className="w-3 h-3 text-white" />}
-            ⚠️ 客戶高曝險 (單一客戶 &gt; 25%)
+            ⚠️ 客戶高曝險 (單一客戶 ≥ 20%)
           </button>
 
           <button
@@ -93,30 +97,35 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
       </div>
 
       {/* 計量經濟學投資人引導說明 */}
-      <div className="mt-2.5 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-300">
+      <div className="mt-2.5 pt-2 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-300 flex-wrap">
         {selectedFilter === 'HIGH_MARGIN' && (
           <div className="flex items-center gap-1.5 text-amber-300 font-medium">
-            <DollarSign className="w-3.5 h-3.5 text-amber-400" />
-            <span>【定價權利潤池】毛利率逾 50% 核心企業（NVIDIA、ASML、ARM、台積電、川湖），佔據產業鏈最肥沃的超額利潤，抗通膨能力極強。</span>
+            <DollarSign className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>【定價權利潤池】毛利率 ≥ 50% 核心企業（NVIDIA、ASML、ARM、台積電、川湖等），佔據產業鏈超額利潤池，抗通膨能力極強。</span>
           </div>
         )}
         {selectedFilter === 'CUSTOMER_CONCENTRATION' && (
           <div className="flex items-center gap-1.5 text-rose-300 font-medium">
-            <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-            <span>【長鞭效應脆弱點】緯穎 (Meta &gt;50%)、鴻海 (Apple &gt;50%)、SK海力士 (NVIDIA &gt;45%)，上游大客戶一旦微調 CapEx，下游營收面臨非線性放大斷崖。</span>
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span>【長鞭效應脆弱點】單一客戶營收集中度偏高之企業，上游大客戶一旦微調 CapEx，下游營收面臨非線性放大斷崖。</span>
           </div>
         )}
         {selectedFilter === 'GEOPOLITICAL_RISK' && (
           <div className="flex items-center gap-1.5 text-purple-300 font-medium">
-            <ShieldAlert className="w-3.5 h-3.5 text-purple-400" />
-            <span>【地緣脫鉤雷達】涵蓋美國商務部實體清單（如中芯 SMIC）與瓦聖納/FDPR 出口管制設備（如 ASML 先進微影機、高算力 AI 晶片）。</span>
+            <ShieldAlert className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+            <span>【地緣脫鉤雷達】涵蓋實體清單（如中芯 SMIC）、出口管制設備/材料/算力晶片，以及美國 CHIPS Act 補貼受惠企業。</span>
           </div>
         )}
         {selectedFilter === 'ALL' && (
           <div className="flex items-center gap-1.5 text-slate-400">
-            <Info className="w-3.5 h-3.5 text-indigo-400" />
-            <span>點選上方維度切換篩選。點擊任意企業節點，右側抽屜將展示真實毛利率、研發費用率與護城河來源。</span>
+            <Info className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span>全 70 企業單一真相財報庫已連線（Yahoo Finance 公開財報 + 年報策展溯源）。點擊任意節點檢視毛利率、DIO 存貨天數與範疇隔離口徑。</span>
           </div>
+        )}
+        {matchingCount !== undefined && totalCount !== undefined && totalCount > 0 && (
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-800/70 shrink-0">
+            符合 {matchingCount} / {totalCount} 家
+          </span>
         )}
       </div>
     </div>

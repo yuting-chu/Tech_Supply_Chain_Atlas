@@ -8,6 +8,7 @@ import { CareerBar } from './components/CareerNav/CareerBar';
 import { InvestorBar } from './components/InvestorNav/InvestorBar';
 import { BEGINNER_STEPS } from './data/beginnerSteps';
 import { MajorCategory, MAJOR_CATEGORIES } from './data/careerData';
+import { resolveNodeFinancialProfile } from './data/investorData';
 import {
   Layer,
   AtlasNode,
@@ -107,9 +108,11 @@ export default function App() {
             name_en: n.name_en,
             layer_id: n.layer_id,
             subsector_id: n.subsector_id,
+            company_id: n.company_id ?? null,
             elasticity_score: n.elasticity_score,
             global_market_share_pct: n.global_market_share_pct,
             metadata: n.metadata,
+            financial_profile: n.financial_profile ?? null,
           }));
           const formattedEdges: AtlasEdge[] = resGraph.edges.map((e: any) => ({
             id: String(e.edge_id),
@@ -209,14 +212,39 @@ export default function App() {
     }
   };
 
+  // 投資人模式匹配節點統計 (基於單一真相財務畫像)
+  const matchingInvestorCount = useMemo(() => {
+    if (selectedInvestorFilter === 'ALL') return nodes.length;
+    return nodes.filter((n) => {
+      const inv = resolveNodeFinancialProfile(n);
+      if (!inv) return false;
+      if (selectedInvestorFilter === 'HIGH_MARGIN') return inv.grossMarginPct >= 50;
+      if (selectedInvestorFilter === 'CUSTOMER_CONCENTRATION') return Boolean(inv.highConcentrationCustomer);
+      if (selectedInvestorFilter === 'GEOPOLITICAL_RISK') return inv.geopoliticalStatus !== 'CLEAN';
+      return true;
+    }).length;
+  }, [nodes, selectedInvestorFilter]);
+
   // 衝擊模擬控制
-  const handleRunSimulation = async (nodeId: string, shockPct: number): Promise<ShockSimulationResponse | null> => {
+  const handleRunSimulation = async (
+    nodeId: string,
+    shockPct: number,
+    durationDays: number = 90
+  ): Promise<ShockSimulationResponse | null> => {
     try {
       const res = await fetch('/api/v1/simulate/shock', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ node_id: nodeId, shock_pct: shockPct }),
+        body: JSON.stringify({
+          node_id: nodeId,
+          shock_pct: shockPct,
+          duration_days: durationDays,
+        }),
       });
+      if (!res.ok) {
+        console.error('Shock simulation HTTP error:', res.status);
+        return null;
+      }
       const json = await res.json();
       if (json?.data) {
         const data: ShockSimulationResponse = json.data;
@@ -393,7 +421,7 @@ export default function App() {
                   const tNames = formatNodeNames(simulationResult.trigger_node as any);
                   return (
                     <span>
-                      中斷: {tNames.zhName} {tNames.enShort ? `(${tNames.enShort})` : ''} (-{simulationResult.shock_magnitude_pct}%)
+                      中斷: {tNames.zhName} {tNames.enShort ? `(${tNames.enShort})` : ''} (-{simulationResult.shock_magnitude_pct}% · {simulationResult.duration_days || 90}天)
                     </span>
                   );
                 })()}
@@ -439,6 +467,8 @@ export default function App() {
             selectedFilter={selectedInvestorFilter}
             onSelectFilter={setSelectedInvestorFilter}
             onClose={() => setViewMode('EXPLORE')}
+            matchingCount={matchingInvestorCount}
+            totalCount={nodes.length}
           />
         )}
 

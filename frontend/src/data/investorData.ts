@@ -1,19 +1,72 @@
+import {
+  AtlasNode,
+  CapexCyclicality,
+  EntityScope,
+  GeopoliticalStatus,
+  HighConcentrationCustomer,
+  MoatTier,
+} from '../types/atlas';
+
 export interface CompanyFinancialProfile {
   nodeId: string;
   ticker: string;
+  exchange?: string | null;
+  annualRevenueUsdBil?: number | null;
+  marketCapUsdBil?: number | null;
   grossMarginPct: number;      // 毛利率 (%)
   operatingMarginPct: number;  // 營業利益率 (%)
   rdIntensityPct: number;      // 研發費用佔營收比 (%)
-  moatTier: 'WIDE_MOAT' | 'NARROW_MOAT' | 'NO_MOAT'; // 護城河等級
+  inventoryDays?: number | null; // 存貨週轉天數 DIO
+  capexIntensityPct?: number | null; // 資本支出強度 (%)
+  moatTier: MoatTier; // 護城河等級
   moatType: string;            // 護城河核心來源 (如: 專利壟斷/高轉換成本/網絡效應/無形資產)
-  highConcentrationCustomer?: {
-    customerName: string;
-    exposurePct: number;
-    riskNote: string;
-  };
-  geopoliticalStatus: 'CLEAN' | 'EXPORT_CONTROLLED' | 'ENTITY_LIST' | 'CHIPS_ACT_BENEFICIARY';
+  highConcentrationCustomer?: HighConcentrationCustomer;
+  geopoliticalStatus: GeopoliticalStatus;
   geopoliticalNote?: string;
-  capexCyclicality: 'HIGH' | 'MEDIUM' | 'LOW'; // 資本支出週期敏感度
+  capexCyclicality: CapexCyclicality; // 資本支出週期敏感度
+  entityScope?: EntityScope;
+  segmentRevenueRatio?: number;
+  dataSource?: string;
+  fiscalPeriod?: string | null;
+  sourceNote?: string | null;
+}
+
+/**
+ * 單一真相財務畫像解析器 (Single Source of Truth Resolver)
+ * 優先採用後端 SQLite companies 表 API 回傳之真實財報 (node.financial_profile)，
+ * 僅在離線降級模式時回退至靜態 INVESTOR_PROFILES。
+ */
+export function resolveNodeFinancialProfile(node?: AtlasNode | null): CompanyFinancialProfile | null {
+  if (!node) return null;
+
+  const fp = node.financial_profile;
+  if (fp) {
+    return {
+      nodeId: node.id,
+      ticker: fp.ticker || node.metadata?.ticker || 'PRIVATE',
+      exchange: fp.exchange,
+      annualRevenueUsdBil: fp.annual_revenue_usd_bil,
+      marketCapUsdBil: fp.market_cap_usd_bil,
+      grossMarginPct: fp.gross_margin_pct,
+      operatingMarginPct: fp.operating_margin_pct,
+      rdIntensityPct: fp.rd_intensity_pct,
+      inventoryDays: fp.inventory_days,
+      capexIntensityPct: fp.capex_intensity_pct,
+      moatTier: fp.moat_tier || 'NARROW_MOAT',
+      moatType: fp.moat_type || '半導體供應鏈關鍵技術壁壘',
+      highConcentrationCustomer: fp.high_concentration_customer || undefined,
+      geopoliticalStatus: fp.geopolitical_status || 'CLEAN',
+      geopoliticalNote: fp.geopolitical_note || undefined,
+      capexCyclicality: fp.capex_cyclicality || 'MEDIUM',
+      entityScope: fp.entity_scope || 'CONSOLIDATED',
+      segmentRevenueRatio: fp.segment_revenue_ratio ?? 1.0,
+      dataSource: fp.data_source,
+      fiscalPeriod: fp.fiscal_period,
+      sourceNote: fp.source_note,
+    };
+  }
+
+  return INVESTOR_PROFILES[node.id] || null;
 }
 
 export const INVESTOR_PROFILES: Record<string, CompanyFinancialProfile> = {

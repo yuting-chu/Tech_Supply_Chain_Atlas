@@ -1,7 +1,7 @@
 import React from 'react';
-import { AtlasNode, AtlasEdge, Layer, AffectedNode } from '../../types/atlas';
+import { AtlasNode, AtlasEdge, Layer, AffectedNode, RelationType } from '../../types/atlas';
 import { LAYER_CAREER_PROFILES, MajorCategory, MAJOR_CATEGORIES } from '../../data/careerData';
-import { INVESTOR_PROFILES } from '../../data/investorData';
+import { resolveNodeFinancialProfile } from '../../data/investorData';
 import { formatNodeNames } from '../../utils/formatters';
 import {
   X,
@@ -52,13 +52,23 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   if (!node) return null;
 
   const nodeMap = new Map(allNodes.map((n) => [n.id, n]));
+  const invProfile = resolveNodeFinancialProfile(node);
 
-  // 直接供應商 (誰供應給當前節點)
+  // 涵蓋物理供貨、技術/IP授權、共同研發三類標準有向關係 (上游供給者 -> 下游需求者)
+  const FLOW_RELATIONS: RelationType[] = ['SUPPLIES_TO', 'LICENSES_TO', 'CO_DEVELOPS'];
+
+  const relationBadge = (rel: RelationType) => {
+    if (rel === 'LICENSES_TO') return '技術/IP授權';
+    if (rel === 'CO_DEVELOPS') return '共同研發';
+    return '物理供貨';
+  };
+
+  // 直接上游供給者 / 技術授權方 (誰供應或授權給當前節點)
   const directSuppliers = edges
     .filter(
       (e) =>
         e.target === node.id &&
-        (e.relation_type === 'SUPPLIES_TO' || e.relation_type === 'DEPENDS_ON')
+        FLOW_RELATIONS.includes(e.relation_type)
     )
     .map((e) => {
       const srcId = e.source;
@@ -69,12 +79,12 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     })
     .filter((item) => item.supplier !== undefined);
 
-  // 直接客戶 (當前節點供應給誰)
+  // 直接下游客戶 / 被授權方 / 共同開發客戶 (當前節點供應、授權或共研對象)
   const directCustomers = edges
     .filter(
       (e) =>
         e.source === node.id &&
-        e.relation_type === 'SUPPLIES_TO'
+        FLOW_RELATIONS.includes(e.relation_type)
     )
     .map((e) => {
       const tgtId = e.target;
@@ -96,9 +106,9 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             <span className="text-xs font-bold px-2 py-0.5 rounded bg-indigo-900/60 text-indigo-300 border border-indigo-700/50">
               L{node.layer_id} · {layer?.name_zh}
             </span>
-            {meta.ticker && (
+            {(invProfile?.ticker || meta.ticker) && (
               <span className="text-xs font-mono px-1.5 py-0.5 bg-slate-800 text-slate-300 rounded">
-                {meta.ticker}
+                {invProfile?.ticker || meta.ticker}
               </span>
             )}
           </div>
@@ -143,9 +153,22 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             <div className="text-[11px] text-slate-400">
               累積前置時間延遲: <strong className="text-slate-200">{shockImpact.cumulative_lead_time_days} 天</strong>
             </div>
-            {shockImpact.est_value_loss_bil !== undefined && shockImpact.est_value_loss_bil > 0 && (
-              <div className="text-[11px] text-amber-400">
-                預估價值蒸發: ~${shockImpact.est_value_loss_bil} B
+            {shockImpact.entity_scope === 'INTERNAL_DIVISION' ? (
+              <div className="text-[11px] text-sky-300">
+                內部晶片部門 (INTERNAL_DIVISION)：VAaR 設為 $0B 以避免與母公司重複計算
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
+                {shockImpact.value_added_loss_bil !== undefined && (
+                  <span className="text-amber-400">
+                    附加價值損失 (VAaR): <strong className="font-mono">${shockImpact.value_added_loss_bil.toFixed(2)} B</strong>
+                  </span>
+                )}
+                {shockImpact.operating_profit_loss_bil !== undefined && (
+                  <span className="text-rose-300">
+                    營業利益風險 (OPaR): <strong className="font-mono">${shockImpact.operating_profit_loss_bil.toFixed(2)} B</strong>
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -189,11 +212,11 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               </span>
             </div>
           </div>
-          {meta.market_cap_bil && (
+          {(invProfile?.marketCapUsdBil ?? meta.market_cap_bil) != null && (
             <div className="bg-slate-950/60 border border-slate-800 p-3 rounded-lg">
               <span className="text-[11px] text-slate-400 block mb-1">市值 (Market Cap)</span>
               <span className="text-sm font-bold text-slate-200 font-mono">
-                ${meta.market_cap_bil} B
+                ${Number(invProfile?.marketCapUsdBil ?? meta.market_cap_bil).toFixed(1)} B
               </span>
             </div>
           )}
@@ -207,45 +230,97 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           )}
         </div>
 
-        {/* 📈 投資人護城河、財務三率與曝險透視 */}
-        {node && INVESTOR_PROFILES[node.id] && (
+        {/* 📈 投資人護城河、單一真相財務與曝險透視 */}
+        {node && invProfile && (
           <div className={`p-3.5 rounded-xl border space-y-3 ${
             isInvestorMode
               ? 'bg-amber-950/30 border-amber-500/80 shadow-lg shadow-amber-950/50'
               : 'bg-slate-950/70 border-slate-800'
           }`}>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
                 <DollarSign className="w-4 h-4" />
-                投資人財務與護城河評估
+                財務與護城河評估
               </span>
               <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold border ${
-                INVESTOR_PROFILES[node.id].moatTier === 'WIDE_MOAT'
+                invProfile.moatTier === 'WIDE_MOAT'
                   ? 'bg-amber-950 text-amber-300 border-amber-700'
-                  : 'bg-slate-800 text-slate-300 border-slate-700'
+                  : invProfile.moatTier === 'NARROW_MOAT'
+                  ? 'bg-slate-800 text-slate-300 border-slate-700'
+                  : 'bg-slate-900 text-slate-400 border-slate-700'
               }`}>
-                {INVESTOR_PROFILES[node.id].moatTier === 'WIDE_MOAT' ? '寬護城河 (Wide Moat)' : '窄護城河 (Narrow)'}
+                {invProfile.moatTier === 'WIDE_MOAT'
+                  ? '寬護城河 (Wide Moat)'
+                  : invProfile.moatTier === 'NARROW_MOAT'
+                  ? '窄護城河 (Narrow)'
+                  : '競爭型 (No Moat)'}
               </span>
             </div>
+
+            {/* 範疇隔離提示 (針對多角化集團與內部部門) */}
+            {invProfile.entityScope && invProfile.entityScope !== 'CONSOLIDATED' && (
+              <div className="text-[10px] px-2.5 py-1.5 rounded-lg bg-sky-950/40 border border-sky-800/70 text-sky-300 leading-relaxed">
+                {invProfile.entityScope === 'INTERNAL_DIVISION' ? (
+                  <>
+                    <strong>範疇隔離 [INTERNAL_DIVISION]：</strong>
+                    引用母公司合併財務比率供參考；衝擊附加價值權重設為 <strong className="font-mono">0%</strong>，杜絕與母公司重複計算。
+                  </>
+                ) : (
+                  <>
+                    <strong>業務部門口徑 [BUSINESS_UNIT]：</strong>
+                    顯示母公司公開合併財務比率，計量衝擊僅針對該半導體/雲端部門營收佔比{' '}
+                    <strong className="font-mono">{Math.round((invProfile.segmentRevenueRatio ?? 1) * 100)}%</strong> 計算附加價值損失。
+                  </>
+                )}
+              </div>
+            )}
 
             {/* 財務三率網格 */}
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="bg-slate-900/90 border border-slate-800 p-2 rounded-lg">
                 <span className="text-[10px] text-slate-400 block">毛利率</span>
                 <span className="text-sm font-bold font-mono text-emerald-400">
-                  {INVESTOR_PROFILES[node.id].grossMarginPct}%
+                  {invProfile.grossMarginPct.toFixed(1)}%
                 </span>
               </div>
               <div className="bg-slate-900/90 border border-slate-800 p-2 rounded-lg">
                 <span className="text-[10px] text-slate-400 block">營業利益率</span>
                 <span className="text-sm font-bold font-mono text-indigo-400">
-                  {INVESTOR_PROFILES[node.id].operatingMarginPct}%
+                  {invProfile.operatingMarginPct.toFixed(1)}%
                 </span>
               </div>
               <div className="bg-slate-900/90 border border-slate-800 p-2 rounded-lg">
                 <span className="text-[10px] text-slate-400 block">研發強度 (R&D)</span>
                 <span className="text-sm font-bold font-mono text-amber-400">
-                  {INVESTOR_PROFILES[node.id].rdIntensityPct}%
+                  {invProfile.rdIntensityPct.toFixed(1)}%
+                </span>
+              </div>
+            </div>
+
+            {/* 營收、DIO 存貨緩衝與資本支出強度 */}
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="bg-slate-900/70 border border-slate-800/80 p-2 rounded-lg">
+                <span className="text-[10px] text-slate-400 block">年營收 (TTM)</span>
+                <span className="text-xs font-bold font-mono text-slate-200">
+                  {invProfile.annualRevenueUsdBil !== null && invProfile.annualRevenueUsdBil !== undefined
+                    ? `$${invProfile.annualRevenueUsdBil.toFixed(2)}B`
+                    : 'N/A'}
+                </span>
+              </div>
+              <div className="bg-slate-900/70 border border-slate-800/80 p-2 rounded-lg">
+                <span className="text-[10px] text-slate-400 block">存貨天數 (DIO)</span>
+                <span className="text-xs font-bold font-mono text-sky-300">
+                  {invProfile.inventoryDays !== null && invProfile.inventoryDays !== undefined
+                    ? `${invProfile.inventoryDays.toFixed(0)} 天`
+                    : 'N/A'}
+                </span>
+              </div>
+              <div className="bg-slate-900/70 border border-slate-800/80 p-2 rounded-lg">
+                <span className="text-[10px] text-slate-400 block">CapEx 強度</span>
+                <span className="text-xs font-bold font-mono text-purple-300">
+                  {invProfile.capexIntensityPct !== null && invProfile.capexIntensityPct !== undefined
+                    ? `${invProfile.capexIntensityPct.toFixed(1)}%`
+                    : 'N/A'}
                 </span>
               </div>
             </div>
@@ -253,40 +328,63 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             {/* 護城河來源解讀 */}
             <div className="text-[11px] text-slate-300 bg-slate-900/60 p-2 rounded-lg border border-slate-800/80">
               <span className="text-amber-300 font-semibold">🏰 護城河壁壘：</span>{' '}
-              {INVESTOR_PROFILES[node.id].moatType}
+              {invProfile.moatType}
             </div>
 
             {/* 單一客戶高集中度警告 */}
-            {INVESTOR_PROFILES[node.id].highConcentrationCustomer && (
+            {invProfile.highConcentrationCustomer && (
               <div className="p-2 rounded-lg bg-rose-950/40 border border-rose-800/80 text-[11px] text-rose-300 flex items-start gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <div>
-                  <strong>高集中度警示：</strong> 客戶【{INVESTOR_PROFILES[node.id].highConcentrationCustomer!.customerName}】貢獻營收{' '}
+                  <strong>高集中度警示：</strong> 客戶【{invProfile.highConcentrationCustomer.customerName}】貢獻營收{' '}
                   <span className="font-mono font-bold text-rose-400">
-                    {INVESTOR_PROFILES[node.id].highConcentrationCustomer!.exposurePct}%
+                    {invProfile.highConcentrationCustomer.exposurePct}%
                   </span>
                   <div className="text-[10px] text-slate-400 mt-0.5">
-                    {INVESTOR_PROFILES[node.id].highConcentrationCustomer!.riskNote}
+                    {invProfile.highConcentrationCustomer.riskNote}
                   </div>
                 </div>
               </div>
             )}
 
             {/* 地緣政治出口管制標籤 */}
-            {INVESTOR_PROFILES[node.id].geopoliticalStatus !== 'CLEAN' && (
+            {invProfile.geopoliticalStatus !== 'CLEAN' && (
               <div className="p-2 rounded-lg bg-purple-950/40 border border-purple-800/80 text-[11px] text-purple-300 flex items-start gap-1.5">
                 <ShieldAlert className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
                 <div>
                   <strong>地緣政治敏感標籤：</strong>{' '}
                   <span className="font-mono uppercase font-bold text-purple-300">
-                    {INVESTOR_PROFILES[node.id].geopoliticalStatus}
+                    {invProfile.geopoliticalStatus}
                   </span>
-                  {INVESTOR_PROFILES[node.id].geopoliticalNote && (
+                  {invProfile.geopoliticalNote && (
                     <div className="text-[10px] text-slate-400 mt-0.5">
-                      {INVESTOR_PROFILES[node.id].geopoliticalNote}
+                      {invProfile.geopoliticalNote}
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {/* 資料溯源標記 */}
+            {invProfile.dataSource && (
+              <div
+                className="pt-1.5 border-t border-slate-800/70 space-y-1 text-[10px] text-slate-500 font-mono"
+                title={invProfile.sourceNote || undefined}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    來源:{' '}
+                    <strong className={invProfile.dataSource === 'yfinance_live' ? 'text-emerald-400' : 'text-amber-400'}>
+                      {invProfile.dataSource === 'yfinance_live' ? 'Yahoo Finance 公開財報' : '年報策展基準'}
+                    </strong>
+                  </span>
+                  {invProfile.fiscalPeriod && <span>{invProfile.fiscalPeriod}</span>}
+                </div>
+                {invProfile.sourceNote && (
+                  <p className="text-[9px] text-slate-500 font-sans leading-snug line-clamp-2">
+                    {invProfile.sourceNote}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -299,7 +397,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             <span>
               <strong>系統性單點瓶頸：</strong> 該節點替代彈性極低（
               {node.elasticity_score}），一旦受到地緣政治制裁或天災，其衝擊將藉由
-              Leontief 傳導矩陣沿供應鏈向後放大。
+              Ghosh 供給驅動矩陣與 O-Ring 瓶頸網路向各階下游連鎖傳導。
             </span>
           </div>
         )}
@@ -323,7 +421,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                 const sNames = formatNodeNames(supplier);
                 return (
                   <div
-                    key={supplier!.id}
+                    key={edge.id || `${edge.source}-${edge.target}-${edge.relation_type}`}
                     onClick={() => onSelectNode(supplier!)}
                     className="p-2.5 bg-slate-950/60 border border-slate-800 hover:border-slate-700 rounded-lg cursor-pointer transition-all flex items-center justify-between group"
                   >
@@ -340,7 +438,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                         </div>
                       )}
                       <div className="text-[10px] text-slate-500 mt-0.5">
-                        交期 {edge.lead_time_days} 天 · 營收曝險 {edge.revenue_exposure_pct}%
+                        {relationBadge(edge.relation_type)} · 交期 {edge.lead_time_days} 天 · 營收曝險 {edge.revenue_exposure_pct}%
                       </div>
                     </div>
                     {edge.is_single_source && (
@@ -374,7 +472,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                 const cNames = formatNodeNames(customer);
                 return (
                   <div
-                    key={customer!.id}
+                    key={edge.id || `${edge.source}-${edge.target}-${edge.relation_type}`}
                     onClick={() => onSelectNode(customer!)}
                     className="p-2.5 bg-slate-950/60 border border-slate-800 hover:border-slate-700 rounded-lg cursor-pointer transition-all flex items-center justify-between group"
                   >
@@ -391,7 +489,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                         </div>
                       )}
                       <div className="text-[10px] text-slate-500 mt-0.5">
-                        依賴度 {Math.round(edge.dependency_weight * 100)}%
+                        {relationBadge(edge.relation_type)} · 依賴度 {Math.round(edge.dependency_weight * 100)}%
                       </div>
                     </div>
                   </div>

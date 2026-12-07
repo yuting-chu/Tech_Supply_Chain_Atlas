@@ -1,23 +1,26 @@
 """
 FastAPI 主應用程式入口 (Backend Main Entrypoint)
-全球科技硬體與半導體供應鏈全景圖譜分析 API
+全球科技硬體與半導體供應鏈全景圖譜分析 API (Single Source of Truth + Ghosh Econometric Shock Engine)
 """
 
-import sqlite3
 import json
+import sqlite3
 from pathlib import Path
-from pydantic import BaseModel, Field
-from fastapi import FastAPI, HTTPException
+from typing import Any, Dict, Optional
+
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.simulation import simulate_supply_shock, calculate_systemic_risk_index
+from pydantic import BaseModel, Field
+
+from app.core.simulation import calculate_systemic_risk_index, simulate_supply_shock
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "atlas.db"
 
 app = FastAPI(
     title="Tech Supply Chain Atlas API",
-    description="全球科技硬體與半導體 8 大層級供應鏈圖譜與 Leontief 衝擊分析引擎",
-    version="0.2.0",
+    description="全球科技硬體與半導體 8 大層級供應鏈圖譜、自動化財報單一真相庫與 Ghosh 計量衝擊分析引擎",
+    version="1.0.0",
 )
 
 app.add_middleware(
@@ -29,48 +32,133 @@ app.add_middleware(
 )
 
 
-def get_db():
+def get_db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
     return conn
+
+
+def _parse_json_safe(raw: Any, default: Any = None) -> Any:
+    if raw is None:
+        return default
+    if isinstance(raw, (dict, list)):
+        return raw
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except Exception:
+            return default
+    return default
+
+
+def _build_node_payload(row: sqlite3.Row) -> Dict[str, Any]:
+    r = dict(row)
+    meta = _parse_json_safe(r.get("metadata"), default={}) or {}
+    hcc = _parse_json_safe(r.get("high_concentration_customer_json"), default=None)
+
+    financial_profile: Optional[Dict[str, Any]] = None
+    if r.get("company_id") is not None:
+        financial_profile = {
+            "company_id": r["company_id"],
+            "ticker": r["ticker"],
+            "exchange": r["exchange"],
+            "headquarters_country": r["headquarters_country"],
+            "market_cap_usd_bil": r["market_cap_usd_bil"],
+            "annual_revenue_usd_bil": r["annual_revenue_usd_bil"],
+            "gross_margin_pct": r["gross_margin_pct"],
+            "operating_margin_pct": r["operating_margin_pct"],
+            "rd_intensity_pct": r["rd_intensity_pct"],
+            "inventory_days": r["inventory_days"],
+            "capex_intensity_pct": r["capex_intensity_pct"],
+            "moat_tier": r["moat_tier"] or "NARROW_MOAT",
+            "moat_type": r["moat_type"] or "",
+            "geopolitical_status": r["geopolitical_status"] or "CLEAN",
+            "geopolitical_note": r["geopolitical_note"],
+            "capex_cyclicality": r["capex_cyclicality"] or "MEDIUM",
+            "high_concentration_customer": hcc,
+            "entity_scope": r["entity_scope"] or "CONSOLIDATED",
+            "segment_revenue_ratio": r["segment_revenue_ratio"] if r["segment_revenue_ratio"] is not None else 1.0,
+            "is_idm": bool(r["is_idm"]),
+            "data_source": r["data_source"] or "annual_report_curated",
+            "fiscal_period": r["fiscal_period"],
+            "fetched_at": r["fetched_at"],
+            "source_note": r["source_note"],
+        }
+
+    return {
+        "node_id": r["node_id"],
+        "node_type": r["node_type"],
+        "name_zh": r["name_zh"],
+        "name_en": r["name_en"],
+        "layer_id": r["layer_id"],
+        "subsector_id": r["subsector_id"],
+        "company_id": r["company_id"],
+        "elasticity_score": r["elasticity_score"],
+        "global_market_share_pct": r["global_market_share_pct"],
+        "metadata": meta,
+        "financial_profile": financial_profile,
+    }
 
 
 @app.get("/api/v1/health")
 def health_check():
-    return {"status": "healthy", "service": "Tech Supply Chain Atlas API"}
+    return {"status": "healthy", "service": "Tech Supply Chain Atlas API", "version": "1.0.0"}
 
 
 @app.get("/api/v1/layers")
 def get_layers():
     conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM layers ORDER BY layer_id ASC")
-    layers = [dict(row) for row in cursor.fetchall()]
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM layers ORDER BY layer_id ASC")
+        layers = [dict(row) for row in cursor.fetchall()]
+    finally:
+        conn.close()
     return {"data": layers}
 
 
 @app.get("/api/v1/graph")
 def get_full_graph():
-    """取得圖譜全貌 (節點與加權依賴邊)"""
+    """取得圖譜全貌 (全 70 節點含單一真相財務畫像 + 正規化物理供給依賴邊)"""
     conn = get_db()
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    cursor.execute("SELECT * FROM nodes")
-    raw_nodes = cursor.fetchall()
-    nodes = []
-    for row in raw_nodes:
-        d = dict(row)
-        if d.get("metadata"):
-            try:
-                d["metadata"] = json.loads(d["metadata"])
-            except Exception:
-                pass
-        nodes.append(d)
+        cursor.execute(
+            """
+            SELECT
+                n.node_id, n.node_type, n.name_zh, n.name_en, n.layer_id,
+                n.subsector_id, n.company_id, n.elasticity_score, n.global_market_share_pct, n.metadata,
+                c.ticker, c.exchange, c.headquarters_country,
+                c.market_cap_usd_bil, c.annual_revenue_usd_bil,
+                c.gross_margin_pct, c.operating_margin_pct, c.rd_intensity_pct,
+                c.inventory_days, c.capex_intensity_pct,
+                c.moat_tier, c.moat_type, c.geopolitical_status, c.geopolitical_note,
+                c.capex_cyclicality, c.high_concentration_customer_json,
+                c.entity_scope, c.segment_revenue_ratio, c.is_idm,
+                c.data_source, c.fiscal_period, c.fetched_at, c.source_note
+            FROM nodes n
+            LEFT JOIN companies c ON n.company_id = c.company_id
+            ORDER BY n.layer_id ASC, n.node_id ASC
+            """
+        )
+        raw_nodes = cursor.fetchall()
+        nodes = [_build_node_payload(row) for row in raw_nodes]
 
-    cursor.execute("SELECT * FROM edges")
-    edges = [dict(row) for row in cursor.fetchall()]
-    conn.close()
+        cursor.execute("SELECT * FROM edges ORDER BY edge_id ASC")
+        edges = [dict(row) for row in cursor.fetchall()]
+    finally:
+        conn.close()
+
+    live_cnt = sum(
+        1 for n in nodes if (n.get("financial_profile") or {}).get("data_source") == "yfinance_live"
+    )
+    curated_cnt = sum(
+        1 for n in nodes if (n.get("financial_profile") or {}).get("data_source") == "annual_report_curated"
+    )
 
     return {
         "nodes": nodes,
@@ -78,26 +166,64 @@ def get_full_graph():
         "summary": {
             "total_nodes": len(nodes),
             "total_edges": len(edges),
+            "financials_coverage_count": live_cnt + curated_cnt,
+            "live_financials_count": live_cnt,
+            "curated_financials_count": curated_cnt,
         },
     }
+
+
+@app.get("/api/v1/nodes/{node_id}")
+def get_node_detail(node_id: str):
+    """取得單一節點完整財務畫像與上下游關聯"""
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                n.node_id, n.node_type, n.name_zh, n.name_en, n.layer_id,
+                n.subsector_id, n.company_id, n.elasticity_score, n.global_market_share_pct, n.metadata,
+                c.ticker, c.exchange, c.headquarters_country,
+                c.market_cap_usd_bil, c.annual_revenue_usd_bil,
+                c.gross_margin_pct, c.operating_margin_pct, c.rd_intensity_pct,
+                c.inventory_days, c.capex_intensity_pct,
+                c.moat_tier, c.moat_type, c.geopolitical_status, c.geopolitical_note,
+                c.capex_cyclicality, c.high_concentration_customer_json,
+                c.entity_scope, c.segment_revenue_ratio, c.is_idm,
+                c.data_source, c.fiscal_period, c.fetched_at, c.source_note
+            FROM nodes n
+            LEFT JOIN companies c ON n.company_id = c.company_id
+            WHERE n.node_id = ?
+            """,
+            (node_id,),
+        )
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"節點不存在: {node_id}")
+    return {"data": _build_node_payload(row)}
 
 
 class ShockRequest(BaseModel):
     node_id: str = Field(..., description="外生衝擊源節點 ID, 如 'COMP_TSMC'")
     shock_pct: float = Field(30.0, ge=1.0, le=100.0, description="產能受損百分比 (1.0 ~ 100.0)")
     max_depth: int = Field(5, ge=1, le=10, description="最大傳導階數")
+    duration_days: int = Field(90, ge=1, le=365, description="斷鏈持續天數 T_shock (預設 90 天)")
 
 
 @app.post("/api/v1/simulate/shock")
 def run_shock_simulation(req: ShockRequest):
     """
-    執行單點斷鏈衝擊模擬 (Leontief Wavefront 衝擊傳導)
+    執行單點斷鏈衝擊模擬 (Ghosh + Inventory Buffer + O-Ring Bottleneck + Unbiased VAaR)
     """
     try:
         result = simulate_supply_shock(
             trigger_node_id=req.node_id,
             shock_magnitude_pct=req.shock_pct,
-            max_depth=req.max_depth
+            max_depth=req.max_depth,
+            duration_days=req.duration_days,
         )
         return {"status": "success", "data": result}
     except ValueError as e:
@@ -107,12 +233,20 @@ def run_shock_simulation(req: ShockRequest):
 
 
 @app.get("/api/v1/simulate/systemic-risk")
-def get_systemic_risk_rankings():
+def get_systemic_risk_rankings(
+    shock_pct: float = Query(50.0, ge=1.0, le=100.0, description="基準斷鏈衝擊幅度 (%)"),
+    duration_days: int = Query(90, ge=1, le=365, description="斷鏈持續天數 T_shock"),
+    max_depth: int = Query(5, ge=1, le=10, description="最大傳導階數"),
+):
     """
-    取得全供應鏈節點之系統性風險脆弱度排行 (Systemic Risk Ranking)
+    取得全供應鏈 70 節點之系統性風險脆弱度排行 (Systemic Risk Ranking)
     """
     try:
-        rankings = calculate_systemic_risk_index()
+        rankings = calculate_systemic_risk_index(
+            shock_magnitude_pct=shock_pct,
+            duration_days=duration_days,
+            max_depth=max_depth,
+        )
         return {"status": "success", "data": rankings}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"系統性風險評估失敗: {str(e)}")
@@ -120,4 +254,5 @@ def get_systemic_risk_rankings():
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

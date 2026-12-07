@@ -4,6 +4,44 @@ export type ViewMode = 'EXPLORE' | 'BEGINNER_TOUR' | 'CAREER_NAVIGATOR' | 'INVES
 
 export type InvestorFilter = 'ALL' | 'HIGH_MARGIN' | 'CUSTOMER_CONCENTRATION' | 'GEOPOLITICAL_RISK';
 
+export type MoatTier = 'WIDE_MOAT' | 'NARROW_MOAT' | 'NO_MOAT';
+export type GeopoliticalStatus = 'CLEAN' | 'EXPORT_CONTROLLED' | 'ENTITY_LIST' | 'CHIPS_ACT_BENEFICIARY';
+export type CapexCyclicality = 'HIGH' | 'MEDIUM' | 'LOW';
+export type EntityScope = 'CONSOLIDATED' | 'BUSINESS_UNIT' | 'INTERNAL_DIVISION';
+
+export interface HighConcentrationCustomer {
+  customerName: string;
+  exposurePct: number;
+  riskNote: string;
+}
+
+export interface FinancialProfile {
+  company_id?: number;
+  ticker: string;
+  exchange?: string | null;
+  headquarters_country?: string | null;
+  market_cap_usd_bil?: number | null;
+  annual_revenue_usd_bil?: number | null;
+  gross_margin_pct: number;
+  operating_margin_pct: number;
+  rd_intensity_pct: number;
+  inventory_days?: number | null;
+  capex_intensity_pct?: number | null;
+  moat_tier: MoatTier;
+  moat_type: string;
+  geopolitical_status: GeopoliticalStatus;
+  geopolitical_note?: string | null;
+  capex_cyclicality: CapexCyclicality;
+  high_concentration_customer?: HighConcentrationCustomer | null;
+  entity_scope: EntityScope;
+  segment_revenue_ratio: number;
+  is_idm?: boolean;
+  data_source: string;
+  fiscal_period?: string | null;
+  fetched_at?: string | null;
+  source_note?: string | null;
+}
+
 export interface Layer {
   layer_id: number;
   code: LayerCode;
@@ -32,9 +70,11 @@ export interface AtlasNode {
   name_en: string;
   layer_id: number;
   subsector_id?: number;
+  company_id?: number | null;
   elasticity_score: number; // 0 (不可替代) ~ 1 (高度可替代)
   global_market_share_pct: number;
   metadata?: Record<string, any>;
+  financial_profile?: FinancialProfile | null;
 }
 
 export type RelationType = 'SUPPLIES_TO' | 'DEPENDS_ON' | 'LICENSES_TO' | 'CO_DEVELOPS' | 'SUBSTITUTES';
@@ -62,7 +102,16 @@ export interface AffectedNode {
   cumulative_lead_time_days: number;
   is_trigger: boolean;
   path: string[];
+  entity_scope?: EntityScope;
+  segment_revenue_ratio?: number;
+  annual_revenue_usd_bil?: number;
+  effective_segment_revenue_bil?: number;
+  gross_margin_pct?: number;
+  operating_margin_pct?: number;
+  inventory_days?: number;
   market_cap_bil?: number;
+  value_added_loss_bil?: number;
+  operating_profit_loss_bil?: number;
   est_value_loss_bil?: number;
   metadata?: Record<string, any>;
 }
@@ -70,13 +119,20 @@ export interface AffectedNode {
 export interface ShockSimulationResponse {
   trigger_node: Record<string, any>;
   shock_magnitude_pct: number;
+  duration_days: number;
+  spectral_radius?: number;
+  is_ghosh_convergent?: boolean;
+  ghosh_linear_multiplier?: number | null;
   affected_count: number;
+  total_value_added_loss_bil: number;
+  total_operating_profit_loss_bil: number;
   total_estimated_value_loss_bil: number;
   max_propagation_depth: number;
   layer_summary: Array<{
     layer_id: number;
     count: number;
     avg_severity_pct: number;
+    value_added_loss_bil?: number;
   }>;
   affected_nodes: AffectedNode[];
 }

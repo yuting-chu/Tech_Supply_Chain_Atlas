@@ -10,4 +10,5 @@ networkx>=3.2.1
 numpy>=1.26.4
 pandas>=2.2.1
 scipy>=1.12.0
+yfinance>=0.2.50
 python-dotenv>=1.0.1
