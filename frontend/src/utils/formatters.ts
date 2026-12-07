@@ -64,3 +64,46 @@ export function formatNodeNames(node?: {
     combined: enShort && !zhPure.includes(enShort) ? `${zhPure} (${enShort})` : zh,
   };
 }
+
+export interface HHIBadgeStyle {
+  label: string;
+  shortLabel: string;
+  badgeClass: string;
+  barClass: string;
+}
+
+/**
+ * 依據美國司法部/FTC 併購指引分類赫芬達爾市場集中度指數 (HHI) 視覺樣式
+ */
+export function getHHIBadgeStyle(hhi: number): HHIBadgeStyle {
+  if (hhi >= 5000) {
+    return {
+      label: '極度壟斷瓶頸 (HHI ≥ 5000)',
+      shortLabel: '極度壟斷',
+      badgeClass: 'bg-rose-950/90 text-rose-300 border-rose-700/80',
+      barClass: 'bg-rose-500',
+    };
+  }
+  if (hhi >= 2500) {
+    return {
+      label: '高度集中市場 (DOJ/FTC ≥ 2500)',
+      shortLabel: '高度集中',
+      badgeClass: 'bg-amber-950/90 text-amber-300 border-amber-700/80',
+      barClass: 'bg-amber-500',
+    };
+  }
+  if (hhi >= 1500) {
+    return {
+      label: '中度集中市場 (1500–2499)',
+      shortLabel: '中度集中',
+      badgeClass: 'bg-sky-950/90 text-sky-300 border-sky-700/80',
+      barClass: 'bg-sky-500',
+    };
+  }
+  return {
+    label: '競爭分散市場 (< 1500)',
+    shortLabel: '分散競爭',
+    badgeClass: 'bg-emerald-950/90 text-emerald-300 border-emerald-700/80',
+    barClass: 'bg-emerald-500',
+  };
+}

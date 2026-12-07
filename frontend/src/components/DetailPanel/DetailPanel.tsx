@@ -2,8 +2,7 @@ import React from 'react';
 import { AtlasNode, AtlasEdge, Layer, Subsector, AffectedNode, RelationType } from '../../types/atlas';
 import { LAYER_CAREER_PROFILES, MajorCategory, MAJOR_CATEGORIES } from '../../data/careerData';
 import { resolveNodeFinancialProfile } from '../../data/investorData';
-import { getHHIBadgeStyle } from '../LayerNav/LayerNav';
-import { formatNodeNames } from '../../utils/formatters';
+import { formatNodeNames, getHHIBadgeStyle } from '../../utils/formatters';
 import {
   X,
   ExternalLink,
@@ -393,13 +392,13 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="bg-slate-900/90 border border-slate-800 p-2 rounded-lg">
                 <span className="text-[10px] text-slate-400 block">毛利率</span>
-                <span className="text-sm font-bold font-mono text-emerald-400">
+                <span className={`text-sm font-bold font-mono ${invProfile.grossMarginPct < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
                   {invProfile.grossMarginPct.toFixed(1)}%
                 </span>
               </div>
               <div className="bg-slate-900/90 border border-slate-800 p-2 rounded-lg">
                 <span className="text-[10px] text-slate-400 block">營業利益率</span>
-                <span className="text-sm font-bold font-mono text-indigo-400">
+                <span className={`text-sm font-bold font-mono ${invProfile.operatingMarginPct < 0 ? 'text-rose-400' : 'text-indigo-400'}`}>
                   {invProfile.operatingMarginPct.toFixed(1)}%
                 </span>
               </div>

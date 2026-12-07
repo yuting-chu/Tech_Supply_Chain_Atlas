@@ -20,7 +20,7 @@ DB_PATH = BASE_DIR / "atlas.db"
 app = FastAPI(
     title="Tech Supply Chain Atlas API",
     description="全球科技硬體與半導體 8 大層級供應鏈圖譜、自動化財報單一真相庫與 Ghosh 計量衝擊分析引擎",
-    version="1.0.0",
+    version="2.0.0",
 )
 
 app.add_middleware(

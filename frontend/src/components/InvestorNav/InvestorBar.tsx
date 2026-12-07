@@ -18,8 +18,11 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
   totalCount,
 }) => {
   return (
-    <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 w-11/12 max-w-4xl bg-slate-900/95 border border-amber-600/60 rounded-xl shadow-2xl backdrop-blur-md p-3 select-none">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <div
+      data-testid="investor-bar"
+      className="shrink-0 w-full bg-slate-900/95 border-b border-amber-600/50 px-3.5 py-2.5 select-none shadow-md z-10"
+    >
+      <div className="flex items-center justify-between gap-2.5 flex-wrap">
         {/* 左側標題 */}
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-amber-950/80 border border-amber-800 text-amber-400">
@@ -119,7 +122,9 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
         {selectedFilter === 'ALL' && (
           <div className="flex items-center gap-1.5 text-slate-400">
             <Info className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-            <span>全 70 企業單一真相財報庫已連線（Yahoo Finance 公開財報 + 年報策展溯源）。點擊任意節點檢視毛利率、DIO 存貨天數與範疇隔離口徑。</span>
+            <span>
+              全 {totalCount ?? '—'} 家企業單一真相財報庫已連線（Yahoo Finance 公開財報 + 年報策展溯源）。點擊任意節點檢視毛利率、DIO 存貨天數與範疇隔離口徑。
+            </span>
           </div>
         )}
         {matchingCount !== undefined && totalCount !== undefined && totalCount > 0 && (

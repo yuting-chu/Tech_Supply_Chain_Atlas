@@ -713,6 +713,20 @@ class TestFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(len(rankings), 99)
         self.assertIn("COMP_TSMC", [r["node_id"] for r in rankings[:3]])
 
+    def test_api_version_consistency_and_negative_margin_loss_floor(self):
+        """回歸測試：驗證 FastAPI OpenAPI 版本與健康檢查一致，且負毛利企業 (Wolfspeed) 衝擊損失不為負值"""
+        from main import app, health_check
+
+        self.assertEqual(app.version, health_check()["version"])
+        self.assertEqual(app.version, "2.0.0")
+
+        res = simulate_supply_shock("COMP_WOLFSPEED", 50.0, max_depth=5, duration_days=90, log_to_db=False)
+        self.assertGreaterEqual(res["total_value_added_loss_bil"], 0.0)
+        self.assertGreaterEqual(res["total_operating_profit_loss_bil"], 0.0)
+        for item in res["affected_nodes"]:
+            self.assertGreaterEqual(item["value_added_loss_bil"], 0.0)
+            self.assertGreaterEqual(item["operating_profit_loss_bil"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

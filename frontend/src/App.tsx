@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { LayerNav } from './components/LayerNav/LayerNav';
 import { AtlasGraph, FocusRequest } from './components/GraphView/AtlasGraph';
 import { DetailPanel } from './components/DetailPanel/DetailPanel';
@@ -30,6 +30,8 @@ import {
   Search,
   X,
   Flame,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { formatNodeNames } from './utils/formatters';
 
@@ -41,6 +43,7 @@ export default function App() {
   const [edges, setEdges] = useState<AtlasEdge[]>([]);
   const [selectedNode, setSelectedNode] = useState<AtlasNode | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // React Flow 鏡頭平滑聚焦請求
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
@@ -64,9 +67,23 @@ export default function App() {
   // 投資人模式狀態
   const [selectedInvestorFilter, setSelectedInvestorFilter] = useState<InvestorFilter>('ALL');
 
-  // 全域企業搜尋狀態
+  // 全域企業搜尋狀態與點擊外部收合監聽
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const requestCameraFocus = useCallback((nodeIds: string[]) => {
     if (nodeIds.length === 0) return;
@@ -116,52 +133,63 @@ export default function App() {
     setIsSearchOpen(false);
   };
 
-  // 載入資料
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const [resLayers, resGraph] = await Promise.all([
-          fetch('/api/v1/layers').then((r) => r.json()),
-          fetch('/api/v1/graph').then((r) => r.json()),
-        ]);
-        if (resLayers?.data) setLayers(resLayers.data);
-        if (resGraph?.nodes) {
-          const formattedNodes: AtlasNode[] = resGraph.nodes.map((n: any) => ({
-            id: n.node_id,
-            node_type: n.node_type,
-            name_zh: n.name_zh,
-            name_en: n.name_en,
-            layer_id: n.layer_id,
-            subsector_id: n.subsector_id,
-            subsector: n.subsector ?? null,
-            company_id: n.company_id ?? null,
-            elasticity_score: n.elasticity_score,
-            global_market_share_pct: n.global_market_share_pct,
-            metadata: n.metadata,
-            financial_profile: n.financial_profile ?? null,
-          }));
-          const formattedEdges: AtlasEdge[] = resGraph.edges.map((e: any) => ({
-            id: String(e.edge_id),
-            source: e.source_node_id,
-            target: e.target_node_id,
-            relation_type: e.relation_type,
-            dependency_weight: e.dependency_weight,
-            lead_time_days: e.lead_time_days,
-            revenue_exposure_pct: e.revenue_exposure_pct,
-            is_single_source: Boolean(e.is_single_source),
-            qualitative_notes: e.qualitative_notes,
-          }));
-          setNodes(formattedNodes);
-          setEdges(formattedEdges);
-        }
-      } catch (err) {
-        console.warn('Backend API not responding, unable to load graph data.', err);
-      } finally {
-        setLoading(false);
+  // 載入資料 (含錯誤處理與一鍵重試)
+  const fetchGraphData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [layersResp, graphResp] = await Promise.all([
+        fetch('/api/v1/layers'),
+        fetch('/api/v1/graph'),
+      ]);
+      if (!layersResp.ok || !graphResp.ok) {
+        throw new Error(`API HTTP ${!layersResp.ok ? layersResp.status : graphResp.status}`);
       }
+      const [resLayers, resGraph] = await Promise.all([
+        layersResp.json(),
+        graphResp.json(),
+      ]);
+      if (resLayers?.data) setLayers(resLayers.data);
+      if (resGraph?.nodes) {
+        const formattedNodes: AtlasNode[] = resGraph.nodes.map((n: any) => ({
+          id: n.node_id,
+          node_type: n.node_type,
+          name_zh: n.name_zh,
+          name_en: n.name_en,
+          layer_id: n.layer_id,
+          subsector_id: n.subsector_id,
+          subsector: n.subsector ?? null,
+          company_id: n.company_id ?? null,
+          elasticity_score: n.elasticity_score,
+          global_market_share_pct: n.global_market_share_pct,
+          metadata: n.metadata,
+          financial_profile: n.financial_profile ?? null,
+        }));
+        const formattedEdges: AtlasEdge[] = resGraph.edges.map((e: any) => ({
+          id: String(e.edge_id),
+          source: e.source_node_id,
+          target: e.target_node_id,
+          relation_type: e.relation_type,
+          dependency_weight: e.dependency_weight,
+          lead_time_days: e.lead_time_days,
+          revenue_exposure_pct: e.revenue_exposure_pct,
+          is_single_source: Boolean(e.is_single_source),
+          qualitative_notes: e.qualitative_notes,
+        }));
+        setNodes(formattedNodes);
+        setEdges(formattedEdges);
+      }
+    } catch (err: any) {
+      console.warn('Backend API not responding, unable to load graph data.', err);
+      setLoadError(err?.message || '無法連線至後端圖譜 API (http://127.0.0.1:8000)');
+    } finally {
+      setLoading(false);
     }
-    fetchData();
   }, []);
+
+  useEffect(() => {
+    fetchGraphData();
+  }, [fetchGraphData]);
 
   const handleToggleLayer = (layerId: number) => {
     setSelectedLayers((prev) => {
@@ -316,6 +344,7 @@ export default function App() {
           setShockMap(map);
           setSelectedSubsector(null);
           setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
+          setViewMode((prev) => (prev === 'BEGINNER_TOUR' ? 'EXPLORE' : prev));
           return data;
         }
       } catch (err) {
@@ -341,7 +370,9 @@ export default function App() {
     (nodeId: string) => {
       const target = nodes.find((n) => n.id === nodeId);
       if (!target) return;
-      setSelectedSubsector(null);
+      setSelectedSubsector((prev) =>
+        prev && prev.subsector_id === target.subsector_id ? prev : null
+      );
       setSelectedNode(target);
       setSelectedLayers((prev) =>
         prev.includes(target.layer_id) ? prev : [...prev, target.layer_id]
@@ -394,7 +425,7 @@ export default function App() {
         </div>
 
         {/* 全域企業中英文搜尋列 */}
-        <div className="relative w-56 xl:w-64 hidden md:block">
+        <div ref={searchContainerRef} className="relative w-56 xl:w-64 hidden md:block">
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
@@ -581,27 +612,6 @@ export default function App() {
 
       {/* 核心三欄內容主體 */}
       <div className="flex-1 flex overflow-hidden relative">
-        {/* 投資人模式浮動工具列 */}
-        {viewMode === 'INVESTOR' && (
-          <InvestorBar
-            selectedFilter={selectedInvestorFilter}
-            onSelectFilter={setSelectedInvestorFilter}
-            onClose={() => setViewMode('EXPLORE')}
-            matchingCount={matchingInvestorCount}
-            totalCount={nodes.length}
-          />
-        )}
-
-        {/* 求職導航浮動工具列 */}
-        {viewMode === 'CAREER_NAVIGATOR' && (
-          <CareerBar
-            selectedMajor={selectedMajor}
-            onSelectMajor={handleSelectMajor}
-            onClose={() => setViewMode('EXPLORE')}
-            matchingCount={matchingMajorCount}
-          />
-        )}
-
         {/* 左欄：8 大層級階梯導航 + 32 次產業 HHI 集中度與卡脖子手風琴 */}
         <LayerNav
           layers={layers}
@@ -612,31 +622,88 @@ export default function App() {
           onSelectSubsector={handleSelectSubsector}
         />
 
-        {/* 中欄：React Flow 動態分層拓撲畫布 */}
-        {loading ? (
-          <div className="flex-1 flex items-center justify-center bg-slate-950 text-slate-400 text-xs font-mono">
-            載入全球半導體供應鏈圖譜中...
-          </div>
-        ) : (
-          <AtlasGraph
-            nodes={nodes}
-            edges={edges}
-            layers={layers}
-            selectedLayers={selectedLayers}
-            selectedSubsector={selectedSubsector}
-            onClearSubsector={() => setSelectedSubsector(null)}
-            selectedNode={selectedNode}
-            onSelectNode={setSelectedNode}
-            shockMap={shockMap}
-            isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
-            selectedMajor={selectedMajor}
-            isInvestorMode={viewMode === 'INVESTOR'}
-            investorFilter={selectedInvestorFilter}
-            isBeginnerTour={viewMode === 'BEGINNER_TOUR'}
-            tourFeaturedNodeIds={activeTourStep?.featuredNodeIds || []}
-            focusRequest={focusRequest}
-          />
-        )}
+        {/* 中欄：模式停靠列 + React Flow 動態分層拓撲畫布 + 初學者導覽停靠區 (零重疊排版) */}
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-slate-950">
+          {/* 投資人模式頂部停靠列 */}
+          {viewMode === 'INVESTOR' && (
+            <InvestorBar
+              selectedFilter={selectedInvestorFilter}
+              onSelectFilter={setSelectedInvestorFilter}
+              onClose={() => {
+                setViewMode('EXPLORE');
+                setSelectedInvestorFilter('ALL');
+              }}
+              matchingCount={matchingInvestorCount}
+              totalCount={nodes.length}
+            />
+          )}
+
+          {/* 求職導航頂部停靠列 */}
+          {viewMode === 'CAREER_NAVIGATOR' && (
+            <CareerBar
+              selectedMajor={selectedMajor}
+              onSelectMajor={handleSelectMajor}
+              onClose={() => {
+                setViewMode('EXPLORE');
+                setSelectedMajor('ALL');
+              }}
+              matchingCount={matchingMajorCount}
+            />
+          )}
+
+          {/* 主畫布區 (含載入中與連線失敗重試態) */}
+          {loading ? (
+            <div className="flex-1 flex items-center justify-center bg-slate-950 text-slate-400 text-xs font-mono">
+              載入全球半導體供應鏈圖譜中...
+            </div>
+          ) : loadError ? (
+            <div className="flex-1 flex items-center justify-center bg-slate-950 p-6">
+              <div className="max-w-md w-full rounded-xl bg-slate-900 border border-rose-800/80 p-5 text-center space-y-3 shadow-2xl">
+                <AlertTriangle className="w-8 h-8 text-rose-400 mx-auto" />
+                <div className="text-sm font-bold text-slate-100">無法載入供應鏈圖譜資料</div>
+                <p className="text-xs text-slate-400 leading-relaxed">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={fetchGraphData}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  重新連線
+                </button>
+              </div>
+            </div>
+          ) : (
+            <AtlasGraph
+              nodes={nodes}
+              edges={edges}
+              layers={layers}
+              selectedLayers={selectedLayers}
+              selectedSubsector={selectedSubsector}
+              onClearSubsector={() => setSelectedSubsector(null)}
+              selectedNode={selectedNode}
+              onSelectNode={setSelectedNode}
+              shockMap={shockMap}
+              isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
+              selectedMajor={selectedMajor}
+              isInvestorMode={viewMode === 'INVESTOR'}
+              investorFilter={selectedInvestorFilter}
+              isBeginnerTour={viewMode === 'BEGINNER_TOUR'}
+              tourFeaturedNodeIds={activeTourStep?.featuredNodeIds || []}
+              focusRequest={focusRequest}
+            />
+          )}
+
+          {/* 初學者導覽底部停靠面板 */}
+          {viewMode === 'BEGINNER_TOUR' && (
+            <BeginnerTour
+              currentStepIndex={tourStepIndex}
+              onStepChange={handleTourStepChange}
+              onClose={handleCloseTour}
+              allNodes={nodes}
+              onSelectNode={(n) => handleFocusNodeById(n.id)}
+            />
+          )}
+        </div>
 
         {/* 右欄：節點深度洞察側邊抽屜 (含次產業 HHI 與卡脖子瓶頸) */}
         {selectedNode && (
@@ -647,30 +714,13 @@ export default function App() {
             edges={edges}
             allNodes={nodes}
             onClose={() => setSelectedNode(null)}
-            onSelectNode={(n) => {
-              setSelectedNode(n);
-              requestCameraFocus([n.id]);
-            }}
+            onSelectNode={(n) => handleFocusNodeById(n.id)}
             onFilterSubsector={(sub) => handleSelectSubsector(sub)}
             onTriggerShock={handleOpenShockWithNode}
             shockImpact={currentShockImpact}
             isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
             selectedMajor={selectedMajor}
             isInvestorMode={viewMode === 'INVESTOR'}
-          />
-        )}
-
-        {/* 初學者導覽浮動控制面板 */}
-        {viewMode === 'BEGINNER_TOUR' && (
-          <BeginnerTour
-            currentStepIndex={tourStepIndex}
-            onStepChange={handleTourStepChange}
-            onClose={handleCloseTour}
-            allNodes={nodes}
-            onSelectNode={(n) => {
-              setSelectedNode(n);
-              requestCameraFocus([n.id]);
-            }}
           />
         )}
       </div>

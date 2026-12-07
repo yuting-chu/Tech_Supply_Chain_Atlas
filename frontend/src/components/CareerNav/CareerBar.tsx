@@ -18,8 +18,11 @@ export const CareerBar: React.FC<CareerBarProps> = ({
   const currentMajorInfo = selectedMajor !== 'ALL' ? MAJOR_CATEGORIES[selectedMajor] : null;
 
   return (
-    <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 w-11/12 max-w-5xl bg-slate-900/95 border border-emerald-600/60 rounded-xl shadow-2xl backdrop-blur-md p-3 select-none">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <div
+      data-testid="career-bar"
+      className="shrink-0 w-full bg-slate-900/95 border-b border-emerald-600/50 px-3.5 py-2.5 select-none shadow-md z-10"
+    >
+      <div className="flex items-center justify-between gap-2.5 flex-wrap">
         {/* 左側標題 */}
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-400">

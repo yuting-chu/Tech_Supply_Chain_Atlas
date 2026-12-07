@@ -6,7 +6,6 @@ import {
   BackgroundVariant,
   Controls,
   MiniMap,
-  Panel,
   Handle,
   Position,
   MarkerType,
@@ -265,16 +264,34 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
         style={{ backgroundColor: accentColor }}
       />
 
-      {/* React Flow 連接點 (左入右出) */}
+      {/* React Flow 四向分流連接點：正向左入右出 (42%)、同層右出右入弧線 / 逆向左出右入 (66%) */}
       <Handle
+        id="in-left"
         type="target"
         position={Position.Left}
+        style={{ top: '42%' }}
         className="!w-2 !h-2 !bg-slate-600 !border-slate-400 !opacity-70"
       />
       <Handle
+        id="out-left"
+        type="source"
+        position={Position.Left}
+        style={{ top: '66%' }}
+        className="!w-1.5 !h-1.5 !bg-slate-700 !border-slate-500 !opacity-45"
+      />
+      <Handle
+        id="out-right"
         type="source"
         position={Position.Right}
+        style={{ top: '42%' }}
         className="!w-2 !h-2 !bg-slate-600 !border-slate-400 !opacity-70"
+      />
+      <Handle
+        id="in-right"
+        type="target"
+        position={Position.Right}
+        style={{ top: '66%' }}
+        className="!w-1.5 !h-1.5 !bg-slate-700 !border-slate-500 !opacity-45"
       />
 
       {/* 右上角衝擊受損徽章 或 導覽聚光燈徽章 */}
@@ -430,9 +447,9 @@ const LateralArcEdge = memo((props: EdgeProps) => {
   const dy = targetY - sourceY;
 
   let edgePath: string;
-  if (Math.abs(dx) < CARD_WIDTH + 40) {
-    // 同層級節點連線：向右外側繞出流線弧線，徹底避免垂直線條穿透中間卡片
-    const arcBulge = Math.min(Math.max(Math.abs(dy) * 0.24, 52), 135);
+  if (Math.abs(dx) < 24) {
+    // 同層級節點連線 (out-right -> in-right)：完全在右側 120px 通道內繞出弧線，絕不穿透任何卡片
+    const arcBulge = Math.min(Math.max(Math.abs(dy) * 0.18, 36), 96);
     const cpX = Math.max(sourceX, targetX) + arcBulge;
     edgePath = `M ${sourceX} ${sourceY} C ${cpX} ${sourceY}, ${cpX} ${targetY}, ${targetX} ${targetY}`;
   } else {
@@ -599,6 +616,8 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         id: `__layer_header_${lid}`,
         type: 'layerHeader',
         position: { x: colX, y: 0 },
+        initialWidth: CARD_WIDTH,
+        initialHeight: 58,
         draggable: false,
         selectable: false,
         focusable: false,
@@ -647,21 +666,30 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
 
       const isConnected = connectedToActiveFocus?.has(node.id) ?? true;
 
-      const isDimmed =
-        (activeFocusId !== null &&
-          !isConnected &&
-          !isShocked &&
-          !(isSubsectorFilterActive && isSubsectorMatch)) ||
-        (hasShock && !isShocked && !isSelected) ||
-        (isSubsectorFilterActive && !isSubsectorMatch && !isSelected) ||
-        (isInvestorMode && !matchesInvestorFilter) ||
-        (isCareerMode && selectedMajor !== 'ALL' && !matchesCareerMajor) ||
-        (isBeginnerTour && tourFeaturedSet.size > 0 && !isTourFeatured && !isSelected);
+      // 明確優先序防衝突淡化：已選中 > 衝擊熱圖 > 導覽聚光 > 次產業聚焦 > 投資人篩選 > 求職科系 > 單點連線聚焦
+      let isDimmed = false;
+      if (isSelected) {
+        isDimmed = false;
+      } else if (hasShock) {
+        isDimmed = !isShocked;
+      } else if (isBeginnerTour && tourFeaturedSet.size > 0) {
+        isDimmed = !isTourFeatured;
+      } else if (isSubsectorFilterActive) {
+        isDimmed = !isSubsectorMatch;
+      } else if (isInvestorMode && investorFilter !== 'ALL') {
+        isDimmed = !matchesInvestorFilter;
+      } else if (isCareerMode && selectedMajor !== 'ALL') {
+        isDimmed = !matchesCareerMajor;
+      } else if (activeFocusId !== null) {
+        isDimmed = !isConnected;
+      }
 
       return {
         id: node.id,
         type: 'companyNode',
         position: pos,
+        initialWidth: CARD_WIDTH,
+        initialHeight: CARD_HEIGHT,
         draggable: false,
         selected: isSelected,
         zIndex: isSelected || isShocked ? 30 : isSubsectorMatch || isTourFeatured ? 20 : 10,
@@ -702,7 +730,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     isBeginnerTour,
   ]);
 
-  // 組裝 React Flow 邊陣列 (智慧反毛線球透明度控制 + 衝擊動畫)
+  // 組裝 React Flow 邊陣列 (智慧反毛線球透明度控制 + 依方向分流連接點 + 衝擊動畫)
   const rfEdges: Edge[] = useMemo(() => {
     const out: Edge[] = [];
     for (const edge of visibleEdges) {
@@ -729,7 +757,12 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         continue;
       }
 
-      const isSameLayer = srcNode && tgtNode && srcNode.layer_id === tgtNode.layer_id;
+      const isSameLayer = Boolean(srcNode && tgtNode && srcNode.layer_id === tgtNode.layer_id);
+      const isBackwardLayer = Boolean(srcNode && tgtNode && srcNode.layer_id > tgtNode.layer_id);
+
+      // 依方向選擇連接點，杜絕同層邊穿透目標卡片與逆向跨層邊迴轉打結
+      const sourceHandle = isBackwardLayer ? 'out-left' : 'out-right';
+      const targetHandle = isSameLayer || isBackwardLayer ? 'in-right' : 'in-left';
 
       let stroke = '#475569';
       let opacity = edgeDensity === 'ALL' ? 0.34 : 0.13;
@@ -774,6 +807,8 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         id: edge.id || `${edge.source}-${edge.target}-${edge.relation_type}`,
         source: edge.source,
         target: edge.target,
+        sourceHandle,
+        targetHandle,
         type: isSameLayer ? 'lateralArc' : 'default',
         animated,
         zIndex,
@@ -828,7 +863,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     const timer = setTimeout(() => {
       fitView({
         nodes: validTargets,
-        padding: validTargets.length === 1 ? 0.9 : 0.25,
+        padding: validTargets.length === 1 ? 0.9 : 0.22,
         duration: 500,
         maxZoom: validTargets.length === 1 ? 1.15 : 0.95,
       });
@@ -865,68 +900,39 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     if (d?.shockInfo) {
       return d.shockInfo.is_trigger ? '#EF4444' : '#F97316';
     }
-    if (d?.isDimmed) return '#1E293B';
+    if (d?.isDimmed) return '#334155';
     if (d?.isSubsectorFilterActive && d?.isSubsectorMatch) return '#22D3EE';
     return d?.layerColor || '#64748B';
   }, []);
 
+  const miniMapStrokeColor = useCallback((rfNode: Node) => {
+    if (rfNode.type === 'layerHeader') return 'transparent';
+    return '#0f172a';
+  }, []);
+
   return (
-    <div className="relative flex-1 h-full bg-slate-950 overflow-hidden">
-      <ReactFlow
-        nodes={rfNodes}
-        edges={rfEdges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        onNodeClick={handleNodeClick}
-        onNodeMouseEnter={handleNodeMouseEnter}
-        onNodeMouseLeave={handleNodeMouseLeave}
-        onPaneClick={() => onSelectNode(null)}
-        nodesConnectable={false}
-        minZoom={0.18}
-        maxZoom={2.0}
-        defaultViewport={{ x: 24, y: 24, zoom: 0.55 }}
-        proOptions={{ hideAttribution: true }}
-        className="bg-slate-950"
+    <div className="relative flex-1 flex flex-col min-h-0 min-w-0 bg-slate-950 overflow-hidden">
+      {/* 畫布頂部專屬工具列 (獨立排版列，徹底杜絕覆蓋層級標頭與模式工具列) */}
+      <div
+        data-testid="canvas-toolbar"
+        className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-900/85 border-b border-slate-800/90 z-10 select-none"
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={24}
-          size={1.2}
-          color="#1E293B"
-        />
-
-        <Controls
-          position="bottom-left"
-          showInteractive={false}
-          className="!bg-slate-900/95 !border !border-slate-700 !rounded-lg !shadow-xl"
-        />
-
-        <MiniMap
-          position="bottom-right"
-          nodeColor={miniMapNodeColor}
-          maskColor="rgba(2, 6, 23, 0.72)"
-          pannable
-          zoomable
-          className="!bg-slate-900/95 !border !border-slate-700 !rounded-xl !shadow-xl"
-        />
-
-        {/* 左上角：次產業聚焦提示 / 圖例 */}
-        <Panel position="top-left" className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => fitView({ padding: 0.06, duration: 450 })}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/95 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium shadow-lg backdrop-blur"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition-colors"
             title="自動縮放至全景視角"
           >
-            <Maximize2 className="w-3.5 h-3.5 text-indigo-400" />
+            <Maximize2 className="w-3 h-3 text-indigo-400" />
             全景適配 ({visibleNodes.length} 家)
           </button>
 
           {selectedSubsector && (
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-500/80 text-cyan-200 text-xs shadow-lg backdrop-blur">
-              <Filter className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="font-semibold">{selectedSubsector.name_zh}</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-cyan-900/80 text-cyan-100">
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-cyan-950/90 border border-cyan-500/80 text-cyan-200 text-[11px]">
+              <Filter className="w-3 h-3 text-cyan-400 shrink-0" />
+              <span className="font-semibold truncate max-w-[180px]">{selectedSubsector.name_zh}</span>
+              <span className="font-mono text-[10px] px-1 py-0.2 rounded bg-cyan-900/80 text-cyan-100">
                 HHI {Math.round(selectedSubsector.hhi_index).toLocaleString()}
               </span>
               {onClearSubsector && (
@@ -936,43 +942,16 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
                   className="hover:text-white ml-0.5"
                   title="清除次產業聚焦"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3 h-3" />
                 </button>
               )}
             </div>
           )}
-        </Panel>
 
-        {/* 右上角：反毛線球連線密度切換器與圖例 */}
-        <Panel position="top-right" className="flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-1 bg-slate-900/95 border border-slate-700/90 p-1 rounded-lg shadow-lg backdrop-blur text-[11px]">
-            <span className="text-slate-400 px-1.5 font-medium">連線:</span>
-            {(
-              [
-                { id: 'SMART', label: '焦點精簡' },
-                { id: 'SINGLE_SOURCE', label: '僅獨家瓶頸' },
-                { id: 'ALL', label: `全部 (${visibleEdges.length})` },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setEdgeDensity(opt.id)}
-                className={`px-2 py-0.5 rounded-md font-medium transition-colors ${
-                  edgeDensity === opt.id
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="hidden lg:flex items-center gap-3 bg-slate-900/85 border border-slate-800 px-2.5 py-1 rounded-lg text-[10px] text-slate-400 backdrop-blur">
+          <div className="hidden xl:flex items-center gap-2.5 text-[10px] text-slate-400 pl-1">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-rose-500" />
-              獨家瓶頸 / 剛性
+              獨家瓶頸
             </span>
             <span className="flex items-center gap-1">
               <span className="w-2.5 h-0.5 bg-emerald-400" />
@@ -987,8 +966,77 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
               懸停/點擊聚焦
             </span>
           </div>
-        </Panel>
-      </ReactFlow>
+        </div>
+
+        {/* 反毛線球連線密度切換器 */}
+        <div className="flex items-center gap-1 bg-slate-950/90 border border-slate-700/80 p-0.5 rounded-md text-[11px]">
+          <span className="text-slate-400 px-1.5 font-medium">連線:</span>
+          {(
+            [
+              { id: 'SMART', label: '焦點精簡' },
+              { id: 'SINGLE_SOURCE', label: '僅獨家瓶頸' },
+              { id: 'ALL', label: `全部 (${visibleEdges.length})` },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setEdgeDensity(opt.id)}
+              className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                edgeDensity === opt.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* React Flow 主畫布 */}
+      <div className="relative flex-1 min-h-0">
+        <ReactFlow
+          nodes={rfNodes}
+          edges={rfEdges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodeClick={handleNodeClick}
+          onNodeMouseEnter={handleNodeMouseEnter}
+          onNodeMouseLeave={handleNodeMouseLeave}
+          onPaneClick={() => onSelectNode(null)}
+          nodesConnectable={false}
+          minZoom={0.18}
+          maxZoom={2.0}
+          defaultViewport={{ x: 24, y: 24, zoom: 0.55 }}
+          proOptions={{ hideAttribution: true }}
+          className="bg-slate-950"
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={24}
+            size={1.2}
+            color="#1E293B"
+          />
+
+          <Controls
+            position="bottom-left"
+            showInteractive={false}
+            className="!bg-slate-900/95 !border !border-slate-700 !rounded-lg !shadow-xl"
+          />
+
+          <MiniMap
+            position="bottom-right"
+            nodeColor={miniMapNodeColor}
+            nodeStrokeColor={miniMapStrokeColor}
+            nodeStrokeWidth={2}
+            maskColor="rgba(2, 6, 23, 0.72)"
+            pannable
+            zoomable
+            className="!bg-slate-900/95 !border !border-slate-700 !rounded-xl !shadow-xl"
+          />
+        </ReactFlow>
+      </div>
     </div>
   );
 };
