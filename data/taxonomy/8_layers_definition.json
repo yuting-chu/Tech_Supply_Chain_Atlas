@@ -11,25 +11,49 @@
         "code": "L1_SILICON_WAFER",
         "name_zh": "矽晶圓 (12吋/8吋單晶矽)",
         "name_en": "Silicon Wafers",
-        "hhi_index": 2800,
-        "avg_margin_pct": 32.5,
-        "chokepoints": ["高純度多晶矽精煉 (11N)", "晶體生長控制與超平坦翹曲率 (Warpage)"]
+        "hhi_index": 2150,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["高純度多晶矽精煉 (11N)", "12 吋超低缺陷單晶長晶與超平坦翹曲率 (Warpage)"]
       },
       {
         "code": "L1_PHOTORESIST",
-        "name_zh": "高階光阻劑 (EUV/ArFi/KrF)",
-        "name_en": "Photoresist & Polymers",
-        "hhi_index": 3800,
-        "avg_margin_pct": 28.0,
-        "chokepoints": ["日本四家廠商控制全球 >80% EUV/ArF 光阻劑產能"]
+        "name_zh": "高階光阻劑與 CMP 研磨材料",
+        "name_en": "Photoresist & CMP Materials",
+        "hhi_index": 2450,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["日本與美系少數廠商控制全球 >80% EUV/ArFi 光阻與 IC1000 CMP 墊產能"]
       },
       {
         "code": "L1_SPECIALTY_GASES",
-        "name_zh": "電子級特種氣體與高純化學品",
-        "name_en": "Electronic Specialty Gases & Wet Chemicals",
-        "hhi_index": 2600,
-        "avg_margin_pct": 24.0,
-        "chokepoints": ["超高純度氟化氫 (Ultra-pure HF)", "氖氣 (Neon)", "高純三氟化氮"]
+        "name_zh": "電子級現場製氣與特種氣體",
+        "name_en": "Electronic Specialty Gases",
+        "hhi_index": 2300,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["晶圓廠 15-20 年現場超純製氣管網", "先進前驅物與高純三氟化氮/氖氣純化"]
+      },
+      {
+        "code": "L1_WET_CHEMICALS_HF",
+        "name_zh": "超高純度蝕刻級氟化氫 (12N HF)",
+        "name_en": "Ultra-Pure Wet Etch Chemicals (HF)",
+        "hhi_index": 5400,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Stella Chemifa 壟斷全球約 70% 12N 超高純度半導體蝕刻級氟化氫"]
+      },
+      {
+        "code": "L1_ABF_FILM",
+        "name_zh": "ABF 載板絕緣增層膜 (Build-up Film)",
+        "name_en": "ABF Interlayer Build-up Film",
+        "hhi_index": 9050,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["味之素 (Ajinomoto Fine-Techno) 壟斷全球約 95% 高階 CPU/GPU/AI ASIC 載板絕緣增層膜"]
+      },
+      {
+        "code": "L1_EUV_MASK_BLANKS",
+        "name_zh": "EUV 極紫外光空白光罩基板 (Mask Blanks)",
+        "name_en": "EUV Reflective Mask Blanks",
+        "hhi_index": 6250,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["豪雅 (Hoya) 掌控全球約 75% EUV 反射式空白光罩基板，40 對 Mo/Si 多層膜零缺陷沉積壁壘"]
       }
     ]
   },
@@ -45,56 +69,105 @@
         "code": "L2_LITHOGRAPHY",
         "name_zh": "微影曝光機 (EUV/DUV)",
         "name_en": "Lithography Systems",
-        "hhi_index": 8200,
-        "avg_margin_pct": 34.0,
-        "chokepoints": ["ASML 獨家壟斷 100% EUV 設備", "Cymer 極紫外線光源"]
+        "hhi_index": 7350,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["ASML 獨家壟斷 100% EUV 與逾 85% 全體微影機市場", "Cymer 極紫外線光源系統"]
       },
       {
-        "code": "L2_OPTICAL_SUBSYSTEMS",
-        "name_zh": "微影光學反射與雷射光源次系統",
-        "name_en": "Lithography Optical & Laser Subsystems",
-        "hhi_index": 9600,
-        "avg_margin_pct": 40.0,
-        "chokepoints": [
-          "蔡司 Carl Zeiss SMT 獨家提供 EUV 微影反射鏡，原子級表面平整度",
-          "德國通快 TRUMPF 獨家提供 ASML EUV 高功率二氧化碳驅動雷射放大器"
-        ]
+        "code": "L2_EUV_OPTICS",
+        "name_zh": "EUV 反射光學鏡組次系統",
+        "name_en": "EUV Reflective Optical Subsystems",
+        "hhi_index": 10000,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["蔡司 Carl Zeiss SMT 全球 100% 獨家提供 ASML EUV 原子級平整度多層膜布拉格反射鏡"]
+      },
+      {
+        "code": "L2_EUV_LASER_SOURCE",
+        "name_zh": "EUV 高功率驅動雷射光源次系統",
+        "name_en": "EUV Drive Laser Subsystems",
+        "hhi_index": 10000,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["德國通快 TRUMPF 全球 100% 獨家提供 ASML EUV 高功率二氧化碳驅動雷射放大器"]
       },
       {
         "code": "L2_ETCH_DEPOSITION",
-        "name_zh": "蝕刻、薄膜沉積與塗布設備",
-        "name_en": "Etch, Deposition & Track Systems",
-        "hhi_index": 3100,
-        "avg_margin_pct": 29.5,
-        "chokepoints": ["TEL 塗布顯影機市佔 85%", "ASMI 原子層沉積 (ALD) 市佔逾 55%"]
+        "name_zh": "電漿蝕刻與薄膜沉積設備 (WFE)",
+        "name_en": "Etch & Deposition Equipment",
+        "hhi_index": 2100,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Applied Materials 與 Lam Research 主導先進高深寬比蝕刻與 PVD/CVD/CMP 製程設備"]
       },
       {
-        "code": "L2_METROLOGY_INSPECTION",
-        "name_zh": "檢測、量測與光罩缺陷分析",
-        "name_en": "Metrology & Mask Inspection",
-        "hhi_index": 5200,
-        "avg_margin_pct": 38.0,
-        "chokepoints": ["Lasertec 壟斷 100% EUV Blank 光罩檢測機", "KLA 光學晶圓缺陷量測"]
+        "code": "L2_TRACK_COATER_DEV",
+        "name_zh": "EUV/DUV 塗布顯影機 (Coater/Developer)",
+        "name_en": "Coater/Developer Track Systems",
+        "hhi_index": 7850,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["東京威力科創 (TEL) 掌控全球約 88% 塗布顯影機與近 100% EUV 專用 Track 市場"]
       },
       {
-        "code": "L2_CLEANING_ION_IMPLANT",
-        "name_zh": "晶圓清洗與離子植入機",
-        "name_en": "Wafer Cleaning & Ion Implantation",
-        "hhi_index": 2900,
-        "avg_margin_pct": 22.0,
-        "chokepoints": ["SCREEN 單晶圓濕法清洗市佔 45%", "Axcelis 高能與 SiC 離子植入機領導地位"]
+        "code": "L2_ALD_EPITAXY",
+        "name_zh": "原子層沉積 (ALD) 與 GAA 磊晶設備",
+        "name_en": "ALD & Epitaxy Equipment",
+        "hhi_index": 3800,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["ASMI 掌握全球約 55% 單晶圓原子層沉積 (ALD) 與 2nm GAA 奈米片磊晶關鍵設備"]
       },
       {
-        "code": "L2_TEST_PACKAGING_EQUIP",
-        "name_zh": "後段測試機台 (ATE) 與先進封裝切割/鍵合設備",
-        "name_en": "ATE Test & Advanced Packaging Equipment",
-        "hhi_index": 4600,
-        "avg_margin_pct": 36.0,
-        "chokepoints": [
-          "Advantest 與 Teradyne 雙寡占全球 >85% AI SoC 與 HBM 自動測試機台 (ATE)",
-          "DISCO 壟斷全球 >70% 晶圓減薄研磨與切割機台",
-          "BESI 主導 CoWoS / HBM4 混合鍵合 (Hybrid Bonding) 核心設備"
-        ]
+        "code": "L2_WAFER_METROLOGY",
+        "name_zh": "晶圓光學缺陷檢測與量測設備",
+        "name_en": "Optical Wafer Inspection & Metrology",
+        "hhi_index": 3650,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["KLA 掌握全球逾 55% 圖案化晶圓缺陷檢測與先進製程良率控制演算法壁壘"]
+      },
+      {
+        "code": "L2_EUV_MASK_INSPECTION",
+        "name_zh": "EUV 光化光罩缺陷檢測機 (ACTIS)",
+        "name_en": "Actinic EUV Mask Inspection",
+        "hhi_index": 10000,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Lasertec 全球 100% 獨家壟斷 EUV 光化空白與圖案光罩缺陷檢測設備"]
+      },
+      {
+        "code": "L2_WAFER_CLEANING",
+        "name_zh": "單晶圓濕法清洗設備",
+        "name_en": "Single-Wafer Wet Cleaning Systems",
+        "hhi_index": 2950,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["SCREEN 掌控全球約 45% 先進製程單晶圓濕法清洗設備"]
+      },
+      {
+        "code": "L2_ION_IMPLANTATION",
+        "name_zh": "高能與 SiC 離子植入機",
+        "name_en": "Ion Implantation Equipment",
+        "hhi_index": 3400,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Axcelis 與 Applied Materials 雙寡占高能離子植入與 SiC 功率元件高溫植入設備"]
+      },
+      {
+        "code": "L2_ATE_TEST_EQUIP",
+        "name_zh": "半導體自動測試設備 (ATE)",
+        "name_en": "Automated Test Equipment (ATE)",
+        "hhi_index": 4650,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Advantest (58%) 與 Teradyne (35%) 雙寡占全球逾 90% AI SoC 與 HBM 高速測試機台"]
+      },
+      {
+        "code": "L2_DICING_GRINDING_EQUIP",
+        "name_zh": "晶圓減薄研磨與雷射切割設備",
+        "name_en": "Wafer Dicing & Grinding Equipment",
+        "hhi_index": 5850,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["DISCO 壟斷全球約 75% 晶圓減薄研磨、隱形雷射切割機台與鑽石刀輪耗材"]
+      },
+      {
+        "code": "L2_HYBRID_BONDING_EQUIP",
+        "name_zh": "先進封裝混合鍵合設備 (Hybrid Bonding)",
+        "name_en": "Hybrid Bonding & Die Attach Equipment",
+        "hhi_index": 4550,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["BESI 主導 CoWoS / SoIC / HBM4 亞微米級銅對銅混合鍵合核心機台 (65% 市佔)"]
       }
     ]
   },
@@ -110,17 +183,25 @@
         "code": "L3_EDA_SOFTWARE",
         "name_zh": "EDA 物理設計與驗證平台",
         "name_en": "EDA Design Platforms",
-        "hhi_index": 6200,
-        "avg_margin_pct": 36.0,
-        "chokepoints": ["三大美系巨頭壟斷先進製程 >90% 佈局佈線與驗證工具"]
+        "hhi_index": 2850,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Synopsys、Cadence 與 Siemens EDA 三巨頭掌控先進製程 >84% 佈局佈線與簽核工具"]
       },
       {
-        "code": "L3_IP_CORES",
-        "name_zh": "處理器架構與高速互聯 IP",
-        "name_en": "Processor & Interface IP",
-        "hhi_index": 4500,
-        "avg_margin_pct": 48.0,
-        "chokepoints": ["ARM 指令集壟斷智慧型手機", "高速 PCIe/UCIe/SerDes 實體層 IP"]
+        "code": "L3_CPU_ISA_IP",
+        "name_zh": "處理器指令集架構 IP (CPU ISA)",
+        "name_en": "Processor Architecture IP",
+        "hhi_index": 9800,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["ARM 壟斷全球 >99% 行動運算與快速滲透中之雲端 Neoverse CPU 核心授權生態"]
+      },
+      {
+        "code": "L3_SPECIALTY_INTERFACE_IP",
+        "name_zh": "嵌入式記憶體與高速 SerDes 介面 IP",
+        "name_en": "Embedded NVM & High-Speed Interface IP",
+        "hhi_index": 2400,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["力旺 (eMemory) 主導晶圓代工嵌入式 OTP/PUF IP", "Alphawave (高通旗下) 專攻 224G PAM4 SerDes 與 UCIe IP"]
       }
     ]
   },
@@ -134,35 +215,43 @@
     "subsectors": [
       {
         "code": "L4_AI_ACCELERATOR_GPU",
-        "name_zh": "AI 算力加速晶片、GPU 與 ASIC",
-        "name_en": "AI Accelerators, GPUs & Custom ASICs",
-        "hhi_index": 7200,
-        "avg_margin_pct": 65.0,
-        "chokepoints": ["NVIDIA CUDA 軟體護城河", "超大規模高頻寬記憶體與計算單元互聯拓撲"]
+        "name_zh": "AI 算力加速晶片與資料中心 GPU",
+        "name_en": "AI Accelerators & Data Center GPUs",
+        "hhi_index": 7175,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["NVIDIA CUDA 軟體護城河與 NVLink 機櫃互連 (84% 市佔)", "AMD MI300/325 與華為昇騰構成主要追趕陣營"]
       },
       {
         "code": "L4_AP_BASEBAND",
         "name_zh": "行動處理器 (AP) 與 5G/6G 通訊基頻",
         "name_en": "Mobile AP & Modem",
-        "hhi_index": 3300,
-        "avg_margin_pct": 28.0,
-        "chokepoints": ["5G/6G 標準必要專利 (SEP) 授權壁壘"]
+        "hhi_index": 2850,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["5G/6G 標準必要專利 (SEP) 授權壁壘與先進製程旗艦 SoC 整合"]
       },
       {
         "code": "L4_NETWORKING_SWITCH",
-        "name_zh": "高速網通交換晶片與光通訊 DSP",
-        "name_en": "Networking Switch & Optical DSP",
-        "hhi_index": 4800,
-        "avg_margin_pct": 35.0,
-        "chokepoints": ["51.2Tbps 超高速交換晶片專利 (Broadcom/Marvell)"]
+        "name_zh": "資料中心高速交換晶片、AI ASIC 與光通訊 DSP",
+        "name_en": "Data Center Switch, Custom AI ASIC & Optical DSP",
+        "hhi_index": 5810,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Broadcom (72%) 與 Marvell (25%) 雙寡占 51.2Tbps 乙太網交換、800G/1.6T DSP 與客製化 AI ASIC"]
+      },
+      {
+        "code": "L4_PC_CONNECTIVITY_IC",
+        "name_zh": "PC/消費性網通、音訊與 Wi-Fi 控制晶片",
+        "name_en": "PC Connectivity & Audio ICs",
+        "hhi_index": 3900,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["瑞昱 (Realtek) 在 PC 乙太網、音訊編解碼器與 Wi-Fi 6E/7 具規模優勢"]
       },
       {
         "code": "L4_ANALOG_POWER_IC",
         "name_zh": "高性能類比與電源管理晶片 (PMIC)",
         "name_en": "High-Performance Analog & PMIC",
-        "hhi_index": 2200,
-        "avg_margin_pct": 42.0,
-        "chokepoints": ["精密電壓調節模組 (VRM) 瞬態反應"]
+        "hhi_index": 1450,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["德州儀器 (TI) 300mm 類比晶圓廠成本壁壘與亞德諾 (ADI) 高精度訊號鏈"]
       }
     ]
   },
@@ -178,25 +267,33 @@
         "code": "L5_ADVANCED_FOUNDRY",
         "name_zh": "先進製程晶圓代工 (<= 7nm / GAA)",
         "name_en": "Advanced Node Foundry",
-        "hhi_index": 5800,
-        "avg_margin_pct": 45.0,
-        "chokepoints": ["台積電在全球先進製程市佔 85%~90%", "缺陷密度控制與學習曲線壁壘"]
+        "hhi_index": 4120,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["台積電佔全體晶圓代工逾 62% 與先進製程 >90% 市佔", "極高良率學習曲線與 CoWoS 一體化壁壘"]
       },
       {
         "code": "L5_MATURE_FOUNDRY",
         "name_zh": "成熟製程晶圓代工 (>= 28nm)",
         "name_en": "Mature Node Foundry",
-        "hhi_index": 1800,
-        "avg_margin_pct": 25.0,
-        "chokepoints": ["地緣政治擴產與產能過剩週期風險"]
+        "hhi_index": 1250,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["聯電、格羅方德與中芯國際於車用、高壓與內循環成熟製程競爭激烈"]
       },
       {
         "code": "L5_POWER_COMPOUND",
-        "name_zh": "功率與化合物半導體 (SiC / GaN)",
-        "name_en": "Power & Compound Semiconductors",
-        "hhi_index": 2400,
-        "avg_margin_pct": 22.0,
-        "chokepoints": ["高壓車用牽引逆變器模組可靠性 (Infineon/STM)"]
+        "name_zh": "車用與工業功率半導體 IDM",
+        "name_en": "Power & Automotive Semiconductor IDMs",
+        "hhi_index": 1450,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["高壓車用牽引逆變器 IGBT/SiC 模組與車規 MCU 認證壁壘 (Infineon/STM/NXP/Onsemi)"]
+      },
+      {
+        "code": "L5_SIC_SUBSTRATES",
+        "name_zh": "碳化矽 (SiC) 單晶基板與寬能隙晶圓",
+        "name_en": "SiC Single-Crystal Substrates",
+        "hhi_index": 2600,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Wolfspeed 掌握 200mm (8吋) SiC 單晶長晶專利與北美戰略產能"]
       }
     ]
   },
@@ -210,27 +307,35 @@
     "subsectors": [
       {
         "code": "L6_ADVANCED_PACKAGING",
-        "name_zh": "2.5D / 3D 先進封裝 (CoWoS, SoIC, EMIB)",
-        "name_en": "Advanced 2.5D/3D Packaging",
-        "hhi_index": 4800,
-        "avg_margin_pct": 32.0,
-        "chokepoints": ["中介層 (Interposer) 面積擴增瓶頸", "高堆疊矽穿孔 (TSV) 熱膨脹管理"]
+        "name_zh": "OSAT 與 2.5D / 3D 先進封裝",
+        "name_en": "OSAT & Advanced 2.5D/3D Packaging",
+        "hhi_index": 1650,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["日月光、Amkor、力成與長電科技承接 SiP、CoWoS-oS 與記憶體異質封裝"]
       },
       {
         "code": "L6_ABF_SUBSTRATE",
         "name_zh": "大尺寸高層數 ABF IC 載板",
         "name_en": "High-Layer ABF Substrates",
-        "hhi_index": 3200,
-        "avg_margin_pct": 28.0,
-        "chokepoints": ["Ajinomoto 絕緣膜材料專利", "極細線寬線距與翹曲變形率控制"]
+        "hhi_index": 2480,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["仰賴味之素 ABF 絕緣膜", "Ibiden、Shinko、欣興與南電主導 AI GPU 超大尺寸載板良率"]
       },
       {
         "code": "L6_TESTING_SERVICES",
-        "name_zh": "晶圓針測 (CP) 與成品最終測試 (FT)",
-        "name_en": "Wafer Sort & Final Test",
-        "hhi_index": 2500,
-        "avg_margin_pct": 26.0,
-        "chokepoints": ["AI 高功率晶片極低溫/超高溫燃燒測試 (Burn-in) 設備產能排擠"]
+        "name_zh": "專業晶圓針測與 AI 預燒測試代工 (FT/Burn-in)",
+        "name_en": "IC Final Test & Burn-in Services",
+        "hhi_index": 2100,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["京元電 (KYEC) 掌握高功耗 AI GPU 成品測試與預燒測試核心產能"]
+      },
+      {
+        "code": "L6_PROBE_CARDS",
+        "name_zh": "先進 MEMS 與垂直晶圓探針卡",
+        "name_en": "MEMS & Vertical Wafer Probe Cards",
+        "hhi_index": 2250,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["FormFactor (32%) 與旺矽 (18%) 主導 HBM 與 AI GPU 高密度細間距測試探針卡"]
       }
     ]
   },
@@ -243,66 +348,76 @@
     "description": "包含高速記憶體模組、散熱次系統、大功率電源與精密結構件，是落地為子系統的必備支撐。",
     "subsectors": [
       {
-        "code": "L7_HBM_MEMORY",
-        "name_zh": "高頻寬記憶體 (HBM)、先進 DRAM 與 3D NAND",
-        "name_en": "HBM, Advanced DRAM & 3D NAND Memory",
-        "hhi_index": 4200,
-        "avg_margin_pct": 38.0,
-        "chokepoints": [
-          "SK海力士、三星記憶體與美光三寡占全球 >95% DRAM/HBM 產能",
-          "高層數 3D NAND (Kioxia/SanDisk/YMTC) 支撐 AI 資料中心企業級 eSSD 吞吐"
-        ]
+        "code": "L7_DRAM_HBM_MEMORY",
+        "name_zh": "高頻寬記憶體 (HBM) 與先進 DRAM",
+        "name_en": "HBM & Advanced DRAM Memory",
+        "hhi_index": 2980,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["SK 海力士 (36%)、三星記憶體 (34%) 與美光 (22%) 三寡占全球 >92% DRAM 與幾乎全數 HBM 產能"]
+      },
+      {
+        "code": "L7_NAND_FLASH_MEMORY",
+        "name_zh": "高層數 3D NAND 快閃記憶體與企業級 eSSD",
+        "name_en": "3D NAND Flash & Enterprise eSSD",
+        "hhi_index": 2250,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["鎧俠、SanDisk (合資四日市廠) 與長江存儲 (Xtacking) 為 AI 資料中心關鍵儲存來源"]
       },
       {
         "code": "L7_OPTICAL_INTERCONNECT",
-        "name_zh": "AI 高速光收發模組、光學雷射與高速互連",
-        "name_en": "AI Optical Interconnects & High-Speed Links",
-        "hhi_index": 2700,
-        "avg_margin_pct": 26.0,
-        "chokepoints": [
-          "800G/1.6T 光收發模組與磷化銦 EML/CW 雷射晶片產能瓶頸 (Coherent/Lumentum/中際旭創)",
-          "NVL72 超高速背板銅纜與高頻連接器獨家規格認證 (Amphenol)"
-        ]
+        "name_zh": "AI 高速光收發模組與磷化銦雷射晶片",
+        "name_en": "AI Optical Transceivers & InP Lasers",
+        "hhi_index": 2350,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["800G/1.6T 光模組與 200G/lane EML/CW 雷射晶片產能瓶頸 (中際旭創/Coherent/Lumentum)"]
+      },
+      {
+        "code": "L7_HIGHSPEED_COPPER_CONN",
+        "name_zh": "AI 機櫃超高速銅纜背板與連接器",
+        "name_en": "High-Speed Backplane Copper & Connectors",
+        "hhi_index": 2650,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["Amphenol 主導 NVL72 224G PAM4 超高速銅纜背板與高速連接器認證規格"]
       },
       {
         "code": "L7_THERMAL_COOLING",
         "name_zh": "資料中心液冷系統、水冷板與分歧管",
         "name_en": "Liquid Cooling & Advanced Thermal",
-        "hhi_index": 2200,
-        "avg_margin_pct": 24.0,
-        "chokepoints": ["AI 伺服器單櫃 120kW+ 水冷快接頭漏液阻斷率與 3D VC 散熱均勻度"]
+        "hhi_index": 3050,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["AI 伺服器單櫃 120kW+ 行級液冷 CDU、水冷快接頭與 3D VC 均熱片"]
       },
       {
         "code": "L7_POWER_SUPPLY",
         "name_zh": "伺服器鈦金級大功率電源模組 (PSU)",
-        "name_en": "Server Power Supplies & VRM",
-        "hhi_index": 3500,
-        "avg_margin_pct": 20.0,
-        "chokepoints": ["台達電在 5.5kW / 10kW AI 伺服器電源高轉換效率 (>97.5%) 專利"]
+        "name_en": "Server Power Supplies & Power Shelf",
+        "hhi_index": 3650,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["台達電 (55%) 與光寶科 (22%) 主導 5.5kW/10kW 高效 AI 機櫃 Power Shelf 與 BBU"]
       },
       {
         "code": "L7_SERVER_SLIDES",
         "name_zh": "AI 伺服器重載高精度專利滑軌",
         "name_en": "Heavy-Duty Server Slide Rails",
-        "hhi_index": 7500,
-        "avg_margin_pct": 45.0,
-        "chokepoints": ["川湖科技在全球 AI 伺服器滑軌超過 80% 專利壟斷"]
+        "hhi_index": 6900,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["川湖科技在全球 AI 伺服器高負載專利導軌市佔約 82%"]
       },
       {
         "code": "L7_PASSIVE_COMPONENTS",
         "name_zh": "高容量車規/伺服器級 MLCC 與電感",
         "name_en": "High-Cap MLCC & Inductors",
-        "hhi_index": 2900,
-        "avg_margin_pct": 25.0,
-        "chokepoints": ["村田製作所超微型高介電粉末燒結技術"]
+        "hhi_index": 2450,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["村田製作所超微型高介電粉末燒結與千層堆疊技術"]
       },
       {
         "code": "L7_OPTICAL_LENSES",
         "name_zh": "智慧型手機旗艦光學鏡頭群",
         "name_en": "Precision Optical Lenses",
-        "hhi_index": 3600,
-        "avg_margin_pct": 46.0,
-        "chokepoints": ["大立光 8P/9P 潛望式塑膠鏡片模組與專利護城河"]
+        "hhi_index": 3100,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["大立光 8P/9P 潛望式塑膠與模造玻璃非球面鏡片專利護城河"]
       }
     ]
   },
@@ -318,33 +433,33 @@
         "code": "L8_AI_SERVERS",
         "name_zh": "AI 伺服器整櫃組裝代工 (EMS/ODM)",
         "name_en": "AI Servers & Enterprise ODM",
-        "hhi_index": 2500,
-        "avg_margin_pct": 8.5,
-        "chokepoints": ["鴻海/廣達在 NVL72 液冷機櫃整合與高壓電力設計排產產能"]
+        "hhi_index": 2250,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["鴻海 (35%)、廣達 (24%)、緯穎 (13%)、Celestica (11%) 與 Supermicro (10%) 承擔 AI 液冷機櫃整機排產"]
       },
       {
         "code": "L8_GPU_BASEBOARDS",
         "name_zh": "GPU 運算主機板與加速模組代工",
         "name_en": "GPU Baseboards & Sub-assembly",
-        "hhi_index": 4800,
-        "avg_margin_pct": 12.0,
-        "chokepoints": ["緯創在 NVIDIA GPU 基板 (OAM/UBB) 製造極高市佔"]
+        "hhi_index": 4600,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["緯創在 NVIDIA GPU 運算基板 (OAM/UBB) 高精度 SMT 具領先市佔"]
       },
       {
         "code": "L8_CLOUD_CSP",
         "name_zh": "超大規模雲端服務商 (Hyperscalers)",
         "name_en": "Cloud Service Providers (CSP)",
-        "hhi_index": 2800,
-        "avg_margin_pct": 32.0,
-        "chokepoints": ["CapEx 資本支出週期對上游半導體長鞭效應之傳導"]
+        "hhi_index": 2150,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["四大雲端巨頭 AI 資料中心 CapEx 週期主導全半導體需求長鞭效應"]
       },
       {
         "code": "L8_END_DEVICES_OEM",
-        "name_zh": "智慧型手機與終端消費電子品牌",
-        "name_en": "End Devices & Consumer OEMs",
-        "hhi_index": 2200,
-        "avg_margin_pct": 18.0,
-        "chokepoints": ["全球終端消費需求與供應鏈下單反饋"]
+        "name_zh": "智慧型手機、電動車與終端硬體品牌",
+        "name_en": "End Devices & Hardware OEMs",
+        "hhi_index": 1650,
+        "avg_margin_pct": 0.0,
+        "chokepoints": ["蘋果、特斯拉、華為與和碩代表終端消費硬體與車用電子實物需求出口"]
       }
     ]
   }

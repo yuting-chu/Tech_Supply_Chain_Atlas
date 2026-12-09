@@ -6,12 +6,11 @@
     "name_en": "Shin-Etsu Chemical Co., Ltd.",
     "layer_id": 1,
     "subsector_code": "L1_SILICON_WAFER",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.28,
     "global_market_share_pct": 31.0,
     "metadata": {
       "ticker": "4063.T",
       "country": "JP",
-      "market_cap_bil": 75.2,
       "role": "全球第一大 12 吋矽晶圓廠",
       "short_en": "Shin-Etsu",
       "hiring_majors": [
@@ -34,12 +33,11 @@
     "name_en": "SUMCO Corporation",
     "layer_id": 1,
     "subsector_code": "L1_SILICON_WAFER",
-    "elasticity_score": 0.2,
+    "elasticity_score": 0.34,
     "global_market_share_pct": 24.0,
     "metadata": {
       "ticker": "3436.T",
       "country": "JP",
-      "market_cap_bil": 6.1,
       "role": "全球第二大矽晶圓廠，台勝科母公司",
       "short_en": "SUMCO",
       "hiring_majors": [
@@ -60,12 +58,11 @@
     "name_en": "GlobalWafers Co., Ltd.",
     "layer_id": 1,
     "subsector_code": "L1_SILICON_WAFER",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.46,
     "global_market_share_pct": 17.5,
     "metadata": {
       "ticker": "6488.TWO",
       "country": "TW",
-      "market_cap_bil": 6.8,
       "role": "全球第三大矽晶圓廠，跨歐美亞三地佈局",
       "short_en": "GlobalWafers",
       "hiring_majors": [
@@ -88,12 +85,11 @@
     "name_en": "JSR Corporation",
     "layer_id": 1,
     "subsector_code": "L1_PHOTORESIST",
-    "elasticity_score": 0.08,
+    "elasticity_score": 0.12,
     "global_market_share_pct": 32.0,
     "metadata": {
       "ticker": "4185.T",
       "country": "JP",
-      "market_cap_bil": 6.2,
       "role": "EUV/ArF 極紫外線高階光阻劑龍頭 (日本官民基金 JIC 收購)",
       "short_en": "JSR",
       "hiring_majors": [
@@ -114,12 +110,11 @@
     "name_en": "Tokyo Ohka Kogyo Co., Ltd.",
     "layer_id": 1,
     "subsector_code": "L1_PHOTORESIST",
-    "elasticity_score": 0.12,
+    "elasticity_score": 0.18,
     "global_market_share_pct": 25.0,
     "metadata": {
       "ticker": "4186.T",
       "country": "JP",
-      "market_cap_bil": 4.5,
       "role": "先進製程 EUV 光阻劑與晶圓級封裝材料",
       "short_en": "TOK",
       "hiring_majors": [
@@ -141,13 +136,12 @@
     "name_zh": "斯特拉化學 (Stella Chemifa)",
     "name_en": "Stella Chemifa Corporation",
     "layer_id": 1,
-    "subsector_code": "L1_SPECIALTY_GASES",
-    "elasticity_score": 0.05,
+    "subsector_code": "L1_WET_CHEMICALS_HF",
+    "elasticity_score": 0.18,
     "global_market_share_pct": 70.0,
     "metadata": {
       "ticker": "4109.T",
       "country": "JP",
-      "market_cap_bil": 0.45,
       "role": "12N 超高純度氟化氫 (蝕刻/清洗關鍵) 全球壟斷",
       "short_en": "Stella Chemifa",
       "hiring_majors": [
@@ -170,12 +164,11 @@
     "name_en": "Qnity Electronics, Inc. (ex-DuPont Electronics)",
     "layer_id": 1,
     "subsector_code": "L1_PHOTORESIST",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.22,
     "global_market_share_pct": 15.0,
     "metadata": {
       "ticker": "Q",
       "country": "US",
-      "market_cap_bil": 24.1,
       "role": "原杜邦電子事業分拆獨立上市 (NYSE: Q)，主導 CMP 研磨墊、EUV/ArF 光阻與先進封裝互連材料",
       "short_en": "Qnity (ex-DuPont)",
       "hiring_majors": [
@@ -200,12 +193,11 @@
     "name_en": "Linde plc",
     "layer_id": 1,
     "subsector_code": "L1_SPECIALTY_GASES",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.48,
     "global_market_share_pct": 33.0,
     "metadata": {
       "ticker": "LIN",
       "country": "US",
-      "market_cap_bil": 215.0,
       "role": "全球第一大工業與半導體特種氣體供應商",
       "short_en": "Linde",
       "hiring_majors": [
@@ -226,12 +218,11 @@
     "name_en": "Air Liquide S.A.",
     "layer_id": 1,
     "subsector_code": "L1_SPECIALTY_GASES",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.5,
     "global_market_share_pct": 28.0,
     "metadata": {
       "ticker": "AI.PA",
       "country": "FR",
-      "market_cap_bil": 98.0,
       "role": "歐洲半導體特氣與載氣巨頭",
       "short_en": "Air Liquide",
       "hiring_majors": [
@@ -248,18 +239,73 @@
     }
   },
   {
+    "node_id": "COMP_AJINOMOTO",
+    "node_type": "COMPANY",
+    "name_zh": "味之素 (Ajinomoto)",
+    "name_en": "Ajinomoto Co., Inc.",
+    "layer_id": 1,
+    "subsector_code": "L1_ABF_FILM",
+    "elasticity_score": 0.03,
+    "global_market_share_pct": 95.0,
+    "metadata": {
+      "ticker": "2802.T",
+      "country": "JP",
+      "role": "全球約 95% 市佔率之高階 AI/CPU/GPU 載板 ABF 絕緣增層膜 (Build-up Film) 獨家霸主 (旗下 Ajinomoto Fine-Techno)",
+      "short_en": "Ajinomoto",
+      "hiring_majors": [
+        "CHEMISTRY",
+        "MATERIALS_PHYSICS",
+        "BUSINESS_MGMT",
+        "ECONOMICS_FINANCE",
+        "LAW_TRADE_COMPLIANCE"
+      ],
+      "career_paths": [
+        "ABF 高分子介電絕緣樹脂配方研發工程師 (Polymer Dielectric R&D Chemist)",
+        "先進封裝載板材料全球大客戶經理 (ABF Substrate Key Account Manager)",
+        "電子特化品智財專利與跨國授權合規顧問 (Specialty Chemicals IP & Trade Counsel)"
+      ]
+    }
+  },
+  {
+    "node_id": "COMP_HOYA",
+    "node_type": "COMPANY",
+    "name_zh": "豪雅 (Hoya)",
+    "name_en": "HOYA Corporation",
+    "layer_id": 1,
+    "subsector_code": "L1_EUV_MASK_BLANKS",
+    "elasticity_score": 0.05,
+    "global_market_share_pct": 75.0,
+    "metadata": {
+      "ticker": "7741.T",
+      "country": "JP",
+      "role": "全球約 75% 市佔率之 EUV 極紫外光空白光罩基板 (Mask Blanks) 與先進光學材料龍頭",
+      "short_en": "Hoya",
+      "hiring_majors": [
+        "MATERIALS_PHYSICS",
+        "CHEMISTRY",
+        "EE_CS",
+        "BUSINESS_MGMT",
+        "LIBERAL_ARTS_COMMS"
+      ],
+      "career_paths": [
+        "EUV 多層膜零缺陷鍍膜製程工程師 (EUV Mask Blank Thin-Film Process Engineer)",
+        "先進光罩基板光學檢測與良率數據分析師 (Optical Metrology & Yield Analyst)",
+        "全球晶圓代工策略合作與日英雙語業務開發經理 (Global Foundry Business Development)"
+      ]
+    }
+  },
+  {
     "node_id": "COMP_ASML",
     "node_type": "COMPANY",
     "name_zh": "艾司摩爾 (ASML)",
     "name_en": "ASML Holding N.V.",
     "layer_id": 2,
     "subsector_code": "L2_LITHOGRAPHY",
-    "elasticity_score": 0.02,
+    "elasticity_score": 0.01,
     "global_market_share_pct": 85.0,
     "metadata": {
       "ticker": "ASML.AS",
       "country": "NL",
-      "market_cap_bil": 380.0,
       "role": "全球唯一 EUV (極紫外線) 微影機製造商",
       "short_en": "ASML",
       "hiring_majors": [
@@ -284,13 +330,12 @@
     "name_zh": "蔡司半導體 (Carl Zeiss SMT)",
     "name_en": "Carl Zeiss SMT GmbH",
     "layer_id": 2,
-    "subsector_code": "L2_OPTICAL_SUBSYSTEMS",
+    "subsector_code": "L2_EUV_OPTICS",
     "elasticity_score": 0.01,
     "global_market_share_pct": 100.0,
     "metadata": {
       "ticker": "PRIVATE",
       "country": "DE",
-      "market_cap_bil": 25.0,
       "role": "ASML 微影機反射鏡系統 100% 獨家光學供貨商",
       "short_en": "Carl Zeiss SMT",
       "hiring_majors": [
@@ -315,12 +360,11 @@
     "name_en": "Applied Materials, Inc.",
     "layer_id": 2,
     "subsector_code": "L2_ETCH_DEPOSITION",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.25,
     "global_market_share_pct": 22.0,
     "metadata": {
       "ticker": "AMAT",
       "country": "US",
-      "market_cap_bil": 172.0,
       "role": "全球最大半導體薄膜沉積、CMP 與離子植入設備商",
       "short_en": "Applied Materials",
       "hiring_majors": [
@@ -343,12 +387,11 @@
     "name_en": "Lam Research Corporation",
     "layer_id": 2,
     "subsector_code": "L2_ETCH_DEPOSITION",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.24,
     "global_market_share_pct": 26.0,
     "metadata": {
       "ticker": "LRCX",
       "country": "US",
-      "market_cap_bil": 108.0,
       "role": "高深寬比電漿蝕刻機全球龍頭 (特別於 3D NAND/先進邏輯)",
       "short_en": "Lam Research",
       "hiring_majors": [
@@ -370,13 +413,12 @@
     "name_zh": "東京威力科創 (TEL)",
     "name_en": "Tokyo Electron Limited",
     "layer_id": 2,
-    "subsector_code": "L2_ETCH_DEPOSITION",
+    "subsector_code": "L2_TRACK_COATER_DEV",
     "elasticity_score": 0.08,
     "global_market_share_pct": 88.0,
     "metadata": {
       "ticker": "8035.T",
       "country": "JP",
-      "market_cap_bil": 88.0,
       "role": "塗布顯影機 (Coater/Developer) 全球壟斷龍頭",
       "short_en": "TEL",
       "hiring_majors": [
@@ -398,13 +440,12 @@
     "name_zh": "科磊 (KLA)",
     "name_en": "KLA Corporation",
     "layer_id": 2,
-    "subsector_code": "L2_METROLOGY_INSPECTION",
-    "elasticity_score": 0.1,
+    "subsector_code": "L2_WAFER_METROLOGY",
+    "elasticity_score": 0.12,
     "global_market_share_pct": 55.0,
     "metadata": {
       "ticker": "KLAC",
       "country": "US",
-      "market_cap_bil": 96.0,
       "role": "晶圓光學缺陷檢測與量測控制絕對龍頭",
       "short_en": "KLA",
       "hiring_majors": [
@@ -424,13 +465,12 @@
     "name_zh": "雷射科技 (Lasertec)",
     "name_en": "Lasertec Corporation",
     "layer_id": 2,
-    "subsector_code": "L2_METROLOGY_INSPECTION",
+    "subsector_code": "L2_EUV_MASK_INSPECTION",
     "elasticity_score": 0.01,
     "global_market_share_pct": 100.0,
     "metadata": {
       "ticker": "6920.T",
       "country": "JP",
-      "market_cap_bil": 18.5,
       "role": "EUV Blank 光罩內部缺陷檢測機全球 100% 獨家",
       "short_en": "Lasertec",
       "hiring_majors": [
@@ -454,13 +494,12 @@
     "name_zh": "迪恩士 (SCREEN)",
     "name_en": "SCREEN Holdings Co., Ltd.",
     "layer_id": 2,
-    "subsector_code": "L2_CLEANING_ION_IMPLANT",
-    "elasticity_score": 0.2,
+    "subsector_code": "L2_WAFER_CLEANING",
+    "elasticity_score": 0.25,
     "global_market_share_pct": 45.0,
     "metadata": {
       "ticker": "7735.T",
       "country": "JP",
-      "market_cap_bil": 8.2,
       "role": "單晶圓濕法清洗設備 (Wet Cleaning) 市佔第一",
       "short_en": "SCREEN",
       "hiring_majors": [
@@ -485,12 +524,11 @@
     "name_en": "Nikon Corporation",
     "layer_id": 2,
     "subsector_code": "L2_LITHOGRAPHY",
-    "elasticity_score": 0.4,
+    "elasticity_score": 0.6,
     "global_market_share_pct": 10.0,
     "metadata": {
       "ticker": "7731.T",
       "country": "JP",
-      "market_cap_bil": 3.8,
       "role": "DUV 浸潤式微影機製造商 (成熟與部分先進)",
       "short_en": "Nikon",
       "hiring_majors": [
@@ -514,13 +552,12 @@
     "name_zh": "德國通快 (TRUMPF)",
     "name_en": "TRUMPF SE + Co. KG",
     "layer_id": 2,
-    "subsector_code": "L2_OPTICAL_SUBSYSTEMS",
+    "subsector_code": "L2_EUV_LASER_SOURCE",
     "elasticity_score": 0.02,
     "global_market_share_pct": 100.0,
     "metadata": {
       "ticker": "PRIVATE",
       "country": "DE",
-      "market_cap_bil": 9.5,
       "role": "ASML EUV 微影機高功率二氧化碳驅動雷射放大器全球 100% 獨家供應商",
       "short_en": "TRUMPF",
       "hiring_majors": [
@@ -544,13 +581,12 @@
     "name_zh": "先藝半導體 (ASM International)",
     "name_en": "ASM International N.V.",
     "layer_id": 2,
-    "subsector_code": "L2_ETCH_DEPOSITION",
-    "elasticity_score": 0.12,
+    "subsector_code": "L2_ALD_EPITAXY",
+    "elasticity_score": 0.15,
     "global_market_share_pct": 55.0,
     "metadata": {
       "ticker": "ASM.AS",
       "country": "NL",
-      "market_cap_bil": 30.1,
       "role": "原子層沉積 (ALD) 與 GAA 奈米片磊晶 (Epitaxy) 薄膜沉積設備全球龍頭",
       "short_en": "ASMI",
       "hiring_majors": [
@@ -573,13 +609,12 @@
     "name_zh": "亞舍立科技 (Axcelis)",
     "name_en": "Axcelis Technologies, Inc.",
     "layer_id": 2,
-    "subsector_code": "L2_CLEANING_ION_IMPLANT",
-    "elasticity_score": 0.16,
+    "subsector_code": "L2_ION_IMPLANTATION",
+    "elasticity_score": 0.25,
     "global_market_share_pct": 42.0,
     "metadata": {
       "ticker": "ACLS",
       "country": "US",
-      "market_cap_bil": 3.3,
       "role": "Purion 高能與碳化矽 (SiC) 功率元件專用離子植入機領導廠商",
       "short_en": "Axcelis",
       "hiring_majors": [
@@ -601,13 +636,12 @@
     "name_zh": "愛德萬測試 (Advantest)",
     "name_en": "Advantest Corporation",
     "layer_id": 2,
-    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
-    "elasticity_score": 0.12,
+    "subsector_code": "L2_ATE_TEST_EQUIP",
+    "elasticity_score": 0.18,
     "global_market_share_pct": 58.0,
     "metadata": {
       "ticker": "6857.T",
       "country": "JP",
-      "market_cap_bil": 130.0,
       "role": "V93000 AI GPU/SoC 與 HBM 高速記憶體自動測試機台 (ATE) 全球第一大霸主",
       "short_en": "Advantest",
       "hiring_majors": [
@@ -630,13 +664,12 @@
     "name_zh": "泰瑞達 (Teradyne)",
     "name_en": "Teradyne, Inc.",
     "layer_id": 2,
-    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
-    "elasticity_score": 0.12,
+    "subsector_code": "L2_ATE_TEST_EQUIP",
+    "elasticity_score": 0.2,
     "global_market_share_pct": 35.0,
     "metadata": {
       "ticker": "TER",
       "country": "US",
-      "market_cap_bil": 36.8,
       "role": "UltraFLEX 系列行動 SoC、客製化 AI ASIC 與車用晶片自動測試機台 (ATE) 雙寡占巨頭",
       "short_en": "Teradyne",
       "hiring_majors": [
@@ -658,13 +691,12 @@
     "name_zh": "迪思科 (DISCO)",
     "name_en": "DISCO Corporation",
     "layer_id": 2,
-    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
-    "elasticity_score": 0.14,
+    "subsector_code": "L2_DICING_GRINDING_EQUIP",
+    "elasticity_score": 0.15,
     "global_market_share_pct": 75.0,
     "metadata": {
       "ticker": "6146.T",
       "country": "JP",
-      "market_cap_bil": 31.6,
       "role": "晶圓減薄研磨 (Grinder)、雷射隱形切割 (Dicer) 與 HBM/SiC 超薄晶圓加工機台全球 >70% 壟斷",
       "short_en": "DISCO",
       "hiring_majors": [
@@ -686,13 +718,12 @@
     "name_zh": "貝思半導體 (BESI)",
     "name_en": "BE Semiconductor Industries N.V.",
     "layer_id": 2,
-    "subsector_code": "L2_TEST_PACKAGING_EQUIP",
-    "elasticity_score": 0.14,
+    "subsector_code": "L2_HYBRID_BONDING_EQUIP",
+    "elasticity_score": 0.15,
     "global_market_share_pct": 65.0,
     "metadata": {
       "ticker": "BESI.AS",
       "country": "NL",
-      "market_cap_bil": 11.9,
       "role": "亞微米級混合鍵合 (Hybrid Bonding) 與先進封裝固晶機台全球領導霸主",
       "short_en": "BESI",
       "hiring_majors": [
@@ -716,12 +747,11 @@
     "name_en": "NAURA Technology Group Co., Ltd.",
     "layer_id": 2,
     "subsector_code": "L2_ETCH_DEPOSITION",
-    "elasticity_score": 0.3,
+    "elasticity_score": 0.56,
     "global_market_share_pct": 4.5,
     "metadata": {
       "ticker": "002371.SZ",
       "country": "CN",
-      "market_cap_bil": 54.3,
       "role": "中國最大半導體前段設備平台商 (蝕刻/PVD/CVD/氧化爐/清洗)，去美化國產替代核心樞紐",
       "short_en": "NAURA",
       "hiring_majors": [
@@ -745,12 +775,11 @@
     "name_en": "Synopsys, Inc.",
     "layer_id": 3,
     "subsector_code": "L3_EDA_SOFTWARE",
-    "elasticity_score": 0.1,
+    "elasticity_score": 0.12,
     "global_market_share_pct": 36.0,
     "metadata": {
       "ticker": "SNPS",
       "country": "US",
-      "market_cap_bil": 85.0,
       "role": "全球第一大 EDA 軟體與第二大 IP 供應商",
       "short_en": "Synopsys",
       "hiring_majors": [
@@ -772,12 +801,11 @@
     "name_en": "Cadence Design Systems, Inc.",
     "layer_id": 3,
     "subsector_code": "L3_EDA_SOFTWARE",
-    "elasticity_score": 0.1,
+    "elasticity_score": 0.14,
     "global_market_share_pct": 32.0,
     "metadata": {
       "ticker": "CDNS",
       "country": "US",
-      "market_cap_bil": 78.0,
       "role": "類比設計、客製化數位實現與系統驗證 EDA 龍頭",
       "short_en": "Cadence",
       "hiring_majors": [
@@ -799,12 +827,11 @@
     "name_en": "Siemens EDA (Mentor Graphics)",
     "layer_id": 3,
     "subsector_code": "L3_EDA_SOFTWARE",
-    "elasticity_score": 0.2,
+    "elasticity_score": 0.22,
     "global_market_share_pct": 16.0,
     "metadata": {
       "ticker": "SIE.DE",
       "country": "DE",
-      "market_cap_bil": 150.0,
       "role": "Calibre 實體驗證標準簽核工具",
       "short_en": "Siemens EDA",
       "hiring_majors": [
@@ -825,13 +852,12 @@
     "name_zh": "安謀科技 (ARM)",
     "name_en": "Arm Holdings plc",
     "layer_id": 3,
-    "subsector_code": "L3_IP_CORES",
-    "elasticity_score": 0.05,
+    "subsector_code": "L3_CPU_ISA_IP",
+    "elasticity_score": 0.06,
     "global_market_share_pct": 99.0,
     "metadata": {
       "ticker": "ARM",
       "country": "UK",
-      "market_cap_bil": 142.0,
       "role": "全球 99% 智慧型手機 CPU 與邊緣運算指令集 IP 獨占",
       "short_en": "ARM",
       "hiring_majors": [
@@ -854,13 +880,12 @@
     "name_zh": "力旺電子 (eMemory)",
     "name_en": "eMemory Technology Inc.",
     "layer_id": 3,
-    "subsector_code": "L3_IP_CORES",
-    "elasticity_score": 0.15,
+    "subsector_code": "L3_SPECIALTY_INTERFACE_IP",
+    "elasticity_score": 0.28,
     "global_market_share_pct": 42.0,
     "metadata": {
       "ticker": "3529.TWO",
       "country": "TW",
-      "market_cap_bil": 6.2,
       "role": "嵌入式非揮發性記憶體 (eNVM) 與安全防偽 PUF IP 龍頭",
       "short_en": "eMemory",
       "hiring_majors": [
@@ -881,13 +906,12 @@
     "name_zh": "艾法微半導體 (Alphawave Semi)",
     "name_en": "Alphawave IP Group plc",
     "layer_id": 3,
-    "subsector_code": "L3_IP_CORES",
-    "elasticity_score": 0.25,
+    "subsector_code": "L3_SPECIALTY_INTERFACE_IP",
+    "elasticity_score": 0.48,
     "global_market_share_pct": 18.0,
     "metadata": {
       "ticker": "AWE.L",
       "country": "UK",
-      "market_cap_bil": 1.2,
       "role": "超高速 SerDes、PCIe 6.0/7.0 與 UCIe Chiplet 互連 IP",
       "short_en": "Alphawave Semi",
       "hiring_majors": [
@@ -910,11 +934,10 @@
     "layer_id": 4,
     "subsector_code": "L4_AI_ACCELERATOR_GPU",
     "elasticity_score": 0.1,
-    "global_market_share_pct": 88.0,
+    "global_market_share_pct": 84.0,
     "metadata": {
       "ticker": "NVDA",
       "country": "US",
-      "market_cap_bil": 3200.0,
       "role": "全球 AI 運算加速卡 (Blackwell/Hopper) 與 CUDA 生態霸主",
       "short_en": "NVIDIA",
       "hiring_majors": [
@@ -940,12 +963,11 @@
     "name_en": "Advanced Micro Devices, Inc.",
     "layer_id": 4,
     "subsector_code": "L4_AI_ACCELERATOR_GPU",
-    "elasticity_score": 0.3,
-    "global_market_share_pct": 25.0,
+    "elasticity_score": 0.38,
+    "global_market_share_pct": 10.0,
     "metadata": {
       "ticker": "AMD",
       "country": "US",
-      "market_cap_bil": 225.0,
       "role": "x86 CPU (EPYC) 與 AI 晶片 (MI300X/MI325)",
       "short_en": "AMD",
       "hiring_majors": [
@@ -967,12 +989,11 @@
     "name_en": "Broadcom Inc.",
     "layer_id": 4,
     "subsector_code": "L4_NETWORKING_SWITCH",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.2,
     "global_market_share_pct": 72.0,
     "metadata": {
       "ticker": "AVGO",
       "country": "US",
-      "market_cap_bil": 790.0,
       "role": "資料中心交換機晶片 (Tomahawk) 與客製化 AI ASIC 龍頭",
       "short_en": "Broadcom",
       "hiring_majors": [
@@ -995,12 +1016,11 @@
     "name_en": "Qualcomm Incorporated",
     "layer_id": 4,
     "subsector_code": "L4_AP_BASEBAND",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.34,
     "global_market_share_pct": 32.0,
     "metadata": {
       "ticker": "QCOM",
       "country": "US",
-      "market_cap_bil": 185.0,
       "role": "驍龍 (Snapdragon) 旗艦手機 AP 與 5G 射頻晶片",
       "short_en": "Qualcomm",
       "hiring_majors": [
@@ -1022,12 +1042,11 @@
     "name_en": "MediaTek Inc.",
     "layer_id": 4,
     "subsector_code": "L4_AP_BASEBAND",
-    "elasticity_score": 0.3,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 36.0,
     "metadata": {
       "ticker": "2454.TW",
       "country": "TW",
-      "market_cap_bil": 65.0,
       "role": "天璣 (Dimensity) 旗艦 AP 與全球手機晶片出貨量第一",
       "short_en": "MediaTek",
       "hiring_majors": [
@@ -1056,7 +1075,6 @@
     "metadata": {
       "ticker": "AAPL",
       "country": "US",
-      "market_cap_bil": 3500.0,
       "role": "A 系列與 M 系列極限能耗比自研 SoC",
       "short_en": "Apple Silicon",
       "hiring_majors": [
@@ -1079,12 +1097,11 @@
     "name_en": "Marvell Technology, Inc.",
     "layer_id": 4,
     "subsector_code": "L4_NETWORKING_SWITCH",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.32,
     "global_market_share_pct": 25.0,
     "metadata": {
       "ticker": "MRVL",
       "country": "US",
-      "market_cap_bil": 68.0,
       "role": "資料中心光互連 DSP 與雲端客製化加速晶片",
       "short_en": "Marvell",
       "hiring_majors": [
@@ -1106,13 +1123,12 @@
     "name_zh": "瑞昱半導體 (Realtek)",
     "name_en": "Realtek Semiconductor Corp.",
     "layer_id": 4,
-    "subsector_code": "L4_NETWORKING_SWITCH",
-    "elasticity_score": 0.35,
+    "subsector_code": "L4_PC_CONNECTIVITY_IC",
+    "elasticity_score": 0.64,
     "global_market_share_pct": 60.0,
     "metadata": {
       "ticker": "2379.TW",
       "country": "TW",
-      "market_cap_bil": 8.5,
       "role": "全球 PC 乙太網晶片 (螃蟹卡) 與音訊 Codec 龍頭",
       "short_en": "Realtek",
       "hiring_majors": [
@@ -1135,12 +1151,11 @@
     "name_en": "Texas Instruments Incorporated",
     "layer_id": 4,
     "subsector_code": "L4_ANALOG_POWER_IC",
-    "elasticity_score": 0.3,
+    "elasticity_score": 0.36,
     "global_market_share_pct": 19.0,
     "metadata": {
       "ticker": "TXN",
       "country": "US",
-      "market_cap_bil": 165.0,
       "role": "全球最大類比晶片與嵌入式微控制器供應商",
       "short_en": "TI",
       "hiring_majors": [
@@ -1163,12 +1178,11 @@
     "name_en": "Analog Devices, Inc.",
     "layer_id": 4,
     "subsector_code": "L4_ANALOG_POWER_IC",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.35,
     "global_market_share_pct": 14.0,
     "metadata": {
       "ticker": "ADI",
       "country": "US",
-      "market_cap_bil": 110.0,
       "role": "高階精密運算放大器、資料轉換器 (ADC/DAC) 與 BMS",
       "short_en": "ADI",
       "hiring_majors": [
@@ -1191,12 +1205,11 @@
     "name_en": "HiSilicon (Huawei Technologies Co., Ltd.)",
     "layer_id": 4,
     "subsector_code": "L4_AI_ACCELERATOR_GPU",
-    "elasticity_score": 0.28,
+    "elasticity_score": 0.15,
     "global_market_share_pct": 4.0,
     "metadata": {
       "ticker": "PRIVATE",
       "country": "CN",
-      "market_cap_bil": 110.0,
       "role": "中國本土最高階 AI 訓練推論晶片 (昇騰 Ascend 910) 與麒麟 (Kirin) SoC 晶片設計核心",
       "short_en": "HiSilicon",
       "hiring_majors": [
@@ -1220,12 +1233,11 @@
     "name_en": "Taiwan Semiconductor Manufacturing Co.",
     "layer_id": 5,
     "subsector_code": "L5_ADVANCED_FOUNDRY",
-    "elasticity_score": 0.05,
+    "elasticity_score": 0.04,
     "global_market_share_pct": 62.0,
     "metadata": {
       "ticker": "2330.TW",
       "country": "TW",
-      "market_cap_bil": 950.0,
       "role": "全球純晶圓代工龍頭，先進製程 (<=3nm) 佔比 >85%",
       "short_en": "TSMC",
       "hiring_majors": [
@@ -1255,12 +1267,11 @@
     "name_en": "United Microelectronics Corp.",
     "layer_id": 5,
     "subsector_code": "L5_MATURE_FOUNDRY",
-    "elasticity_score": 0.4,
+    "elasticity_score": 0.65,
     "global_market_share_pct": 6.5,
     "metadata": {
       "ticker": "2303.TW",
       "country": "TW",
-      "market_cap_bil": 21.0,
       "role": "成熟特殊製程 (22/28nm、OLED DDI、嵌入式高壓) 龍頭",
       "short_en": "UMC",
       "hiring_majors": [
@@ -1283,12 +1294,11 @@
     "name_en": "GlobalFoundries Inc.",
     "layer_id": 5,
     "subsector_code": "L5_MATURE_FOUNDRY",
-    "elasticity_score": 0.45,
+    "elasticity_score": 0.68,
     "global_market_share_pct": 6.0,
     "metadata": {
       "ticker": "GFS",
       "country": "US",
-      "market_cap_bil": 23.0,
       "role": "FD-SOI 射頻技術與車用特殊晶圓代工",
       "short_en": "GlobalFoundries",
       "hiring_majors": [
@@ -1314,12 +1324,11 @@
     "name_en": "Semiconductor Manufacturing International",
     "layer_id": 5,
     "subsector_code": "L5_MATURE_FOUNDRY",
-    "elasticity_score": 0.4,
+    "elasticity_score": 0.65,
     "global_market_share_pct": 5.8,
     "metadata": {
       "ticker": "0981.HK",
       "country": "CN",
-      "market_cap_bil": 26.0,
       "role": "中國大陸最大晶圓代工廠 (受美國實體清單管制)",
       "short_en": "SMIC",
       "hiring_majors": [
@@ -1345,12 +1354,11 @@
     "name_en": "Samsung Electronics (Foundry Division)",
     "layer_id": 5,
     "subsector_code": "L5_ADVANCED_FOUNDRY",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.35,
     "global_market_share_pct": 11.5,
     "metadata": {
       "ticker": "005930.KS",
       "country": "KR",
-      "market_cap_bil": 340.0,
       "role": "全球第二大晶圓代工廠，率先導入 3nm GAA 架構",
       "short_en": "Samsung Foundry",
       "hiring_majors": [
@@ -1376,12 +1384,11 @@
     "name_en": "Intel Corporation (IFS)",
     "layer_id": 5,
     "subsector_code": "L5_ADVANCED_FOUNDRY",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.35,
     "global_market_share_pct": 7.0,
     "metadata": {
       "ticker": "INTC",
       "country": "US",
-      "market_cap_bil": 98.0,
       "role": "美國本土最重要先進製程 (18A) IDM 與代工",
       "short_en": "Intel Foundry",
       "hiring_majors": [
@@ -1404,12 +1411,11 @@
     "name_en": "Infineon Technologies AG",
     "layer_id": 5,
     "subsector_code": "L5_POWER_COMPOUND",
-    "elasticity_score": 0.2,
+    "elasticity_score": 0.34,
     "global_market_share_pct": 21.0,
     "metadata": {
       "ticker": "IFX.DE",
       "country": "DE",
-      "market_cap_bil": 46.0,
       "role": "全球第一大車用功率半導體 (SiC / IGBT) 龍頭",
       "short_en": "Infineon",
       "hiring_majors": [
@@ -1435,12 +1441,11 @@
     "name_en": "STMicroelectronics N.V.",
     "layer_id": 5,
     "subsector_code": "L5_POWER_COMPOUND",
-    "elasticity_score": 0.22,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 16.0,
     "metadata": {
       "ticker": "STM",
       "country": "CH",
-      "market_cap_bil": 37.9,
       "role": "歐洲車用碳化矽 (SiC) 逆變器功率模組、STM32 微控制器與 MEMS 感測器 IDM 巨頭",
       "short_en": "STMicro",
       "hiring_majors": [
@@ -1464,12 +1469,11 @@
     "name_en": "NXP Semiconductors N.V.",
     "layer_id": 5,
     "subsector_code": "L5_POWER_COMPOUND",
-    "elasticity_score": 0.24,
+    "elasticity_score": 0.4,
     "global_market_share_pct": 14.5,
     "metadata": {
       "ticker": "NXPI",
       "country": "NL",
-      "market_cap_bil": 67.7,
       "role": "全球車用微控制器 (MCU)、77GHz 車用毫米波雷達與安全 NFC 晶片 IDM 領導廠商",
       "short_en": "NXP",
       "hiring_majors": [
@@ -1493,12 +1497,11 @@
     "name_en": "ON Semiconductor Corporation",
     "layer_id": 5,
     "subsector_code": "L5_POWER_COMPOUND",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.42,
     "global_market_share_pct": 12.0,
     "metadata": {
       "ticker": "ON",
       "country": "US",
-      "market_cap_bil": 25.8,
       "role": "垂直整合碳化矽 (EliteSiC) 功率元件、AI 伺服器多相電源與車用 ADAS 影像感測器 IDM 大廠",
       "short_en": "onsemi",
       "hiring_majors": [
@@ -1521,13 +1524,12 @@
     "name_zh": "沃爾夫斯皮德 (Wolfspeed)",
     "name_en": "Wolfspeed, Inc.",
     "layer_id": 5,
-    "subsector_code": "L5_POWER_COMPOUND",
-    "elasticity_score": 0.2,
+    "subsector_code": "L5_SIC_SUBSTRATES",
+    "elasticity_score": 0.38,
     "global_market_share_pct": 30.0,
     "metadata": {
       "ticker": "WOLF",
       "country": "US",
-      "market_cap_bil": 1.1,
       "role": "全球 200mm (8吋) 碳化矽 (SiC) 單晶基板與寬能隙功率半導體開創者 (2025 年完成財務重整)",
       "short_en": "Wolfspeed",
       "hiring_majors": [
@@ -1550,12 +1552,11 @@
     "name_en": "ASE Technology Holding Co., Ltd.",
     "layer_id": 6,
     "subsector_code": "L6_ADVANCED_PACKAGING",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.48,
     "global_market_share_pct": 28.0,
     "metadata": {
       "ticker": "3711.TW",
       "country": "TW",
-      "market_cap_bil": 22.5,
       "role": "全球第一大半導體封裝與測試 (OSAT) 龍頭，VIPack 平台",
       "short_en": "ASE Group",
       "hiring_majors": [
@@ -1578,12 +1579,11 @@
     "name_en": "Amkor Technology, Inc.",
     "layer_id": 6,
     "subsector_code": "L6_ADVANCED_PACKAGING",
-    "elasticity_score": 0.3,
+    "elasticity_score": 0.52,
     "global_market_share_pct": 14.5,
     "metadata": {
       "ticker": "AMKR",
       "country": "US",
-      "market_cap_bil": 7.5,
       "role": "全球第二大封測廠，美系先進封裝與車用封裝支柱",
       "short_en": "Amkor",
       "hiring_majors": [
@@ -1606,12 +1606,11 @@
     "name_en": "King Yuan Electronics Co., Ltd.",
     "layer_id": 6,
     "subsector_code": "L6_TESTING_SERVICES",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 35.0,
     "metadata": {
       "ticker": "2449.TW",
       "country": "TW",
-      "market_cap_bil": 4.8,
       "role": "全球最大專業半導體測試廠，承接 NVIDIA AI 晶片最終測試",
       "short_en": "KYEC",
       "hiring_majors": [
@@ -1632,12 +1631,11 @@
     "name_en": "Ibiden Co., Ltd.",
     "layer_id": 6,
     "subsector_code": "L6_ABF_SUBSTRATE",
-    "elasticity_score": 0.12,
+    "elasticity_score": 0.18,
     "global_market_share_pct": 35.0,
     "metadata": {
       "ticker": "4062.T",
       "country": "JP",
-      "market_cap_bil": 5.2,
       "role": "全球高階 CPU/GPU 專用 ABF 載板技術龍頭",
       "short_en": "Ibiden",
       "hiring_majors": [
@@ -1660,12 +1658,11 @@
     "name_en": "Shinko Electric Industries Co., Ltd.",
     "layer_id": 6,
     "subsector_code": "L6_ABF_SUBSTRATE",
-    "elasticity_score": 0.18,
+    "elasticity_score": 0.26,
     "global_market_share_pct": 20.0,
     "metadata": {
       "ticker": "6967.T",
       "country": "JP",
-      "market_cap_bil": 4.1,
       "role": "伺服器級高階載板與晶片散熱蓋板",
       "short_en": "Shinko",
       "hiring_majors": [
@@ -1688,12 +1685,11 @@
     "name_en": "Unimicron Technology Corp.",
     "layer_id": 6,
     "subsector_code": "L6_ABF_SUBSTRATE",
-    "elasticity_score": 0.18,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 25.0,
     "metadata": {
       "ticker": "3037.TW",
       "country": "TW",
-      "market_cap_bil": 8.6,
       "role": "全球最大 PCB 廠，大尺寸 AI 伺服器 ABF 載板產能領先",
       "short_en": "Unimicron",
       "hiring_majors": [
@@ -1714,12 +1710,11 @@
     "name_en": "Nan Ya Printed Circuit Board Corp.",
     "layer_id": 6,
     "subsector_code": "L6_ABF_SUBSTRATE",
-    "elasticity_score": 0.28,
+    "elasticity_score": 0.42,
     "global_market_share_pct": 14.0,
     "metadata": {
       "ticker": "8046.TW",
       "country": "TW",
-      "market_cap_bil": 3.8,
       "role": "台塑集團旗下網通與高效能運算 IC 載板廠",
       "short_en": "Nan Ya PCB",
       "hiring_majors": [
@@ -1741,13 +1736,12 @@
     "name_zh": "福達電子 (FormFactor)",
     "name_en": "FormFactor, Inc.",
     "layer_id": 6,
-    "subsector_code": "L6_TESTING_SERVICES",
-    "elasticity_score": 0.14,
+    "subsector_code": "L6_PROBE_CARDS",
+    "elasticity_score": 0.28,
     "global_market_share_pct": 32.0,
     "metadata": {
       "ticker": "FORM",
       "country": "US",
-      "market_cap_bil": 6.2,
       "role": "全球第一大先進 MEMS 晶圓探針卡 (Probe Card) 與 HBM 高頻晶圓測試介面龍頭",
       "short_en": "FormFactor",
       "hiring_majors": [
@@ -1769,13 +1763,12 @@
     "name_zh": "旺矽科技 (MPI)",
     "name_en": "MPI Corporation",
     "layer_id": 6,
-    "subsector_code": "L6_TESTING_SERVICES",
-    "elasticity_score": 0.16,
+    "subsector_code": "L6_PROBE_CARDS",
+    "elasticity_score": 0.34,
     "global_market_share_pct": 18.0,
     "metadata": {
       "ticker": "6223.TWO",
       "country": "TW",
-      "market_cap_bil": 13.4,
       "role": "台灣第一大 AI GPU/ASIC 垂直探針卡 (VPC/MEMS) 與高低溫工程探針台隱形冠軍",
       "short_en": "MPI",
       "hiring_majors": [
@@ -1799,12 +1792,11 @@
     "name_en": "Powertech Technology Inc.",
     "layer_id": 6,
     "subsector_code": "L6_ADVANCED_PACKAGING",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.52,
     "global_market_share_pct": 12.0,
     "metadata": {
       "ticker": "6239.TW",
       "country": "TW",
-      "market_cap_bil": 4.5,
       "role": "全球最大專業記憶體封測大廠 (DRAM/NAND/HBM) 並領先佈局面板級扇出型封裝 (FOPLP)",
       "short_en": "PTI",
       "hiring_majors": [
@@ -1827,12 +1819,11 @@
     "name_en": "JCET Group Co., Ltd.",
     "layer_id": 6,
     "subsector_code": "L6_ADVANCED_PACKAGING",
-    "elasticity_score": 0.28,
+    "elasticity_score": 0.58,
     "global_market_share_pct": 10.5,
     "metadata": {
       "ticker": "600584.SS",
       "country": "CN",
-      "market_cap_bil": 14.2,
       "role": "中國第一大、全球第三大 OSAT 封測廠，推出 XDFOI 2.5D/3D Chiplet 高密度異質整合封裝",
       "short_en": "JCET",
       "hiring_majors": [
@@ -1854,13 +1845,12 @@
     "name_zh": "SK海力士 (SK Hynix)",
     "name_en": "SK Hynix Inc.",
     "layer_id": 7,
-    "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.12,
-    "global_market_share_pct": 53.0,
+    "subsector_code": "L7_DRAM_HBM_MEMORY",
+    "elasticity_score": 0.18,
+    "global_market_share_pct": 36.0,
     "metadata": {
       "ticker": "000660.KS",
       "country": "KR",
-      "market_cap_bil": 98.0,
       "role": "高頻寬記憶體 (HBM3 / HBM3e) 全球獨家主供，MR-MUF 封裝技術",
       "short_en": "SK Hynix",
       "hiring_majors": [
@@ -1882,13 +1872,12 @@
     "name_zh": "美光科技 (Micron)",
     "name_en": "Micron Technology, Inc.",
     "layer_id": 7,
-    "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.2,
-    "global_market_share_pct": 24.0,
+    "subsector_code": "L7_DRAM_HBM_MEMORY",
+    "elasticity_score": 0.3,
+    "global_market_share_pct": 22.0,
     "metadata": {
       "ticker": "MU",
       "country": "US",
-      "market_cap_bil": 115.0,
       "role": "美國唯一記憶體 IDM，1-beta 節點 HBM3e 量產供應商",
       "short_en": "Micron",
       "hiring_majors": [
@@ -1911,12 +1900,11 @@
     "name_en": "Murata Manufacturing Co., Ltd.",
     "layer_id": 7,
     "subsector_code": "L7_PASSIVE_COMPONENTS",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.34,
     "global_market_share_pct": 40.0,
     "metadata": {
       "ticker": "6981.T",
       "country": "JP",
-      "market_cap_bil": 38.5,
       "role": "全球積層陶瓷電容 (MLCC) 龍頭，車規與高階超微型 MLCC 霸主",
       "short_en": "Murata",
       "hiring_majors": [
@@ -1939,12 +1927,11 @@
     "name_en": "Yageo Corporation",
     "layer_id": 7,
     "subsector_code": "L7_PASSIVE_COMPONENTS",
-    "elasticity_score": 0.35,
+    "elasticity_score": 0.62,
     "global_market_share_pct": 18.0,
     "metadata": {
       "ticker": "2327.TW",
       "country": "TW",
-      "market_cap_bil": 7.8,
       "role": "全球晶片電阻 (R-Chip) 第一大、鉭質電容第一大",
       "short_en": "Yageo",
       "hiring_majors": [
@@ -1967,12 +1954,11 @@
     "name_en": "Vertiv Holdings Co",
     "layer_id": 7,
     "subsector_code": "L7_THERMAL_COOLING",
-    "elasticity_score": 0.2,
+    "elasticity_score": 0.38,
     "global_market_share_pct": 32.0,
     "metadata": {
       "ticker": "VRT",
       "country": "US",
-      "market_cap_bil": 45.0,
       "role": "超大規模資料中心電力架構與冷卻分配單元 (CDU) 龍頭",
       "short_en": "Vertiv",
       "hiring_majors": [
@@ -1995,12 +1981,11 @@
     "name_en": "Auras Technology Co., Ltd.",
     "layer_id": 7,
     "subsector_code": "L7_THERMAL_COOLING",
-    "elasticity_score": 0.25,
+    "elasticity_score": 0.5,
     "global_market_share_pct": 28.0,
     "metadata": {
       "ticker": "3324.TWO",
       "country": "TW",
-      "market_cap_bil": 2.5,
       "role": "水冷散熱板 (Cold Plate)、分歧管與浸沒式冷卻模組",
       "short_en": "Auras",
       "hiring_majors": [
@@ -2021,12 +2006,11 @@
     "name_en": "Asia Vital Components Co., Ltd.",
     "layer_id": 7,
     "subsector_code": "L7_THERMAL_COOLING",
-    "elasticity_score": 0.2,
+    "elasticity_score": 0.44,
     "global_market_share_pct": 35.0,
     "metadata": {
       "ticker": "3017.TW",
       "country": "TW",
-      "market_cap_bil": 6.8,
       "role": "3D VC 氣冷均熱板與 AI 伺服器整機水冷模組主要供應商",
       "short_en": "CCI",
       "hiring_majors": [
@@ -2049,12 +2033,11 @@
     "name_en": "Delta Electronics, Inc.",
     "layer_id": 7,
     "subsector_code": "L7_POWER_SUPPLY",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 55.0,
     "metadata": {
       "ticker": "2308.TW",
       "country": "TW",
-      "market_cap_bil": 32.0,
       "role": "伺服器鈦金級電源供應器 (PSU) 與 DC-DC 轉換器全球龍頭",
       "short_en": "Delta Electronics",
       "hiring_majors": [
@@ -2078,12 +2061,11 @@
     "name_en": "King Slide Works Co., Ltd.",
     "layer_id": 7,
     "subsector_code": "L7_SERVER_SLIDES",
-    "elasticity_score": 0.08,
+    "elasticity_score": 0.14,
     "global_market_share_pct": 82.0,
     "metadata": {
       "ticker": "2059.TW",
       "country": "TW",
-      "market_cap_bil": 4.5,
       "role": "AI 高載重伺服器導軌全球專利絕對壟斷",
       "short_en": "King Slide",
       "hiring_majors": [
@@ -2106,12 +2088,11 @@
     "name_en": "Largan Precision Co., Ltd.",
     "layer_id": 7,
     "subsector_code": "L7_OPTICAL_LENSES",
-    "elasticity_score": 0.15,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 45.0,
     "metadata": {
       "ticker": "3008.TW",
       "country": "TW",
-      "market_cap_bil": 10.5,
       "role": "iPhone 與旗艦手機潛望鏡頭塑膠鏡片專利霸主",
       "short_en": "Largan Precision",
       "hiring_majors": [
@@ -2131,13 +2112,12 @@
     "name_zh": "三星記憶體 (Samsung Memory)",
     "name_en": "Samsung Electronics (Memory Business)",
     "layer_id": 7,
-    "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.14,
-    "global_market_share_pct": 38.0,
+    "subsector_code": "L7_DRAM_HBM_MEMORY",
+    "elasticity_score": 0.26,
+    "global_market_share_pct": 34.0,
     "metadata": {
       "ticker": "005930.KS",
       "country": "KR",
-      "market_cap_bil": 888.0,
       "role": "全球第一大 DRAM 與 3D NAND 快閃記憶體製造商，與 SK海力士、美光共築 HBM/DRAM 三寡占",
       "short_en": "Samsung Memory",
       "hiring_majors": [
@@ -2161,13 +2141,12 @@
     "name_zh": "鎧俠 (Kioxia)",
     "name_en": "Kioxia Holdings Corporation",
     "layer_id": 7,
-    "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.22,
+    "subsector_code": "L7_NAND_FLASH_MEMORY",
+    "elasticity_score": 0.44,
     "global_market_share_pct": 14.0,
     "metadata": {
       "ticker": "285A.T",
       "country": "JP",
-      "market_cap_bil": 104.5,
       "role": "原東芝記憶體，BiCS FLASH 3D NAND 發明者與企業級 AI SSD 核心大廠 (2024 年 12 月 TSE 上市)",
       "short_en": "Kioxia",
       "hiring_majors": [
@@ -2190,13 +2169,12 @@
     "name_zh": "閃迪 / 原威騰快閃 (SanDisk)",
     "name_en": "SanDisk Corporation (ex-WDC Flash)",
     "layer_id": 7,
-    "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.22,
+    "subsector_code": "L7_NAND_FLASH_MEMORY",
+    "elasticity_score": 0.44,
     "global_market_share_pct": 12.5,
     "metadata": {
       "ticker": "SNDK",
       "country": "US",
-      "market_cap_bil": 116.6,
       "role": "2025 年 2 月自 Western Digital 分拆獨立上市之純快閃記憶體 (NAND/eSSD) 巨頭，與鎧俠深度合資製造",
       "short_en": "SanDisk",
       "hiring_majors": [
@@ -2218,13 +2196,12 @@
     "name_zh": "長江存儲 (YMTC)",
     "name_en": "Yangtze Memory Technologies Corp.",
     "layer_id": 7,
-    "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.28,
+    "subsector_code": "L7_NAND_FLASH_MEMORY",
+    "elasticity_score": 0.52,
     "global_market_share_pct": 13.0,
     "metadata": {
       "ticker": "PRIVATE",
       "country": "CN",
-      "market_cap_bil": 36.0,
       "role": "中國第一大 3D NAND 記憶體廠，以原創 Xtacking 晶圓鍵合架構突破美國實體清單封鎖",
       "short_en": "YMTC",
       "hiring_majors": [
@@ -2247,13 +2224,12 @@
     "name_zh": "長鑫存儲 (CXMT)",
     "name_en": "ChangXin Memory Technologies, Inc.",
     "layer_id": 7,
-    "subsector_code": "L7_HBM_MEMORY",
-    "elasticity_score": 0.28,
-    "global_market_share_pct": 8.0,
+    "subsector_code": "L7_DRAM_HBM_MEMORY",
+    "elasticity_score": 0.54,
+    "global_market_share_pct": 6.0,
     "metadata": {
       "ticker": "688825.SS",
       "country": "CN",
-      "market_cap_bil": 370.0,
       "role": "中國第一大動態隨機存取記憶體 (DDR5/LPDDR5X/HBM) 廠 (2026 年 7 月上交所科創板上市)",
       "short_en": "CXMT",
       "hiring_majors": [
@@ -2277,12 +2253,11 @@
     "name_en": "Coherent Corp.",
     "layer_id": 7,
     "subsector_code": "L7_OPTICAL_INTERCONNECT",
-    "elasticity_score": 0.18,
+    "elasticity_score": 0.38,
     "global_market_share_pct": 22.0,
     "metadata": {
       "ticker": "COHR",
       "country": "US",
-      "market_cap_bil": 48.1,
       "role": "AI 資料中心 800G/1.6T 光收發模組、磷化銦 (InP) 雷射晶片與先進雷射光學全球領導者",
       "short_en": "Coherent",
       "hiring_majors": [
@@ -2305,12 +2280,11 @@
     "name_en": "Lumentum Holdings Inc.",
     "layer_id": 7,
     "subsector_code": "L7_OPTICAL_INTERCONNECT",
-    "elasticity_score": 0.16,
-    "global_market_share_pct": 28.0,
+    "elasticity_score": 0.36,
+    "global_market_share_pct": 24.0,
     "metadata": {
       "ticker": "LITE",
       "country": "US",
-      "market_cap_bil": 52.4,
       "role": "200G/lane EML 雷射光源晶片、共同封裝光學 (CPO) 連續波雷射與全光交換機 (OCS) 核心霸主",
       "short_en": "Lumentum",
       "hiring_majors": [
@@ -2332,13 +2306,12 @@
     "name_zh": "安費諾 (Amphenol)",
     "name_en": "Amphenol Corporation",
     "layer_id": 7,
-    "subsector_code": "L7_OPTICAL_INTERCONNECT",
-    "elasticity_score": 0.14,
+    "subsector_code": "L7_HIGHSPEED_COPPER_CONN",
+    "elasticity_score": 0.28,
     "global_market_share_pct": 35.0,
     "metadata": {
       "ticker": "APH",
       "country": "US",
-      "market_cap_bil": 195.9,
       "role": "NVIDIA GB200/NVL72 超高速背板銅纜組件與全球第一大資料中心高速互連連接器巨頭",
       "short_en": "Amphenol",
       "hiring_majors": [
@@ -2361,12 +2334,11 @@
     "name_en": "Zhongji Innolight Co., Ltd.",
     "layer_id": 7,
     "subsector_code": "L7_OPTICAL_INTERCONNECT",
-    "elasticity_score": 0.22,
+    "elasticity_score": 0.42,
     "global_market_share_pct": 34.0,
     "metadata": {
       "ticker": "300308.SZ",
       "country": "CN",
-      "market_cap_bil": 67.5,
       "role": "全球市佔第一大 800G / 1.6T AI 資料中心高速光收發模組製造龍頭 (泰國+中國雙基地)",
       "short_en": "InnoLight",
       "hiring_majors": [
@@ -2390,12 +2362,11 @@
     "name_en": "Lite-On Technology Corporation",
     "layer_id": 7,
     "subsector_code": "L7_POWER_SUPPLY",
-    "elasticity_score": 0.26,
+    "elasticity_score": 0.55,
     "global_market_share_pct": 22.0,
     "metadata": {
       "ticker": "2301.TW",
       "country": "TW",
-      "market_cap_bil": 14.4,
       "role": "全球前二大 AI 伺服器大功率 Power Shelf、備援電池模組 (BBU) 與機櫃液冷電源整合大廠",
       "short_en": "Lite-On",
       "hiring_majors": [
@@ -2419,12 +2390,11 @@
     "name_en": "Hon Hai Precision Industry Co., Ltd.",
     "layer_id": 8,
     "subsector_code": "L8_AI_SERVERS",
-    "elasticity_score": 0.3,
-    "global_market_share_pct": 42.0,
+    "elasticity_score": 0.5,
+    "global_market_share_pct": 35.0,
     "metadata": {
       "ticker": "2317.TW",
       "country": "TW",
-      "market_cap_bil": 72.0,
       "role": "全球最大 EMS 廠，NVIDIA NVL72 水冷整櫃伺服器主要代工",
       "short_en": "Foxconn",
       "hiring_majors": [
@@ -2449,12 +2419,11 @@
     "name_en": "Quanta Computer Inc.",
     "layer_id": 8,
     "subsector_code": "L8_AI_SERVERS",
-    "elasticity_score": 0.25,
-    "global_market_share_pct": 30.0,
+    "elasticity_score": 0.52,
+    "global_market_share_pct": 24.0,
     "metadata": {
       "ticker": "2382.TW",
       "country": "TW",
-      "market_cap_bil": 36.0,
       "role": "雲達 (QCT) 白牌雲端伺服器與 Google/微軟 AI ODM 龍頭",
       "short_en": "Quanta",
       "hiring_majors": [
@@ -2477,12 +2446,11 @@
     "name_en": "Wistron Corporation",
     "layer_id": 8,
     "subsector_code": "L8_GPU_BASEBOARDS",
-    "elasticity_score": 0.18,
+    "elasticity_score": 0.3,
     "global_market_share_pct": 65.0,
     "metadata": {
       "ticker": "3231.TW",
       "country": "TW",
-      "market_cap_bil": 10.5,
       "role": "NVIDIA GPU 運算基板 (UBB/OAM) 獨家/核心供應商",
       "short_en": "Wistron",
       "hiring_majors": [
@@ -2507,12 +2475,11 @@
     "name_en": "Wiwynn Corporation",
     "layer_id": 8,
     "subsector_code": "L8_AI_SERVERS",
-    "elasticity_score": 0.25,
-    "global_market_share_pct": 18.0,
+    "elasticity_score": 0.55,
+    "global_market_share_pct": 13.0,
     "metadata": {
       "ticker": "6669.TW",
       "country": "TW",
-      "market_cap_bil": 12.5,
       "role": "專注超大規模資料中心 (Meta/微軟/AWS) 純白牌伺服器",
       "short_en": "Wiwynn",
       "hiring_majors": [
@@ -2533,12 +2500,11 @@
     "name_en": "Super Micro Computer, Inc.",
     "layer_id": 8,
     "subsector_code": "L8_AI_SERVERS",
-    "elasticity_score": 0.4,
-    "global_market_share_pct": 12.0,
+    "elasticity_score": 0.68,
+    "global_market_share_pct": 10.0,
     "metadata": {
       "ticker": "SMCI",
       "country": "US",
-      "market_cap_bil": 25.0,
       "role": "模組化伺服器 (Building Block Solutions) 快速交付",
       "short_en": "Supermicro",
       "hiring_majors": [
@@ -2563,12 +2529,11 @@
     "name_en": "Pegatron Corporation",
     "layer_id": 8,
     "subsector_code": "L8_END_DEVICES_OEM",
-    "elasticity_score": 0.45,
+    "elasticity_score": 0.72,
     "global_market_share_pct": 20.0,
     "metadata": {
       "ticker": "4938.TW",
       "country": "TW",
-      "market_cap_bil": 8.2,
       "role": "iPhone 與消費電子主要組裝廠",
       "short_en": "Pegatron",
       "hiring_majors": [
@@ -2593,12 +2558,11 @@
     "name_en": "Microsoft Corporation",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.4,
+    "elasticity_score": 0.75,
     "global_market_share_pct": 24.0,
     "metadata": {
       "ticker": "MSFT",
       "country": "US",
-      "market_cap_bil": 3100.0,
       "role": "Azure 雲端服務商，全球最大 AI 算力採購巨頭 (OpenAI 夥伴)",
       "short_en": "Microsoft",
       "hiring_majors": [
@@ -2623,12 +2587,11 @@
     "name_en": "Amazon.com, Inc. (AWS)",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.4,
+    "elasticity_score": 0.75,
     "global_market_share_pct": 31.0,
     "metadata": {
       "ticker": "AMZN",
       "country": "US",
-      "market_cap_bil": 2100.0,
       "role": "全球第一大公有雲端架構服務商 (AWS)",
       "short_en": "Amazon AWS",
       "hiring_majors": [
@@ -2651,12 +2614,11 @@
     "name_en": "Alphabet Inc. (Google)",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.4,
+    "elasticity_score": 0.78,
     "global_market_share_pct": 12.0,
     "metadata": {
       "ticker": "GOOGL",
       "country": "US",
-      "market_cap_bil": 2200.0,
       "role": "Google Cloud 與自研 TPU 算力生態集大成者",
       "short_en": "Google Cloud",
       "hiring_majors": [
@@ -2679,12 +2641,11 @@
     "name_en": "Meta Platforms, Inc.",
     "layer_id": 8,
     "subsector_code": "L8_CLOUD_CSP",
-    "elasticity_score": 0.4,
+    "elasticity_score": 0.8,
     "global_market_share_pct": 10.0,
     "metadata": {
       "ticker": "META",
       "country": "US",
-      "market_cap_bil": 1450.0,
       "role": "Llama 開源模型算力集群建設者，全球最大單一 GPU 買家之一",
       "short_en": "Meta",
       "hiring_majors": [
@@ -2709,12 +2670,11 @@
     "name_en": "Apple Inc.",
     "layer_id": 8,
     "subsector_code": "L8_END_DEVICES_OEM",
-    "elasticity_score": 0.2,
+    "elasticity_score": 0.35,
     "global_market_share_pct": 20.0,
     "metadata": {
       "ticker": "AAPL",
       "country": "US",
-      "market_cap_bil": 3500.0,
       "role": "全球最高價值科技消費品牌，iPhone/Mac 生態掌控者",
       "short_en": "Apple",
       "hiring_majors": [
@@ -2739,12 +2699,11 @@
     "name_en": "Tesla, Inc.",
     "layer_id": 8,
     "subsector_code": "L8_END_DEVICES_OEM",
-    "elasticity_score": 0.35,
+    "elasticity_score": 0.55,
     "global_market_share_pct": 18.0,
     "metadata": {
       "ticker": "TSLA",
       "country": "US",
-      "market_cap_bil": 800.0,
       "role": "全自動輔助駕駛 (FSD)、Dojo 超級電腦與智慧電動車",
       "short_en": "Tesla",
       "hiring_majors": [
@@ -2767,12 +2726,11 @@
     "name_en": "Celestica Inc.",
     "layer_id": 8,
     "subsector_code": "L8_AI_SERVERS",
-    "elasticity_score": 0.28,
-    "global_market_share_pct": 14.0,
+    "elasticity_score": 0.58,
+    "global_market_share_pct": 11.0,
     "metadata": {
       "ticker": "CLS",
       "country": "CA",
-      "market_cap_bil": 25.9,
       "role": "北美雲端巨頭 800G AI 乙太網交換機與客製化 ASIC (Google TPU / AWS Trainium) 整櫃系統 ODM 龍頭",
       "short_en": "Celestica",
       "hiring_majors": [
@@ -2796,12 +2754,11 @@
     "name_en": "Huawei Technologies Co., Ltd.",
     "layer_id": 8,
     "subsector_code": "L8_END_DEVICES_OEM",
-    "elasticity_score": 0.3,
+    "elasticity_score": 0.55,
     "global_market_share_pct": 14.0,
     "metadata": {
       "ticker": "PRIVATE",
       "country": "CN",
-      "market_cap_bil": 180.0,
       "role": "中國最大 ICT 終端、昇騰 AI 算力叢集、華為雲與智慧汽車解決方案巨頭 (海思母體)",
       "short_en": "Huawei",
       "hiring_majors": [

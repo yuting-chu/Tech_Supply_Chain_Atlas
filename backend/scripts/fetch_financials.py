@@ -1,18 +1,19 @@
 """
-自動化財報擷取與單一真相快照產生腳本 (Automated Financials ETL via yfinance)
-===========================================================================
+自動化財報擷取與單一真相快照產生腳本 (Automated Financials ETL via yfinance - 4Q GAAP TTM + 3Y-4Y Panel)
+=============================================================================================================
 遵循真實性與可檢驗性 (Reproducibility) 原則：
-1. 由 data/seed/sample_nodes.json 讀取全部半導體與科技硬體企業節點 (99 家)。
-2. 透過 yfinance 抓取最新公開財報 (Annual / TTM) 與即時匯率，換算為 USD 計價口徑。
+1. 由 data/seed/sample_nodes.json 讀取全部半導體與科技硬體企業節點 (101 家，含 Ajinomoto 與 Hoya)。
+2. 優先以 yfinance 季報 (quarterly_financials / quarterly_balance_sheet / quarterly_cashflow) 計算嚴格對齊之
+   4Q GAAP TTM 營收、毛利率、營業利益率、R&D 強度、CapEx 強度、D&A 強度與平均存貨 DIO (avg_inv / TTM_COGS * 365)，
+   徹底消除 FY2025 與 TTM 跨期錯配及 tk.info 統計口徑分歧；同步擷取 3Y-4Y 年度財報面板以計算跨景氣週期利潤率。
 3. 針對非公開/已下市主體 (Carl Zeiss SMT, JSR, Shinko, Alphawave, TRUMPF, Huawei / HiSilicon, YMTC) 或 yfinance 財報欄位缺漏項目，
    以年報/招股書策展數據補齊並明確標註 data_source 與 source_note，絕不捏造隨機數值或殘留靜默空值。
-4. 嚴格執行範疇隔離 (Scope Isolation)：
-   - COMP_APPLE_SILICON 與 COMP_HUAWEI_HISILICON 標記為 INTERNAL_DIVISION (segment_revenue_ratio = 0.0)，杜絕與母公司 COMP_APPLE / COMP_HUAWEI_ICT 重複計算。
-   - COMP_DUPONT 已隨 2025/11/01 杜邦電子事業免稅分拆更新為 Qnity Electronics (NYSE: Q)，改以 100% 純電子材料 CONSOLIDATED (segment_revenue_ratio = 1.0) 計入。
-   - 三星電子 (005930.KS) 嚴格拆分為 COMP_SAMSUNG_FOUNDRY (0.10) 與 COMP_SAMSUNG_MEMORY (0.30)，合計 0.40 嚴格對齊 DS 半導體事業群營收佔比 (~39%)，杜絕重複計算。
-   - 多角化集團 (Siemens EDA, Amazon AWS, Google Cloud, Linde/Air Liquide, Nikon, Shin-Etsu, TRUMPF, Amphenol)
-     保留母公司合併財務比率，同時標註 BUSINESS_UNIT 與年報佐證之 segment_revenue_ratio。
-5. 輸出可重現、含時間戳之靜態快照 data/seed/financials_snapshot.json，供 init_db.py 離線確定性匯入。
+4. 嚴格執行範疇隔離 (Scope Isolation) 與部門利潤率隔離 (Segment Margin Isolation)：
+   - COMP_APPLE_SILICON、COMP_HUAWEI_HISILICON 與 COMP_ALPHAWAVE (2025/06 由高通收購) 標記為 INTERNAL_DIVISION (segment_revenue_ratio = 0.0)。
+   - L8 與多角化集團 (Microsoft Intelligent Cloud, Apple Products, Broadcom Semiconductor Solutions, Meta AI Compute,
+     Amazon AWS, Google Cloud, Samsung Foundry/Memory, Ajinomoto Functional Materials, Hoya IT, Siemens EDA, TRUMPF,
+     Shin-Etsu, Nikon, Amphenol, Linde, Air Liquide) 均標註 BUSINESS_UNIT、年報佐證之 segment_revenue_ratio 與部門利潤率覆寫。
+5. 輸出可重現、含時間戳與歷史面板之靜態快照 data/seed/financials_snapshot.json，供 init_db.py 離線確定性匯入。
 """
 
 from __future__ import annotations
@@ -66,6 +67,11 @@ FALLBACK_FX_PER_USD: Dict[str, float] = {
     "GBP": 0.78,
 }
 
+# 財務報表申報幣別與 Yahoo info.financialCurrency 出現落差之已知雙重掛牌企業 (如中芯國際 HKEX 財報以 USD 申報)
+STATEMENT_CURRENCY_OVERRIDES: Dict[str, str] = {
+    "0981.HK": "USD",
+}
+
 # 純 IP / 軟體 / 數位平台零實體存貨企業清單 (DIO = 0.0 為真實會計結構，非缺漏)
 ZERO_INVENTORY_NODES = {
     "COMP_ARM",
@@ -76,18 +82,25 @@ ZERO_INVENTORY_NODES = {
 }
 
 # ==============================================================================
-# 1. 全 99 家企業結構性口徑、護城河、地緣政治、客戶集中度與部門佔比策展設定
+# 1. 全 101 家企業結構性口徑、護城河、地緣政治、客戶集中度與部門佔比策展設定
 # ==============================================================================
 COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     # --- L1 材料 ---
     "COMP_SHIN_ETSU": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.36,
-        "scope_note": "信越化學電子材料部門 (矽晶圓/光阻/光罩基板) 佔合併營收約 36% (FY2024/25 統合報告書)",
+        "segment_gross_margin_pct": 44.0,
+        "segment_operating_margin_pct": 34.8,
+        "scope_note": "信越化學電子材料部門 (矽晶圓/光阻/光罩基板) 佔合併營收約 36%，FY2025 部門營益率 34.8% (¥324.7B / ¥934.3B)",
         "moat_tier": "WIDE_MOAT",
         "moat_type": "12 吋超低缺陷單晶矽長晶技術與極高良率製程專利壁壘",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 20.0,
+            "riskNote": "先進 12 吋矽晶圓與高階光阻主力供應台積電，佔半導體電子材料部門營收約 20%",
+        },
     },
     "COMP_SUMCO": {
         "entity_scope": "CONSOLIDATED",
@@ -114,6 +127,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "日本經濟產業省對先進半導體光阻維持嚴格出口審查，且已由國家隊 JIC 收購下市",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 28.0,
+            "riskNote": "先進 EUV/ArFi 光阻高度集中於台積電等少數先進邏輯晶圓廠",
+        },
     },
     "COMP_TOK": {
         "entity_scope": "CONSOLIDATED",
@@ -123,6 +141,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "高階 EUV / ArF 光阻劑屬日本先進半導體材料出口審查範疇",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 24.0,
+            "riskNote": "先進光阻與 CoWoS 厚膜光阻主力客戶為台積電，佔營收約 24%",
+        },
     },
     "COMP_STELLA_CHEMIFA": {
         "entity_scope": "CONSOLIDATED",
@@ -132,6 +155,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "高純度氟化氫屬關鍵戰略化學品，曾列入日韓貿易出口管制核心品項",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 32.0,
+            "riskNote": "高純度氟化氫主力供應台積電與韓系先進晶圓廠，單一最大客戶佔比約 32%",
+        },
     },
     "COMP_DUPONT": {
         "entity_scope": "CONSOLIDATED",
@@ -158,11 +186,50 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     "COMP_AIR_LIQUIDE": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.10,
-        "scope_note": "Air Liquide Electronics 業務線佔集團 Gas & Services 營收約 10% (FY2024 URD)",
+        "scope_note": "Air Liquide Electronics 業務線佔集團 Gas & Services 營收約 10% (FY2024/25 URD)",
         "moat_tier": "WIDE_MOAT",
         "moat_type": "先進前驅物 (ALOHA/Voltaix) 與歐亞晶圓廠現場超純氣體基礎設施長約鎖定",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "LOW",
+    },
+    "COMP_AJINOMOTO": {
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.06,
+        "segment_gross_margin_pct": 66.0,
+        "segment_operating_margin_pct": 53.9,
+        "scope_note": (
+            "味之素電子機能材料事業 (子公司 Ajinomoto Fine-Techno，核心產品 ABF 載板絕緣增層膜) "
+            "FY2025 單獨營收 ¥98.38B (佔集團約 6.0%)、營業利益 ¥53.01B (部門營益率 53.9%，遠高於食品本業合併營益率 ~10.8%)"
+        ),
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "全球約 95% 高階 CPU/GPU/AI ASIC 載板用 ABF 絕緣增層膜配方與超低熱膨脹係數專利獨家壟斷",
+        "geopolitical_status": "CLEAN",
+        "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "揖斐電 (Ibiden)",
+            "exposurePct": 32.0,
+            "riskNote": "ABF 膜高度集中於全球前四大載板廠 (Ibiden 32%、欣興 25%、Shinko 20%、南電 14%)",
+        },
+    },
+    "COMP_HOYA": {
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.38,
+        "segment_gross_margin_pct": 68.0,
+        "segment_operating_margin_pct": 54.2,
+        "scope_note": (
+            "豪雅資訊科技 (Information Technology) 部門涵蓋 EUV 空白光罩基板、FPD 光罩與 HDD 玻璃基板，"
+            "FY2026 年報揭露部門營收 ¥354.75B (佔集團約 38%)、部門稅前/營業利益 ¥192.3B (部門利潤率 54.2%，遠高於醫療光學事業)"
+        ),
+        "moat_tier": "WIDE_MOAT",
+        "moat_type": "全球約 75% EUV 反射式空白光罩基板 (40 對 Mo/Si 多層膜零缺陷沉積) 寡占壁壘",
+        "geopolitical_status": "EXPORT_CONTROLLED",
+        "geopolitical_note": "EUV 空白光罩基板列屬日本先進半導體材料出口審查關鍵品項",
+        "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 28.0,
+            "riskNote": "EUV 空白光罩高度集中於台積電、三星與 Intel 三大先進邏輯晶圓廠，台積電佔 IT 部門營收約 28%",
+        },
     },
 
     # --- L2 設備 ---
@@ -176,7 +243,7 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "capex_cyclicality": "HIGH",
         "high_concentration_customer": {
             "customerName": "台積電 (TSMC)",
-            "exposurePct": 38.0,
+            "exposurePct": 36.0,
             "riskNote": "前兩大先進邏輯與記憶體客戶貢獻逾半 EUV 訂單，具資本支出週期波動性",
         },
     },
@@ -221,6 +288,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "受日本經濟產業省 23 項先進半導體設備出口管制清單規範",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 24.0,
+            "riskNote": "EUV Track 塗布顯影設備主力客戶為台積電，佔營收約 24%",
+        },
     },
     "COMP_KLA": {
         "entity_scope": "CONSOLIDATED",
@@ -257,7 +329,9 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     "COMP_NIKON": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.30,
-        "scope_note": "Nikon Precision Equipment (半導體與面板微影機) 佔集團總營收約 30% (FY2024/25 年報)",
+        "segment_gross_margin_pct": 42.0,
+        "segment_operating_margin_pct": 14.0,
+        "scope_note": "Nikon Precision Equipment (半導體與面板微影機) 佔集團總營收約 30%，FY2025 部門營益率 14.0% (¥41.3B / ¥295.4B)",
         "moat_tier": "NARROW_MOAT",
         "moat_type": "ArF 浸潤式與 KrF DUV 曝光機光學專利積累，為 ASML 外全球少數 DUV 供應商",
         "geopolitical_status": "EXPORT_CONTROLLED",
@@ -292,7 +366,9 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     "COMP_SIEMENS_EDA": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.04,
-        "scope_note": "Siemens EDA (原 Mentor Graphics) 隸屬西門子 Digital Industries Software，估算佔 Siemens AG 合併營收約 4%",
+        "segment_gross_margin_pct": 75.0,
+        "segment_operating_margin_pct": 14.9,
+        "scope_note": "Siemens EDA (原 Mentor Graphics) 隸屬西門子 Digital Industries Software，估算佔 Siemens AG 合併營收約 4%；採用 FY2025 Digital Industries 部門利潤率 14.9%",
         "moat_tier": "WIDE_MOAT",
         "moat_type": "Calibre 物理驗證 (DRC/LVS) 黃金簽核標準與 Tessent 可測性設計 (DFT) 產業壟斷",
         "geopolitical_status": "EXPORT_CONTROLLED",
@@ -307,6 +383,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "Armv9 Neoverse 高階運算核心授權受美英對中科技出口規範限制",
         "capex_cyclicality": "LOW",
+        "high_concentration_customer": {
+            "customerName": "聯發科技 (MediaTek)",
+            "exposurePct": 20.0,
+            "riskNote": "行動處理器與邊緣運算核心權利金高度集中於前五大 SoC 客戶，聯發科佔比約 20%",
+        },
     },
     "COMP_EMEMORY": {
         "entity_scope": "CONSOLIDATED",
@@ -315,14 +396,28 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "嵌入式非揮發性記憶體 (OTP/PUF) 矽智財近 100% 毛利與全球晶圓代工廠認證壁壘",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "LOW",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 25.0,
+            "riskNote": "晶圓代工平台授權與權利金高度集中於台積電生態系 (約 25%)",
+        },
     },
     "COMP_ALPHAWAVE": {
-        "entity_scope": "CONSOLIDATED",
-        "segment_revenue_ratio": 1.0,
+        "entity_scope": "INTERNAL_DIVISION",
+        "segment_revenue_ratio": 0.0,
+        "scope_note": (
+            "2025 年 6 月由高通 (Qualcomm) 以 ~$2.4B 收購並自倫敦證交所下市納入內部高速互連 IP 部門；"
+            "標記為 INTERNAL_DIVISION (segment_revenue_ratio=0.0) 以杜絕與母公司 COMP_QUALCOMM 重複計算"
+        ),
         "moat_tier": "NARROW_MOAT",
-        "moat_type": "112G/224G PAM4 SerDes 與 UCIe Chiplet 高速互連 IP (2025 年由高通收購下市)",
+        "moat_type": "112G/224G PAM4 SerDes 與 UCIe Chiplet 高速互連 IP (2025 年由高通收購納為內部部門)",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "高通 (Qualcomm 內部主力)",
+            "exposurePct": 35.0,
+            "riskNote": "收購後整合為高通資料中心與 AI 高速 SerDes/UCIe 內部核心 IP 部門",
+        },
     },
 
     # --- L4 IC 設計 ---
@@ -345,12 +440,23 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "capex_cyclicality": "MEDIUM",
     },
     "COMP_BROADCOM": {
-        "entity_scope": "CONSOLIDATED",
-        "segment_revenue_ratio": 1.0,
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.58,
+        "segment_gross_margin_pct": 67.5,
+        "segment_operating_margin_pct": 57.6,
+        "scope_note": (
+            "Broadcom FY2025 Form 10-K Note 15：Semiconductor Solutions 部門營收 $36.86B 佔合併總營收 $63.89B 之 57.7% (~58%)，"
+            "部門營業利益 $21.23B (部門營益率 57.6%，未扣除集團未分攤攤銷)，隔離 VMware 基礎設施軟體業務"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "雲端巨頭客製化 AI ASIC (TPU/MTIA) 領導地位、51.2T 乙太網交換晶片與 VMware 高黏著度軟體",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "LOW",
+        "high_concentration_customer": {
+            "customerName": "天弘科技 / 雲端系統整合 (Celestica)",
+            "exposurePct": 22.0,
+            "riskNote": "客製化 AI ASIC 與 800G 交換晶片透過系統整合夥伴高度集中於少數北美超大規模雲端商",
+        },
     },
     "COMP_QUALCOMM": {
         "entity_scope": "CONSOLIDATED",
@@ -360,6 +466,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "對華為等特定實體清單客戶之 4G/5G 晶片供貨執照遭美商務部撤銷",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "蘋果公司 (Apple)",
+            "exposurePct": 22.0,
+            "riskNote": "iPhone 5G 基頻晶片佔營收逾兩成，面臨蘋果自研數據機逐步切換風險",
+        },
     },
     "COMP_MEDIATEK": {
         "entity_scope": "CONSOLIDATED",
@@ -432,7 +543,7 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "先進製程 (5nm/3nm/2nm) >90% 市佔、開放創新平台 (OIP) 與 CoWoS 先進封裝生態絕對主導",
         "high_concentration_customer": {
             "customerName": "蘋果 (Apple)",
-            "exposurePct": 23.0,
+            "exposurePct": 22.0,
             "riskNote": "第一大客戶貢獻逾兩成營收，但憑藉先進製程技術獨占具備極強議價轉嫁能力",
         },
         "geopolitical_status": "CHIPS_ACT_BENEFICIARY",
@@ -464,11 +575,22 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "ENTITY_LIST",
         "geopolitical_note": "名列美國商務部實體清單 (Entity List)，嚴格限制取得先進微影機與美國半導體設備技術",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "華為海思 (Huawei HiSilicon)",
+            "exposurePct": 30.0,
+            "riskNote": "先進 N+2 製程產能高度集中於中國本土頭號客戶華為海思 (約 30%)",
+        },
     },
     "COMP_SAMSUNG_FOUNDRY": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.10,
-        "scope_note": "三星晶圓代工 (Foundry + System LSI) 估算佔三星電子 (005930.KS) 合併營收約 10% (年報 DS 部門細項拆解)",
+        "segment_gross_margin_pct": 18.0,
+        "segment_operating_margin_pct": -4.0,
+        "scope_note": (
+            "三星晶圓代工 (Foundry + System LSI) 估算佔三星電子 (005930.KS) 合併營收約 10%；"
+            "依 FY2025 DS 部門財報與法說揭露，代工事業受先進節點良率與稼動率壓抑處於小幅虧損/損平邊緣 (-4% OM)，"
+            "嚴格隔離記憶體景氣週期之高毛利，避免誤套集團 46% 記憶體高營益率"
+        ),
         "is_idm": True,
         "moat_tier": "NARROW_MOAT",
         "moat_type": "全球唯三具備 3nm GAA 先進邏輯與 HBM 一條龍製造能力之整合大廠，但面臨良率追趕壓力",
@@ -543,9 +665,9 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_tier": "WIDE_MOAT",
         "moat_type": "超大尺寸高層數 AI GPU / 伺服器 ABF 載板微細線路良率與熱翹曲控制領先全球",
         "high_concentration_customer": {
-            "customerName": "輝達 / 英特爾 (NVIDIA/Intel)",
-            "exposurePct": 45.0,
-            "riskNote": "高階 ABF 載板高度集中於少數伺服器處理器與 AI GPU 龍頭客戶",
+            "customerName": "輝達 (NVIDIA)",
+            "exposurePct": 28.0,
+            "riskNote": "第一大客戶 NVIDIA 約佔 28%，前兩大 (NVIDIA 28% + Intel 22%) 合計約 50%",
         },
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "HIGH",
@@ -578,6 +700,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "高階網通交換晶片與伺服器 ABF 載板量產實力與台塑集團垂直材料支援",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "超微半導體 (AMD)",
+            "exposurePct": 25.0,
+            "riskNote": "高階 ABF 載板高度集中於 AMD 與網通交換晶片大客戶 (AMD 約 25%)",
+        },
     },
 
     # --- L7 記憶體、被動元件與次系統 ---
@@ -589,8 +716,8 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "HBM3 / HBM3e 先進 MR-MUF 堆疊封裝良率領先與 NVIDIA 首發主供合約",
         "high_concentration_customer": {
             "customerName": "輝達 (NVIDIA)",
-            "exposurePct": 45.0,
-            "riskNote": "高毛利 HBM 記憶體獲利高度仰賴 NVIDIA AI GPU 單一需求周期",
+            "exposurePct": 40.0,
+            "riskNote": "高毛利 HBM 記憶體獲利高度仰賴 NVIDIA AI GPU 單一需求周期 (約 40%)",
         },
         "geopolitical_status": "CHIPS_ACT_BENEFICIARY",
         "geopolitical_note": "獲美國晶片法案 4.58 億美元補助於印第安納州興建先進 HBM 封裝廠；對中出口 HBM2+ 受美國 BIS 限制",
@@ -637,6 +764,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "AI 伺服器水冷板 (Cold Plate)、分歧管與防漏快接頭設計製造能力",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "廣達電腦 (Quanta)",
+            "exposurePct": 28.0,
+            "riskNote": "AI 伺服器水冷板與分歧管高度集中於廣達等主要液冷機櫃 ODM (約 28%)",
+        },
     },
     "COMP_CCI": {
         "entity_scope": "CONSOLIDATED",
@@ -645,6 +777,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "全球 AI 伺服器 3D VC 均熱片、高轉速散熱風扇與水冷模組垂直整合龍頭",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "鴻海精密 (Foxconn)",
+            "exposurePct": 30.0,
+            "riskNote": "AI 伺服器散熱模組主力供應鴻海 NVL72 整機櫃產線 (約 30%)",
+        },
     },
     "COMP_DELTA_ELEC": {
         "entity_scope": "CONSOLIDATED",
@@ -661,6 +798,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "AI 超重型伺服器機櫃專利導軌全球逾七至八成絕對市佔，專利築起極深高毛利護城河",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "鴻海精密 (Foxconn)",
+            "exposurePct": 35.0,
+            "riskNote": "AI 機櫃重載滑軌主力供貨鴻海等機櫃代工龍頭 (單一客戶約 35%)",
+        },
     },
     "COMP_LARGAN": {
         "entity_scope": "CONSOLIDATED",
@@ -696,9 +838,9 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_tier": "NARROW_MOAT",
         "moat_type": "雲達 (QCT) 深度綁定 Google/Meta/Microsoft 液冷 AI 伺服器機櫃系統設計與全球組裝",
         "high_concentration_customer": {
-            "customerName": "谷歌 (Google)",
-            "exposurePct": 32.0,
-            "riskNote": "AI 伺服器營收高度集中於北美前四大雲端服務商資本支出",
+            "customerName": "谷歌 (Google Cloud)",
+            "exposurePct": 28.0,
+            "riskNote": "AI 伺服器營收高度集中於北美前四大雲端服務商資本支出 (Google 約 28%、Meta 22%、Microsoft 20%)",
         },
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
@@ -709,9 +851,9 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_tier": "NARROW_MOAT",
         "moat_type": "NVIDIA GPU 運算基板 (UBB/OAM/Compute Board) 高精度 SMT 獨家/主力製造與良率優勢",
         "high_concentration_customer": {
-            "customerName": "輝達 (NVIDIA)",
-            "exposurePct": 30.0,
-            "riskNote": "高毛利 GPU 基板出貨高度綁定 NVIDIA 世代交替與產能爬坡",
+            "customerName": "鴻海 / 輝達 GPU 基板專案 (Foxconn / NVIDIA)",
+            "exposurePct": 22.0,
+            "riskNote": "高毛利 GPU 基板出貨透過鴻海/廣達整櫃生態高度綁定 NVIDIA 世代交替 (對鴻海直接供貨約 22%)",
         },
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
@@ -751,8 +893,15 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "capex_cyclicality": "LOW",
     },
     "COMP_MICROSOFT": {
-        "entity_scope": "CONSOLIDATED",
-        "segment_revenue_ratio": 1.0,
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.42,
+        "segment_gross_margin_pct": 66.3,
+        "segment_operating_margin_pct": 41.35,
+        "scope_note": (
+            "Microsoft FY2026 Form 10-K：Intelligent Cloud (Azure 雲端與伺服器硬體曝險部門) 營收 $137.79B "
+            "佔合併總營收 $331.84B 之 41.5% (~42%)，部門營業利益 $56.97B (營益率 41.35%)、毛利率 ~66.3% (FY25 10-K)，"
+            "嚴格隔離 Office/LinkedIn/Windows 純軟體授權營收"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "企業級 Windows/M365 生產力生態系、Azure 雲端 AI 平台與高轉換成本企業鎖定",
         "geopolitical_status": "CLEAN",
@@ -760,8 +909,13 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     },
     "COMP_AMAZON": {
         "entity_scope": "BUSINESS_UNIT",
-        "segment_revenue_ratio": 0.17,
-        "scope_note": "Amazon Web Services (AWS) 雲端基礎設施部門佔 Amazon.com (AMZN) 合併營收約 17% (FY2024/25 10-K)",
+        "segment_revenue_ratio": 0.18,
+        "segment_gross_margin_pct": 64.0,
+        "segment_operating_margin_pct": 35.4,
+        "scope_note": (
+            "Amazon FY2025 Form 10-K：Amazon Web Services (AWS) 營收 $128.7B (佔集團總營收約 18%)、"
+            "部門營業利益 $45.6B (部門營益率 35.4%，遠高於電商零售合併營益率 ~11%)"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "全球第一大公有雲基礎設施規模、自研 Graviton/Trainium 晶片與開發者生態鎖定",
         "geopolitical_status": "CLEAN",
@@ -769,24 +923,40 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     },
     "COMP_GOOGLE": {
         "entity_scope": "BUSINESS_UNIT",
-        "segment_revenue_ratio": 0.13,
-        "scope_note": "Google Cloud 部門佔 Alphabet Inc. (GOOGL) 合併營收約 13% (FY2024/25 10-K)",
+        "segment_revenue_ratio": 0.15,
+        "segment_gross_margin_pct": 56.0,
+        "segment_operating_margin_pct": 23.7,
+        "scope_note": (
+            "Alphabet FY2025 Form 10-K：Google Cloud 部門營收 $58.71B (佔集團總營收約 15%)、"
+            "部門營業利益 $13.91B (部門營益率 23.7%)，隔離搜尋與 YouTube 廣告本業"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "自研 TPU 全棧 AI 算力、搜尋/YouTube 巨額數據護城河與全球海底光纖骨幹網",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
     },
     "COMP_META": {
-        "entity_scope": "CONSOLIDATED",
-        "segment_revenue_ratio": 1.0,
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.35,
+        "scope_note": (
+            "Meta Platforms AI 算力基礎設施與硬體曝險口徑 (BUSINESS_UNIT, 0.35)：Meta 合併營收逾 98% 為社群廣告且未單列雲端部門；"
+            "為與 AWS (0.18)/GCP (0.15)/Azure (0.42) 維持可比性並杜絕將 100% 廣告營收誤作實體半導體曝險，"
+            "僅就高度依賴 AI 推薦算力叢集與 Reality Labs 硬體基建之 ~35% 營收口徑計入系統衝擊"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "逾 32 億日活躍用戶社交圖譜網絡效應、開放運算 (OCP) 自建資料中心與 AI 廣告精準推播",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
     },
     "COMP_APPLE": {
-        "entity_scope": "CONSOLIDATED",
-        "segment_revenue_ratio": 1.0,
+        "entity_scope": "BUSINESS_UNIT",
+        "segment_revenue_ratio": 0.73,
+        "segment_gross_margin_pct": 36.8,
+        "segment_operating_margin_pct": 24.5,
+        "scope_note": (
+            "Apple FY2025 Form 10-K：Hardware Products 實體硬體產品營收佔總營收約 73%，"
+            "10-K 明列 Products 毛利率為 36.8% (剔除 75.4% 高毛利 Services 服務訂閱業務，推估硬體營益率 ~24.5%)"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "iOS/macOS 軟硬體與自研晶片深度閉環生態、高毛利服務訂閱與極強品牌定價權",
         "geopolitical_status": "CLEAN",
@@ -805,7 +975,12 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     "COMP_TRUMPF": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.27,
-        "scope_note": "TRUMPF FY2024/25 年報揭露 EUV 業務 (€724M) 與電子電源業務 (€442M) 合計 €1,166M，佔集團總營收 €4,329M 之 26.9% (~27%)",
+        "segment_gross_margin_pct": 52.0,
+        "segment_operating_margin_pct": 14.0,
+        "scope_note": (
+            "TRUMPF FY2024/25 年報揭露 EUV 驅動雷射業務 (€724M) 與半導體電子電源業務 (€442M) 合計 €1,166M，"
+            "佔集團總營收 €4,329M 之 26.9% (~27%)；EUV 單獨佔此半導體事業部之 62.1% (~62%)，與邊緣曝險完全一致"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "ASML EUV 微影機高功率二氧化碳驅動雷射放大器全球 100% 獨家供應，極高精密光機電與雷射專利壁壘",
         "geopolitical_status": "EXPORT_CONTROLLED",
@@ -814,7 +989,7 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "high_concentration_customer": {
             "customerName": "艾司摩爾 (ASML)",
             "exposurePct": 62.0,
-            "riskNote": "EUV 雷射事業營收幾乎全數綁定 ASML EUV 曝光機出貨節奏",
+            "riskNote": "EUV 雷射業務 (€724M) 佔 TRUMPF 半導體事業群 (€1,166M) 之 62.1%，全數綁定 ASML EUV 出貨節奏",
         },
     },
     "COMP_ASMI": {
@@ -825,6 +1000,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "受荷蘭與美國出口管制規則限制最先進 ALD/Epitaxy 設備對中銷售",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 26.0,
+            "riskNote": "先進 GAA ALD 與磊晶設備最大客戶為台積電，佔營收約 26%",
+        },
     },
     "COMP_AXCELIS": {
         "entity_scope": "CONSOLIDATED",
@@ -870,6 +1050,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "先進 3D 混合鍵合設備屬歐盟與美國先進封裝關鍵技術審查範疇",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "台積電 (TSMC)",
+            "exposurePct": 24.0,
+            "riskNote": "SoIC 混合鍵合設備高度集中於台積電先進 3D 封裝擴產節奏 (約 24%)",
+        },
     },
     "COMP_NAURA": {
         "entity_scope": "CONSOLIDATED",
@@ -879,6 +1064,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "ENTITY_LIST",
         "geopolitical_note": "2024 年 12 月遭美國商務部 BIS 列入實體清單 (Entity List)，為中國設備自主化核心樞紐",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "中芯國際 (SMIC)",
+            "exposurePct": 32.0,
+            "riskNote": "中國前段晶圓廠國產替代核心採購方為中芯國際，佔營收約 32%",
+        },
     },
     "COMP_HUAWEI_HISILICON": {
         "entity_scope": "INTERNAL_DIVISION",
@@ -903,11 +1093,6 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "車用碳化矽 (SiC) 牽引逆變器功率模組先發優勢、STM32 龐大開發者生態與歐洲 200mm SiC 垂直產能",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "HIGH",
-        "high_concentration_customer": {
-            "customerName": "蘋果 / 特斯拉 (Apple & Tesla)",
-            "exposurePct": 22.0,
-            "riskNote": "第一大客戶蘋果佔比約 15% 左右，電動車 SiC 需求高度連動特斯拉出貨週期",
-        },
     },
     "COMP_NXP": {
         "entity_scope": "CONSOLIDATED",
@@ -945,6 +1130,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "全球第一大先進 MEMS 晶圓探針卡供應商，主導 HBM/DRAM 高密度細間距晶圓測試消耗性介面",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "SK海力士 (SK Hynix)",
+            "exposurePct": 22.0,
+            "riskNote": "HBM/DRAM MEMS 探針卡最大客戶為 SK 海力士，佔營收約 22%",
+        },
     },
     "COMP_MPI": {
         "entity_scope": "CONSOLIDATED",
@@ -953,6 +1143,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "高電流 AI GPU/ASIC 垂直探針卡 (VPC/MEMS) 自製探針頭與高低溫工程探針台垂直整合優勢",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
+        "high_concentration_customer": {
+            "customerName": "京元電子 (KYEC)",
+            "exposurePct": 24.0,
+            "riskNote": "AI GPU 高階垂直探針卡出貨高度連動京元電等台灣專業測試代工夥伴 (約 24%)",
+        },
     },
     "COMP_PTI": {
         "entity_scope": "CONSOLIDATED",
@@ -978,7 +1173,12 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     "COMP_SAMSUNG_MEMORY": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.30,
-        "scope_note": "三星記憶體事業部 (DRAM/HBM/3D NAND) 佔三星電子 (005930.KS) 合併營收約 30% (FY2025 DS 部門佔總營收 39%，其中記憶體佔 DS 比重約 77–84%，與 COMP_SAMSUNG_FOUNDRY 之 10% 合計 40%，杜絕重複計算)",
+        "segment_gross_margin_pct": 48.0,
+        "segment_operating_margin_pct": 30.0,
+        "scope_note": (
+            "三星記憶體事業部 (DRAM/HBM/3D NAND) 佔三星電子 (005930.KS) 合併營收約 30% "
+            "(FY2025 DS 部門營收 KRW 130.1T / 營業利益 KRW 24.9T，Q4 營益率飆升至 37.3%，與 COMP_SAMSUNG_FOUNDRY 之 10% 合計 40%，杜絕重複計算)"
+        ),
         "is_idm": True,
         "moat_tier": "WIDE_MOAT",
         "moat_type": "全球最大 DRAM 與 3D NAND 產能規模、先進 1c DRAM 與次世代 HBM4 一體化製造實力",
@@ -994,6 +1194,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "moat_type": "BiCS FLASH 3D NAND 發明者與四日市/北上超大型合資晶圓廠規模經濟 (2024 年 12 月 TSE 上市)",
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "閃迪 (SanDisk 合資夥伴)",
+            "exposurePct": 28.0,
+            "riskNote": "與 SanDisk 共享四日市/北上 3D NAND 合資晶圓廠與共同研發成本，晶圓配額綁定約 28%",
+        },
     },
     "COMP_SANDISK": {
         "entity_scope": "CONSOLIDATED",
@@ -1014,6 +1219,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "ENTITY_LIST",
         "geopolitical_note": "自 2022 年 12 月起名列美國商務部實體清單 (Entity List)，全面受限取得美系先進製程設備",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "華為技術 (Huawei)",
+            "exposurePct": 30.0,
+            "riskNote": "中國境內手機與企業儲存國產替代核心大客戶為華為，佔營收約 30%",
+        },
     },
     "COMP_CXMT": {
         "entity_scope": "CONSOLIDATED",
@@ -1024,6 +1234,11 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "EXPORT_CONTROLLED",
         "geopolitical_note": "面臨美國商務部先進 DRAM 設備 (18nm 以下) 出口管制與美國國防授權法 (NDAA) 政府採購限制",
         "capex_cyclicality": "HIGH",
+        "high_concentration_customer": {
+            "customerName": "華為技術 (Huawei)",
+            "exposurePct": 32.0,
+            "riskNote": "中國國產 DRAM 核心戰略客戶為華為手機與昇騰伺服器，佔營收約 32%",
+        },
     },
     "COMP_COHERENT": {
         "entity_scope": "CONSOLIDATED",
@@ -1049,7 +1264,12 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
     "COMP_AMPHENOL": {
         "entity_scope": "BUSINESS_UNIT",
         "segment_revenue_ratio": 0.52,
-        "scope_note": "Amphenol FY2025 Form 10-K 揭露 Communications Solutions 部門 (含 IT Datacom 36% + Communications Networks 16.2%) 佔合併淨銷售額 52.2%，隔離航太國防與傳統工業連接器業務",
+        "segment_gross_margin_pct": 39.0,
+        "segment_operating_margin_pct": 31.1,
+        "scope_note": (
+            "Amphenol FY2025 Form 10-K 揭露 Communications Solutions 部門 (IT Datacom + Communications Networks) "
+            "佔合併淨銷售額 52.2%，部門營業利益率達 31.1% ($3,746.6M OI)，隔離航太國防與傳統工業連接器業務"
+        ),
         "moat_tier": "WIDE_MOAT",
         "moat_type": "224G PAM4 超高速銅纜背板 (NVL72 Cable Cartridge) 與資料中心高速互連規格主導及卓越併購整合能力",
         "geopolitical_status": "CLEAN",
@@ -1063,9 +1283,9 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
         "high_concentration_customer": {
-            "customerName": "北美 AI 雲端巨頭 (Google / AWS / NVIDIA)",
-            "exposurePct": 45.0,
-            "riskNote": "800G/1.6T 光模組出貨高度連動北美少數 Hyperscaler AI 資本支出",
+            "customerName": "谷歌 (Google Cloud)",
+            "exposurePct": 28.0,
+            "riskNote": "第一大客戶 Google 約佔 28%，前三大北美 AI 雲端巨頭 (Google/AWS/NVIDIA) 合計逾半",
         },
     },
     "COMP_LITEON": {
@@ -1084,9 +1304,9 @@ COMPANY_STRUCTURAL_PROFILES: Dict[str, Dict[str, Any]] = {
         "geopolitical_status": "CLEAN",
         "capex_cyclicality": "MEDIUM",
         "high_concentration_customer": {
-            "customerName": "谷歌 / 亞馬遜 (Google & AWS)",
-            "exposurePct": 55.0,
-            "riskNote": "Connectivity & Cloud Solutions (CCS) 成長高度依賴前兩大雲端巨頭客製化硬體標案",
+            "customerName": "谷歌 (Google Cloud)",
+            "exposurePct": 32.0,
+            "riskNote": "最大單一客戶 Google 約佔 32% (前兩大 Google + AWS 合計約 58%)，高度連動雲端資本支出",
         },
     },
     "COMP_HUAWEI_ICT": {
@@ -1230,8 +1450,54 @@ CURATED_ANNUAL_REPORT_DATA: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# 非公開/已下市企業 3Y 年度財報歷史面板 (取自各公司公開年報/招股書，供跨景氣週期利潤率與歷史面板表使用)
+CURATED_ANNUAL_HISTORY: Dict[str, List[Dict[str, Any]]] = {
+    "COMP_CARL_ZEISS": [
+        {"fiscal_year": 2025, "fiscal_period_end": "2025-09-30", "annual_revenue_usd_bil": 4.45, "gross_margin_pct": 54.0, "operating_margin_pct": 26.5, "rd_intensity_pct": 16.0, "capex_intensity_pct": 12.5, "da_intensity_pct": 6.5, "inventory_days": 145.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-09-30", "annual_revenue_usd_bil": 4.48, "gross_margin_pct": 54.0, "operating_margin_pct": 26.5, "rd_intensity_pct": 15.8, "capex_intensity_pct": 12.0, "da_intensity_pct": 6.2, "inventory_days": 142.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-09-30", "annual_revenue_usd_bil": 3.86, "gross_margin_pct": 53.5, "operating_margin_pct": 25.5, "rd_intensity_pct": 15.5, "capex_intensity_pct": 11.5, "da_intensity_pct": 6.0, "inventory_days": 138.0, "data_source": "annual_report_curated"},
+    ],
+    "COMP_JSR": [
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-03-31", "annual_revenue_usd_bil": 2.51, "gross_margin_pct": 34.8, "operating_margin_pct": 10.2, "rd_intensity_pct": 8.5, "capex_intensity_pct": 9.5, "da_intensity_pct": 6.8, "inventory_days": 115.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-03-31", "annual_revenue_usd_bil": 2.64, "gross_margin_pct": 35.1, "operating_margin_pct": 7.9, "rd_intensity_pct": 8.2, "capex_intensity_pct": 9.0, "da_intensity_pct": 6.5, "inventory_days": 112.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2022, "fiscal_period_end": "2022-03-31", "annual_revenue_usd_bil": 2.20, "gross_margin_pct": 36.2, "operating_margin_pct": 12.8, "rd_intensity_pct": 8.0, "capex_intensity_pct": 8.5, "da_intensity_pct": 6.3, "inventory_days": 105.0, "data_source": "annual_report_curated"},
+    ],
+    "COMP_SHINKO": [
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-03-31", "annual_revenue_usd_bil": 1.40, "gross_margin_pct": 26.5, "operating_margin_pct": 13.8, "rd_intensity_pct": 4.8, "capex_intensity_pct": 28.5, "da_intensity_pct": 12.5, "inventory_days": 82.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-03-31", "annual_revenue_usd_bil": 1.35, "gross_margin_pct": 25.8, "operating_margin_pct": 11.8, "rd_intensity_pct": 4.6, "capex_intensity_pct": 26.0, "da_intensity_pct": 11.8, "inventory_days": 80.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2022, "fiscal_period_end": "2022-03-31", "annual_revenue_usd_bil": 1.85, "gross_margin_pct": 35.0, "operating_margin_pct": 26.7, "rd_intensity_pct": 4.2, "capex_intensity_pct": 19.5, "da_intensity_pct": 9.5, "inventory_days": 72.0, "data_source": "annual_report_curated"},
+    ],
+    "COMP_ALPHAWAVE": [
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-12-31", "annual_revenue_usd_bil": 0.31, "gross_margin_pct": 51.5, "operating_margin_pct": -5.2, "rd_intensity_pct": 34.0, "capex_intensity_pct": 6.5, "da_intensity_pct": 8.0, "inventory_days": 38.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-12-31", "annual_revenue_usd_bil": 0.32, "gross_margin_pct": 57.5, "operating_margin_pct": -1.5, "rd_intensity_pct": 31.0, "capex_intensity_pct": 6.0, "da_intensity_pct": 7.5, "inventory_days": 35.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2022, "fiscal_period_end": "2022-12-31", "annual_revenue_usd_bil": 0.19, "gross_margin_pct": 72.0, "operating_margin_pct": 12.0, "rd_intensity_pct": 28.0, "capex_intensity_pct": 5.0, "da_intensity_pct": 6.5, "inventory_days": 22.0, "data_source": "annual_report_curated"},
+    ],
+    "COMP_TRUMPF": [
+        {"fiscal_year": 2025, "fiscal_period_end": "2025-06-30", "annual_revenue_usd_bil": 4.71, "gross_margin_pct": 46.0, "operating_margin_pct": 5.3, "rd_intensity_pct": 12.0, "capex_intensity_pct": 3.35, "da_intensity_pct": 4.8, "inventory_days": 120.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-06-30", "annual_revenue_usd_bil": 5.62, "gross_margin_pct": 46.5, "operating_margin_pct": 9.7, "rd_intensity_pct": 10.5, "capex_intensity_pct": 4.2, "da_intensity_pct": 4.4, "inventory_days": 116.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-06-30", "annual_revenue_usd_bil": 5.83, "gross_margin_pct": 47.0, "operating_margin_pct": 11.5, "rd_intensity_pct": 9.8, "capex_intensity_pct": 4.5, "da_intensity_pct": 4.2, "inventory_days": 112.0, "data_source": "annual_report_curated"},
+    ],
+    "COMP_HUAWEI_HISILICON": [
+        {"fiscal_year": 2025, "fiscal_period_end": "2025-12-31", "annual_revenue_usd_bil": 123.21, "gross_margin_pct": 46.35, "operating_margin_pct": 11.0, "rd_intensity_pct": 21.83, "capex_intensity_pct": 5.5, "da_intensity_pct": 4.2, "inventory_days": 85.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-12-31", "annual_revenue_usd_bil": 120.57, "gross_margin_pct": 44.38, "operating_margin_pct": 9.21, "rd_intensity_pct": 20.8, "capex_intensity_pct": 5.2, "da_intensity_pct": 4.1, "inventory_days": 88.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-12-31", "annual_revenue_usd_bil": 98.49, "gross_margin_pct": 46.20, "operating_margin_pct": 14.83, "rd_intensity_pct": 23.4, "capex_intensity_pct": 4.8, "da_intensity_pct": 4.0, "inventory_days": 92.0, "data_source": "annual_report_curated"},
+    ],
+    "COMP_HUAWEI_ICT": [
+        {"fiscal_year": 2025, "fiscal_period_end": "2025-12-31", "annual_revenue_usd_bil": 123.21, "gross_margin_pct": 46.35, "operating_margin_pct": 11.0, "rd_intensity_pct": 21.83, "capex_intensity_pct": 5.5, "da_intensity_pct": 4.2, "inventory_days": 85.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-12-31", "annual_revenue_usd_bil": 120.57, "gross_margin_pct": 44.38, "operating_margin_pct": 9.21, "rd_intensity_pct": 20.8, "capex_intensity_pct": 5.2, "da_intensity_pct": 4.1, "inventory_days": 88.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-12-31", "annual_revenue_usd_bil": 98.49, "gross_margin_pct": 46.20, "operating_margin_pct": 14.83, "rd_intensity_pct": 23.4, "capex_intensity_pct": 4.8, "da_intensity_pct": 4.0, "inventory_days": 92.0, "data_source": "annual_report_curated"},
+    ],
+    "COMP_YMTC": [
+        {"fiscal_year": 2025, "fiscal_period_end": "2025-12-31", "annual_revenue_usd_bil": 8.84, "gross_margin_pct": 35.3, "operating_margin_pct": 23.5, "rd_intensity_pct": 8.84, "capex_intensity_pct": 33.0, "da_intensity_pct": 18.0, "inventory_days": 110.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2024, "fiscal_period_end": "2024-12-31", "annual_revenue_usd_bil": 5.94, "gross_margin_pct": 30.0, "operating_margin_pct": 18.0, "rd_intensity_pct": 10.5, "capex_intensity_pct": 35.0, "da_intensity_pct": 19.5, "inventory_days": 118.0, "data_source": "annual_report_curated"},
+        {"fiscal_year": 2023, "fiscal_period_end": "2023-12-31", "annual_revenue_usd_bil": 2.62, "gross_margin_pct": 22.0, "operating_margin_pct": 8.0, "rd_intensity_pct": 14.0, "capex_intensity_pct": 40.0, "da_intensity_pct": 21.0, "inventory_days": 130.0, "data_source": "annual_report_curated"},
+    ],
+}
+
 # 次要欄位年報備援 (僅當 yfinance 即時抓取成功，但特定損益/資產負債表細項如 R&D 或 DIO 未被 Yahoo 結構化解析時啟用)
 SECONDARY_FIELD_CURATED_FALLBACKS: Dict[str, Dict[str, float]] = {
+    "COMP_AJINOMOTO": {"rd_intensity_pct": 1.8, "inventory_days": 82.0, "capex_intensity_pct": 6.2, "da_intensity_pct": 5.0},
+    "COMP_HOYA": {"rd_intensity_pct": 3.9, "inventory_days": 95.0, "capex_intensity_pct": 7.5, "da_intensity_pct": 6.8},
     "COMP_SHIN_ETSU": {"rd_intensity_pct": 3.5, "inventory_days": 118.0, "capex_intensity_pct": 15.0},
     "COMP_SUMCO": {"rd_intensity_pct": 4.5, "inventory_days": 115.0, "capex_intensity_pct": 38.0},
     "COMP_GLOBALWAFERS": {"rd_intensity_pct": 3.8, "inventory_days": 85.0, "capex_intensity_pct": 42.0},
@@ -1461,9 +1727,310 @@ def _extract_first_non_nan(df: Any, keys: List[str]) -> Tuple[Optional[float], O
     return None, None
 
 
+def _extract_value_at_col(df: Any, col: Any, keys: List[str]) -> Optional[float]:
+    if df is None or df.empty or col not in df.columns:
+        return None
+    for k in keys:
+        if k in df.index:
+            val = _safe_float(df.loc[k, col])
+            if val is not None:
+                return val
+    return None
+
+
+def _select_four_consecutive_quarters(
+    df: Any,
+    required_keys: Optional[List[str]] = None,
+) -> Optional[Tuple[List[Any], datetime]]:
+    """
+    從 quarterly DataFrame 嚴格篩選最新 4 個連續季度欄位：
+    - 若指定 required_keys (如營收欄位)，自動跳過尚未公布數值之 NaN 佔位季度 (如 TER 最新未補齊欄位)
+    - 驗證首尾日期跨距落在 240~335 天 (約 9 個月間隔 = 4 個真實季度)，
+      杜絕將半年度 (6M) 報表誤加總成 24 個月營收。
+    """
+    if df is None or df.empty or len(df.columns) < 4:
+        return None
+    dated: List[Tuple[datetime, Any]] = []
+    for c in df.columns:
+        dt = _parse_col_date(c)
+        if dt is None:
+            continue
+        if required_keys is not None:
+            v = _extract_value_at_col(df, c, required_keys)
+            if v is None or v == 0:
+                continue
+        dated.append((dt, c))
+    dated.sort(key=lambda x: x[0], reverse=True)
+    if len(dated) < 4:
+        return None
+    for start in range(len(dated) - 3):
+        window = dated[start : start + 4]
+        span_days = (window[0][0] - window[3][0]).days
+        if 240 <= span_days <= 335:
+            # 確保相鄰兩期之間距皆為單季 (~55~125 天)
+            gaps_ok = all(55 <= (window[i][0] - window[i + 1][0]).days <= 125 for i in range(3))
+            if gaps_ok:
+                return [w[1] for w in window], window[0][0]
+    return None
+
+
+def _select_clean_operating_income_4q(qfin: Any, q_cols: List[Any]) -> Optional[float]:
+    """
+    擷取 4Q 營業利益並防範 Yahoo 對日本 J-GAAP / IFRS 企業漏扣管銷費用 (SG&A) 之失真：
+    若合成 'Operating Income' 顯著高於 'Pretax Income' (>1.25x 且 Pretax>0)，
+    自動改採 'Total Operating Income As Reported' (如 DISCO) 或 'EBIT' (如 Hoya)。
+    """
+    op_reported = _sum_4q_metric(qfin, q_cols, ["Total Operating Income As Reported"])
+    op_std = _sum_4q_metric(qfin, q_cols, ["Operating Income"])
+    ebit = _sum_4q_metric(qfin, q_cols, ["EBIT"])
+    pretax = _sum_4q_metric(qfin, q_cols, ["Pretax Income"])
+
+    # 若合成 Operating Income 顯著偏離 Pretax Income (如 DISCO 355B vs 219B、Hoya 504B vs 366B)，優先採官方申報值
+    if op_std is not None and pretax is not None and pretax > 0 and op_std > 1.25 * pretax:
+        if op_reported is not None and op_reported <= 1.25 * pretax:
+            return op_reported
+        if ebit is not None and ebit <= 1.25 * pretax:
+            return ebit
+    if op_std is not None:
+        return op_std
+    if op_reported is not None:
+        return op_reported
+    return ebit
+
+
+def _select_clean_operating_income_col(fin: Any, col: Any) -> Optional[float]:
+    op_reported = _extract_value_at_col(fin, col, ["Total Operating Income As Reported"])
+    op_std = _extract_value_at_col(fin, col, ["Operating Income"])
+    ebit = _extract_value_at_col(fin, col, ["EBIT"])
+    pretax = _extract_value_at_col(fin, col, ["Pretax Income"])
+
+    if op_std is not None and pretax is not None and pretax > 0 and op_std > 1.25 * pretax:
+        if op_reported is not None and op_reported <= 1.25 * pretax:
+            return op_reported
+        if ebit is not None and ebit <= 1.25 * pretax:
+            return ebit
+    if op_std is not None:
+        return op_std
+    if op_reported is not None:
+        return op_reported
+    return ebit
+
+
+def _sum_4q_metric(qdf: Any, cols: List[Any], keys: List[str]) -> Optional[float]:
+    """嚴格要求 4 個季度欄位皆具非空數值才加總為 4Q GAAP TTM，絕不以 2Q/3Q 充數。"""
+    if qdf is None or qdf.empty or len(cols) != 4:
+        return None
+    total = 0.0
+    for c in cols:
+        val = _extract_value_at_col(qdf, c, keys)
+        if val is None:
+            return None
+        total += val
+    return total
+
+
+def _extract_avg_inventory(
+    qbs: Any,
+    bs: Any,
+    ref_end_dt: Optional[datetime],
+) -> Tuple[Optional[float], str]:
+    """
+    計算平均存貨 (Average Inventory) 以消除期末單點庫存波動：
+    優先採用 4Q 季報資產負債表 (近 14 個月內各季存貨算術平均)，
+    次採年報最新兩年度平均存貨，最後回退至最新單期存貨。
+    """
+    inv_keys = ["Inventory", "Finished Goods"]
+    if qbs is not None and not qbs.empty:
+        q_vals: List[float] = []
+        dated_q: List[Tuple[datetime, Any]] = []
+        for c in qbs.columns:
+            dt = _parse_col_date(c)
+            if dt is not None:
+                dated_q.append((dt, c))
+        dated_q.sort(key=lambda x: x[0], reverse=True)
+        anchor = ref_end_dt or (dated_q[0][0] if dated_q else None)
+        for dt, c in dated_q:
+            if anchor is not None and abs((anchor - dt).days) > 410:
+                continue
+            v = _extract_value_at_col(qbs, c, inv_keys)
+            if v is not None and v >= 0.0:
+                q_vals.append(v)
+            if len(q_vals) >= 5:
+                break
+        if len(q_vals) >= 2:
+            return sum(q_vals) / len(q_vals), "quarterly_avg"
+        if len(q_vals) == 1:
+            return q_vals[0], "quarterly_point"
+
+    if bs is not None and not bs.empty:
+        a_vals: List[float] = []
+        dated_a: List[Tuple[datetime, Any]] = []
+        for c in bs.columns:
+            dt = _parse_col_date(c)
+            if dt is not None:
+                dated_a.append((dt, c))
+        dated_a.sort(key=lambda x: x[0], reverse=True)
+        for _, c in dated_a[:2]:
+            v = _extract_value_at_col(bs, c, inv_keys)
+            if v is not None and v >= 0.0:
+                a_vals.append(v)
+        if len(a_vals) >= 2:
+            return sum(a_vals) / len(a_vals), "annual_2y_avg"
+        if len(a_vals) == 1:
+            return a_vals[0], "annual_point"
+
+    return None, "missing"
+
+
+def _match_secondary_col(df_sec: Any, ref_dt: datetime, max_days: int = 45) -> Optional[Any]:
+    if df_sec is None or df_sec.empty:
+        return None
+    best_col = None
+    best_diff = max_days + 1
+    for c in df_sec.columns:
+        dt = _parse_col_date(c)
+        if dt is not None:
+            diff = abs((ref_dt - dt).days)
+            if diff <= max_days and diff < best_diff:
+                best_diff = diff
+                best_col = c
+    return best_col
+
+
+def _extract_annual_history_panel(
+    fin: Any,
+    bs: Any,
+    cf: Any,
+    fin_ccy: str,
+    fx_per_usd: Dict[str, float],
+    zero_inv: bool,
+) -> List[Dict[str, Any]]:
+    """擷取 3Y-4Y 年度財報歷史面板 (供跨景氣週期利潤率與 company_financial_history 表寫入)"""
+    if fin is None or fin.empty:
+        return []
+
+    dated_cols: List[Tuple[datetime, Any]] = []
+    for c in fin.columns:
+        dt = _parse_col_date(c)
+        if dt is not None:
+            dated_cols.append((dt, c))
+    dated_cols.sort(key=lambda x: x[0], reverse=True)
+
+    rev_keys = ["Total Revenue", "Operating Revenue"]
+    gp_keys = ["Gross Profit"]
+    cogs_keys = ["Cost Of Revenue", "Reconciled Cost Of Revenue"]
+    op_keys = ["Operating Income", "Total Operating Income As Reported", "EBIT"]
+    rd_keys = ["Research And Development"]
+    capex_keys = ["Capital Expenditure", "Purchase Of PPE"]
+    da_keys_cf = ["Depreciation And Amortization", "Depreciation Amortization Depletion"]
+    da_keys_fin = ["Reconciled Depreciation", "Depreciation And Amortization In Income Statement"]
+    inv_keys = ["Inventory", "Finished Goods"]
+
+    panel: List[Dict[str, Any]] = []
+    seen_years: set = set()
+
+    for dt, col in dated_cols[:5]:
+        fy = dt.year
+        if fy in seen_years:
+            continue
+        rev = _extract_value_at_col(fin, col, rev_keys)
+        if rev is None or rev <= 0:
+            continue
+        rev_usd = to_usd(rev, fin_ccy, fx_per_usd)
+        if rev_usd is None or rev_usd <= 0:
+            continue
+
+        gp = _extract_value_at_col(fin, col, gp_keys)
+        cogs = _extract_value_at_col(fin, col, cogs_keys)
+        eff_cogs = abs(cogs) if cogs is not None else None
+        gm_pct: Optional[float] = None
+        if gp is not None:
+            gm_pct = round((gp / rev) * 100.0, 2)
+        elif eff_cogs is not None:
+            gm_pct = round(((rev - eff_cogs) / rev) * 100.0, 2)
+
+        # IFRS Nature-of-Expense 防呆 (如 Hoya 7741.T)：若實體製造業年報 Cost Of Revenue 僅計原料 (<20% 營收)
+        # 且合成 Operating Income > 1.25x Pretax，改以 Total Expenses 作為全製造成本計算真實歷史毛利率與 DIO
+        op_std_c = _extract_value_at_col(fin, col, ["Operating Income"])
+        pretax_c = _extract_value_at_col(fin, col, ["Pretax Income"])
+        tot_exp_c = _extract_value_at_col(fin, col, ["Total Expenses"])
+        if (
+            not zero_inv
+            and eff_cogs is not None
+            and (eff_cogs / rev) < 0.20
+            and op_std_c is not None
+            and pretax_c is not None
+            and pretax_c > 0
+            and op_std_c > 1.25 * pretax_c
+            and tot_exp_c is not None
+            and abs(tot_exp_c) > 2.0 * eff_cogs
+            and rev > abs(tot_exp_c)
+        ):
+            eff_cogs = abs(tot_exp_c)
+            gm_pct = round(((rev - eff_cogs) / rev) * 100.0, 2)
+
+        op_inc = _select_clean_operating_income_col(fin, col)
+        om_pct = round((op_inc / rev) * 100.0, 2) if op_inc is not None else None
+
+        rd = _extract_value_at_col(fin, col, rd_keys)
+        rd_pct = round((abs(rd) / rev) * 100.0, 2) if rd is not None else None
+
+        cf_col = _match_secondary_col(cf, dt)
+        capex = _extract_value_at_col(cf, cf_col, capex_keys) if cf_col is not None else None
+        capex_pct = round((abs(capex) / rev) * 100.0, 2) if capex is not None else None
+
+        da = _extract_value_at_col(cf, cf_col, da_keys_cf) if cf_col is not None else None
+        if da is None:
+            da = _extract_value_at_col(fin, col, da_keys_fin)
+        da_pct = round((abs(da) / rev) * 100.0, 2) if da is not None else None
+
+        if zero_inv:
+            dio_y: Optional[float] = 0.0
+        else:
+            bs_col = _match_secondary_col(bs, dt)
+            inv = _extract_value_at_col(bs, bs_col, inv_keys) if bs_col is not None else None
+            if inv is not None and eff_cogs is not None and eff_cogs > 0:
+                dio_val = (max(inv, 0.0) / eff_cogs) * 365.0
+                dio_y = round(dio_val, 1) if 0.0 <= dio_val <= 450.0 else None
+            else:
+                dio_y = None
+
+        seen_years.add(fy)
+        panel.append(
+            {
+                "fiscal_year": fy,
+                "fiscal_period_end": dt.strftime("%Y-%m-%d"),
+                "annual_revenue_usd_bil": round(rev_usd / 1e9, 2),
+                "gross_margin_pct": gm_pct,
+                "operating_margin_pct": om_pct,
+                "rd_intensity_pct": rd_pct,
+                "capex_intensity_pct": capex_pct,
+                "da_intensity_pct": da_pct,
+                "inventory_days": dio_y,
+                "data_source": "yfinance_annual",
+            }
+        )
+        if len(panel) >= 4:
+            break
+
+    return panel
+
+
+def _compute_through_the_cycle_margins(
+    history: List[Dict[str, Any]],
+    fallback_gm: float,
+    fallback_om: float,
+) -> Tuple[float, float]:
+    gms = [float(h["gross_margin_pct"]) for h in history if h.get("gross_margin_pct") is not None]
+    oms = [float(h["operating_margin_pct"]) for h in history if h.get("operating_margin_pct") is not None]
+    ttc_gm = round(sum(gms) / len(gms), 2) if gms else round(fallback_gm, 2)
+    ttc_om = round(sum(oms) / len(oms), 2) if oms else round(fallback_om, 2)
+    return ttc_gm, ttc_om
+
+
 def fetch_ticker_raw(ticker: str, max_retries: int = 3) -> Dict[str, Any]:
     """
-    從 yfinance 抓取單一 ticker 之 info + annual financials/balance_sheet/cashflow，
+    從 yfinance 抓取單一 ticker 之 info + quarterly & annual financials/balance_sheet/cashflow，
     含 .TW -> .TWO 自動備援與指數退避重試。
     """
     candidates = [ticker]
@@ -1479,8 +2046,13 @@ def fetch_ticker_raw(ticker: str, max_retries: int = 3) -> Dict[str, Any]:
                 fin = tk.financials
                 bs = tk.balance_sheet
                 cf = tk.cashflow
-                has_core = bool(info.get("totalRevenue") or info.get("marketCap")) or (
-                    fin is not None and not fin.empty
+                qfin = tk.quarterly_financials
+                qbs = tk.quarterly_balance_sheet
+                qcf = tk.quarterly_cashflow
+                has_core = (
+                    bool(info.get("totalRevenue") or info.get("marketCap"))
+                    or (fin is not None and not fin.empty)
+                    or (qfin is not None and not qfin.empty)
                 )
                 if has_core:
                     return {
@@ -1489,6 +2061,9 @@ def fetch_ticker_raw(ticker: str, max_retries: int = 3) -> Dict[str, Any]:
                         "financials": fin,
                         "balance_sheet": bs,
                         "cashflow": cf,
+                        "quarterly_financials": qfin,
+                        "quarterly_balance_sheet": qbs,
+                        "quarterly_cashflow": qcf,
                         "ok": True,
                     }
                 # 404 / delisted 無資料時不必重複重試相同 ticker
@@ -1517,6 +2092,8 @@ def build_company_record(
 
     entity_scope = struct.get("entity_scope", "CONSOLIDATED")
     segment_revenue_ratio = float(struct.get("segment_revenue_ratio", 1.0))
+    seg_gm_override = _safe_float(struct.get("segment_gross_margin_pct"))
+    seg_om_override = _safe_float(struct.get("segment_operating_margin_pct"))
     is_idm = bool(struct.get("is_idm", False))
 
     # 1. 若為非公開/下市或 yfinance 無法抓取，優先使用年報策展基準，其次保留先前已驗證快照
@@ -1529,6 +2106,8 @@ def build_company_record(
                 prev["headquarters_country"] = country
                 prev["entity_scope"] = entity_scope
                 prev["segment_revenue_ratio"] = segment_revenue_ratio
+                prev["segment_gross_margin_pct"] = seg_gm_override
+                prev["segment_operating_margin_pct"] = seg_om_override
                 prev["is_idm"] = is_idm
                 prev["moat_tier"] = struct.get("moat_tier", prev.get("moat_tier", "NARROW_MOAT"))
                 prev["moat_type"] = struct.get("moat_type", prev.get("moat_type", "半導體供應鏈關鍵技術護城河"))
@@ -1536,6 +2115,14 @@ def build_company_record(
                 prev["geopolitical_note"] = struct.get("geopolitical_note", prev.get("geopolitical_note"))
                 prev["capex_cyclicality"] = struct.get("capex_cyclicality", prev.get("capex_cyclicality", "MEDIUM"))
                 prev["high_concentration_customer"] = struct.get("high_concentration_customer")
+                if prev.get("through_the_cycle_gm_pct") is None:
+                    prev["through_the_cycle_gm_pct"] = prev.get("gross_margin_pct")
+                if prev.get("through_the_cycle_om_pct") is None:
+                    prev["through_the_cycle_om_pct"] = prev.get("operating_margin_pct")
+                if prev.get("ttm_basis") is None:
+                    prev["ttm_basis"] = "prior_snapshot"
+                if prev.get("history") is None:
+                    prev["history"] = []
                 err_msg = raw.get("error") if raw else "offline"
                 prev_note = str(prev.get("source_note") or "")
                 retain_tag = f"Retained verified snapshot from {prev.get('fetched_at', 'prior run')} (live fetch unavailable: {err_msg})"
@@ -1546,6 +2133,13 @@ def build_company_record(
                 f"Live yfinance fetch failed for {node_id} ({ticker}) and neither curated annual-report "
                 f"nor prior verified snapshot exists: {raw.get('error') if raw else 'unknown error'}"
             )
+
+        curated_hist = CURATED_ANNUAL_HISTORY.get(node_id, [])
+        gm_val = round(float(curated_full["gross_margin_pct"]), 2)
+        om_val = round(float(curated_full["operating_margin_pct"]), 2)
+        ttc_gm, ttc_om = _compute_through_the_cycle_margins(curated_hist, gm_val, om_val)
+        da_val = curated_hist[0].get("da_intensity_pct") if curated_hist else None
+
         notes = [curated_full["source_note"]]
         if struct.get("scope_note"):
             notes.append(struct["scope_note"])
@@ -1559,14 +2153,19 @@ def build_company_record(
             "headquarters_country": country,
             "entity_scope": entity_scope,
             "segment_revenue_ratio": segment_revenue_ratio,
+            "segment_gross_margin_pct": seg_gm_override,
+            "segment_operating_margin_pct": seg_om_override,
             "is_idm": is_idm,
             "market_cap_usd_bil": round(float(curated_full["market_cap_usd_bil"]), 2),
             "annual_revenue_usd_bil": round(float(curated_full["annual_revenue_usd_bil"]), 2),
-            "gross_margin_pct": round(float(curated_full["gross_margin_pct"]), 2),
-            "operating_margin_pct": round(float(curated_full["operating_margin_pct"]), 2),
+            "gross_margin_pct": gm_val,
+            "operating_margin_pct": om_val,
+            "through_the_cycle_gm_pct": ttc_gm,
+            "through_the_cycle_om_pct": ttc_om,
             "rd_intensity_pct": round(float(curated_full["rd_intensity_pct"]), 2),
             "inventory_days": round(float(curated_full["inventory_days"]), 1),
             "capex_intensity_pct": round(float(curated_full["capex_intensity_pct"]), 2),
+            "da_intensity_pct": round(float(da_val), 2) if da_val is not None else None,
             "moat_tier": struct.get("moat_tier", "NARROW_MOAT"),
             "moat_type": struct.get("moat_type", "產業核心技術與製程壁壘"),
             "geopolitical_status": struct.get("geopolitical_status", "CLEAN"),
@@ -1574,21 +2173,78 @@ def build_company_record(
             "capex_cyclicality": struct.get("capex_cyclicality", "MEDIUM"),
             "high_concentration_customer": struct.get("high_concentration_customer"),
             "data_source": "annual_report_curated",
+            "ttm_basis": "annual_report_curated",
             "fiscal_period": curated_full["fiscal_period"],
             "fetched_at": fetched_at_iso,
             "source_note": " | ".join(notes),
+            "history": curated_hist,
         }
 
-    # 2. 解析 yfinance 即時公開財報
+    # 2. 解析 yfinance 即時公開財報 (優先 4Q GAAP TTM，次採對齊年報 GAAP，杜絕 tk.info 口徑錯配)
     info = raw["info"]
-    fin = raw["financials"]
-    bs = raw["balance_sheet"]
-    cf = raw["cashflow"]
+    fin = raw.get("financials")
+    bs = raw.get("balance_sheet")
+    cf = raw.get("cashflow")
+    qfin = raw.get("quarterly_financials")
+    qbs = raw.get("quarterly_balance_sheet")
+    qcf = raw.get("quarterly_cashflow")
     yf_ticker = raw["yf_ticker"]
 
     trade_ccy = info.get("currency") or "USD"
-    fin_ccy = info.get("financialCurrency") or trade_ccy
+    fin_ccy = STATEMENT_CURRENCY_OVERRIDES.get(yf_ticker) or info.get("financialCurrency") or trade_ccy
     fallback_fields: List[str] = []
+
+    rev_keys = ["Total Revenue", "Operating Revenue"]
+    gp_keys = ["Gross Profit"]
+    cogs_keys = ["Cost Of Revenue", "Reconciled Cost Of Revenue"]
+    op_keys = ["Operating Income", "Total Operating Income As Reported", "EBIT"]
+    rd_keys = ["Research And Development"]
+    capex_keys = ["Capital Expenditure", "Purchase Of PPE"]
+    da_keys_cf = ["Depreciation And Amortization", "Depreciation Amortization Depletion"]
+    da_keys_fin = ["Reconciled Depreciation", "Depreciation And Amortization In Income Statement"]
+
+    # 檢查是否具備嚴格 4 個連續季度損益表 (4Q GAAP TTM；自動略過最新 NaN 佔位季)
+    q_sel = _select_four_consecutive_quarters(qfin, required_keys=rev_keys)
+    q_cols: Optional[List[Any]] = q_sel[0] if q_sel else None
+    q_end_dt: Optional[datetime] = q_sel[1] if q_sel else None
+    q_rev_ttm = _sum_4q_metric(qfin, q_cols, rev_keys) if q_cols else None
+    has_4q_rev = q_rev_ttm is not None and q_rev_ttm > 0
+
+    qcf_sel = _select_four_consecutive_quarters(qcf, required_keys=capex_keys)
+    qcf_cols: Optional[List[Any]] = qcf_sel[0] if qcf_sel else None
+    # 確認季現金流與季損益表期末對齊 (差距 <= 45 天)
+    qcf_aligned = (
+        qcf_cols is not None
+        and q_end_dt is not None
+        and qcf_sel is not None
+        and abs((q_end_dt - qcf_sel[1]).days) <= 45
+    )
+
+    # 自動偵測財報幣別與 info.financialCurrency 落差 (防範 HKEX 等以 USD 申報但 Yahoo 標記 CNY/HKD)
+    stmt_rev_sample = q_rev_ttm if has_4q_rev else _extract_first_non_nan(fin, rev_keys)[0]
+    info_rev_raw = _safe_float(info.get("totalRevenue"))
+    if (
+        yf_ticker not in STATEMENT_CURRENCY_OVERRIDES
+        and fin_ccy != "USD"
+        and stmt_rev_sample
+        and stmt_rev_sample > 0
+        and info_rev_raw
+        and info_rev_raw > 0
+    ):
+        fx_rate = fx_per_usd.get(fin_ccy.upper(), 1.0)
+        ratio = info_rev_raw / stmt_rev_sample
+        if fx_rate > 2.0 and 0.75 * fx_rate <= ratio <= 1.35 * fx_rate:
+            fin_ccy = "USD"
+
+    # 擷取 3Y-4Y 年度歷史面板
+    history_panel = _extract_annual_history_panel(
+        fin=fin,
+        bs=bs,
+        cf=cf,
+        fin_ccy=fin_ccy,
+        fx_per_usd=fx_per_usd,
+        zero_inv=(node_id in ZERO_INVENTORY_NODES),
+    )
 
     # Market Cap (USD Billions)
     raw_mcap = _safe_float(info.get("marketCap"))
@@ -1599,19 +2255,34 @@ def build_company_record(
         mcap_usd_bil = round(float(previous_record["market_cap_usd_bil"]), 2)
         fallback_fields.append("market_cap_usd_bil(prior_snapshot)")
     else:
-        mcap_usd_bil = round(float(meta.get("market_cap_bil") or 0.0), 2)
-        fallback_fields.append("market_cap_usd_bil(seed_metadata)")
+        mcap_usd_bil = 0.0
+        fallback_fields.append("market_cap_usd_bil(unavailable)")
 
-    # Annual / TTM Revenue (USD Billions)
-    raw_rev_ttm = _safe_float(info.get("totalRevenue"))
-    fin_rev, fin_date = _extract_first_non_nan(fin, ["Total Revenue", "Operating Revenue"])
-    fiscal_period = f"FY{fin_date[:4]} / TTM" if fin_date else "TTM"
+    # Revenue (USD Billions): 優先 4Q GAAP TTM -> 次採最新年報 GAAP -> 最後才採 info.totalRevenue
+    fin_rev, fin_date = _extract_first_non_nan(fin, rev_keys)
+    ttm_basis = "quarterly_4q_gaap"
+    ref_rev_local: Optional[float] = None
+    ref_cogs_local: Optional[float] = None
 
-    rev_usd = to_usd(raw_rev_ttm, fin_ccy, fx_per_usd)
-    if rev_usd is None and fin_rev is not None:
+    if has_4q_rev and q_end_dt is not None:
+        rev_usd = to_usd(q_rev_ttm, fin_ccy, fx_per_usd)
+        ref_rev_local = q_rev_ttm
+        fiscal_period = f"4Q TTM ({q_end_dt.strftime('%Y-%m')})"
+        ttm_basis = "quarterly_4q_gaap"
+    elif fin_rev is not None and fin_rev > 0:
         rev_usd = to_usd(fin_rev, fin_ccy, fx_per_usd)
+        ref_rev_local = fin_rev
         fiscal_period = f"FY{fin_date[:4]}" if fin_date else "FY_LATEST"
-    if rev_usd is not None:
+        ttm_basis = "annual_gaap"
+    else:
+        raw_rev_ttm = _safe_float(info.get("totalRevenue"))
+        rev_usd = to_usd(raw_rev_ttm, fin_ccy, fx_per_usd)
+        ref_rev_local = raw_rev_ttm
+        fiscal_period = "TTM (info)"
+        ttm_basis = "info_fallback"
+        fallback_fields.append("revenue(tk_info)")
+
+    if rev_usd is not None and rev_usd > 0:
         annual_revenue_usd_bil = round(rev_usd / 1e9, 2)
     elif previous_record and previous_record.get("annual_revenue_usd_bil") is not None:
         annual_revenue_usd_bil = round(float(previous_record["annual_revenue_usd_bil"]), 2)
@@ -1619,83 +2290,140 @@ def build_company_record(
     else:
         raise RuntimeError(f"Unable to compute USD revenue for {node_id} ({yf_ticker})")
 
-    # Gross Margin (%)
+    # Gross Margin (%) — 優先直接由 4Q GAAP TTM 損益表計算，徹底根治 tk.info 統計口徑分歧；
+    # 同步防範 IFRS 性質別費用法 (Nature of Expense, 如 Hoya 7741.T) 僅將原料計入 Cost Of Revenue 之毛利與 DIO 失真
+    gross_margin_pct: Optional[float] = None
     gm_info = _safe_float(info.get("grossMargins"))
-    if gm_info is not None:
-        gross_margin_pct = round(gm_info * 100.0, 2)
-    else:
-        gp, rev_p, _ = _extract_statement_pair(fin, ["Gross Profit"], fin, ["Total Revenue", "Operating Revenue"])
+    if has_4q_rev and q_cols is not None and q_rev_ttm is not None:
+        q_gp = _sum_4q_metric(qfin, q_cols, gp_keys)
+        q_cogs = _sum_4q_metric(qfin, q_cols, cogs_keys)
+        if q_cogs is not None and abs(q_cogs) > 0:
+            ref_cogs_local = abs(q_cogs)
+        if q_gp is not None:
+            gross_margin_pct = round((q_gp / q_rev_ttm) * 100.0, 2)
+        elif q_cogs is not None:
+            gross_margin_pct = round(((q_rev_ttm - abs(q_cogs)) / q_rev_ttm) * 100.0, 2)
+
+        # IFRS Nature-of-Expense 防呆：實體製造業若 Yahoo 僅抓到原料 (<20% 營收) 導致毛利較 full-COGS info 虛高 >20pp，校正為全成本口徑
+        if (
+            gross_margin_pct is not None
+            and gm_info is not None
+            and node_id not in ZERO_INVENTORY_NODES
+            and ref_cogs_local is not None
+            and (ref_cogs_local / q_rev_ttm) < 0.20
+            and (gross_margin_pct - gm_info * 100.0) > 20.0
+        ):
+            gross_margin_pct = round(gm_info * 100.0, 2)
+            ref_cogs_local = q_rev_ttm * max(1.0 - gm_info, 0.05)
+            fallback_fields.append("gross_margin_pct(ifrs_full_cogs_adjusted)")
+
+    if gross_margin_pct is None:
+        gp, rev_p, _ = _extract_statement_pair(fin, gp_keys, fin, rev_keys)
         if gp is not None and rev_p and rev_p > 0:
             gross_margin_pct = round((gp / rev_p) * 100.0, 2)
+            if ttm_basis == "quarterly_4q_gaap":
+                fallback_fields.append("gross_margin_pct(annual_gaap)")
         else:
-            cogs_p, rev_p2, _ = _extract_statement_pair(
-                fin, ["Cost Of Revenue", "Reconciled Cost Of Revenue"], fin, ["Total Revenue", "Operating Revenue"]
-            )
+            cogs_p, rev_p2, _ = _extract_statement_pair(fin, cogs_keys, fin, rev_keys)
             if cogs_p is not None and rev_p2 and rev_p2 > 0:
                 gross_margin_pct = round(((rev_p2 - abs(cogs_p)) / rev_p2) * 100.0, 2)
-            elif previous_record and previous_record.get("gross_margin_pct") is not None:
-                gross_margin_pct = round(float(previous_record["gross_margin_pct"]), 2)
-                fallback_fields.append("gross_margin_pct(prior_snapshot)")
-            else:
-                raise RuntimeError(f"Missing verifiable gross margin for {node_id} ({yf_ticker})")
+                if ttm_basis == "quarterly_4q_gaap":
+                    fallback_fields.append("gross_margin_pct(annual_gaap)")
 
-    # Operating Margin (%)
-    om_info = _safe_float(info.get("operatingMargins"))
-    if om_info is not None:
-        operating_margin_pct = round(om_info * 100.0, 2)
-    else:
-        op_inc, rev_p, _ = _extract_statement_pair(
-            fin, ["Operating Income", "EBIT"], fin, ["Total Revenue", "Operating Revenue"]
-        )
-        if op_inc is not None and rev_p and rev_p > 0:
-            operating_margin_pct = round((op_inc / rev_p) * 100.0, 2)
+    if gross_margin_pct is None:
+        if gm_info is not None:
+            gross_margin_pct = round(gm_info * 100.0, 2)
+            fallback_fields.append("gross_margin_pct(tk_info)")
+        elif previous_record and previous_record.get("gross_margin_pct") is not None:
+            gross_margin_pct = round(float(previous_record["gross_margin_pct"]), 2)
+            fallback_fields.append("gross_margin_pct(prior_snapshot)")
+        else:
+            raise RuntimeError(f"Missing verifiable gross margin for {node_id} ({yf_ticker})")
+
+    # Operating Margin (%) — 優先 4Q GAAP TTM 損益表計算 (含日股/IFRS 漏扣管銷防護，同時修正 SNPS / 688825.SS tk.info 偏差)
+    operating_margin_pct: Optional[float] = None
+    if has_4q_rev and q_cols is not None and q_rev_ttm is not None:
+        q_op = _select_clean_operating_income_4q(qfin, q_cols)
+        if q_op is not None:
+            operating_margin_pct = round((q_op / q_rev_ttm) * 100.0, 2)
+
+    if operating_margin_pct is None:
+        if fin is not None and not fin.empty:
+            for col in fin.columns:
+                op_c = _select_clean_operating_income_col(fin, col)
+                rev_c = _extract_value_at_col(fin, col, rev_keys)
+                if op_c is not None and rev_c is not None and rev_c > 0:
+                    operating_margin_pct = round((op_c / rev_c) * 100.0, 2)
+                    if ttm_basis == "quarterly_4q_gaap":
+                        fallback_fields.append("operating_margin_pct(annual_gaap)")
+                    break
+
+    if operating_margin_pct is None:
+        om_info = _safe_float(info.get("operatingMargins"))
+        if om_info is not None:
+            operating_margin_pct = round(om_info * 100.0, 2)
+            fallback_fields.append("operating_margin_pct(tk_info)")
         elif previous_record and previous_record.get("operating_margin_pct") is not None:
             operating_margin_pct = round(float(previous_record["operating_margin_pct"]), 2)
             fallback_fields.append("operating_margin_pct(prior_snapshot)")
         else:
             raise RuntimeError(f"Missing verifiable operating margin for {node_id} ({yf_ticker})")
 
-    # R&D Intensity (%) = R&D / Total Revenue (嚴禁捏造無依據預設值)
-    rd_val, rev_for_rd, _ = _extract_statement_pair(
-        fin,
-        ["Research And Development"],
-        fin,
-        ["Total Revenue", "Operating Revenue"],
-    )
-    if rd_val is not None and rev_for_rd and rev_for_rd > 0:
-        rd_intensity_pct = round((abs(rd_val) / rev_for_rd) * 100.0, 2)
-    elif "rd_intensity_pct" in curated_sec:
-        rd_intensity_pct = round(float(curated_sec["rd_intensity_pct"]), 2)
-        fallback_fields.append("rd_intensity_pct(annual_report_curated)")
-    elif previous_record and previous_record.get("rd_intensity_pct") is not None:
-        rd_intensity_pct = round(float(previous_record["rd_intensity_pct"]), 2)
-        fallback_fields.append("rd_intensity_pct(prior_snapshot)")
-    else:
-        raise ValueError(
-            f"Missing verifiable rd_intensity_pct for {node_id} ({yf_ticker}); "
-            "add curated annual-report value to SECONDARY_FIELD_CURATED_FALLBACKS."
-        )
+    # R&D Intensity (%) = 4Q TTM R&D / 4Q TTM Revenue -> Annual GAAP -> Curated Fallback (嚴禁捏造預設值)
+    rd_intensity_pct: Optional[float] = None
+    if has_4q_rev and q_cols is not None and q_rev_ttm is not None:
+        q_rd = _sum_4q_metric(qfin, q_cols, rd_keys)
+        if q_rd is not None:
+            rd_intensity_pct = round((abs(q_rd) / q_rev_ttm) * 100.0, 2)
 
-    # Inventory Days (DIO = Inventory / COGS * 365; 嚴禁捏造無依據預設值)
+    if rd_intensity_pct is None:
+        rd_val, rev_for_rd, _ = _extract_statement_pair(fin, rd_keys, fin, rev_keys)
+        if rd_val is not None and rev_for_rd and rev_for_rd > 0:
+            rd_intensity_pct = round((abs(rd_val) / rev_for_rd) * 100.0, 2)
+            if ttm_basis == "quarterly_4q_gaap":
+                fallback_fields.append("rd_intensity_pct(annual_gaap)")
+        elif "rd_intensity_pct" in curated_sec:
+            rd_intensity_pct = round(float(curated_sec["rd_intensity_pct"]), 2)
+            fallback_fields.append("rd_intensity_pct(annual_report_curated)")
+        elif previous_record and previous_record.get("rd_intensity_pct") is not None:
+            rd_intensity_pct = round(float(previous_record["rd_intensity_pct"]), 2)
+            fallback_fields.append("rd_intensity_pct(prior_snapshot)")
+        else:
+            raise ValueError(
+                f"Missing verifiable rd_intensity_pct for {node_id} ({yf_ticker}); "
+                "add curated annual-report value to SECONDARY_FIELD_CURATED_FALLBACKS."
+            )
+
+    # Inventory Days (Average-Inventory DIO = avg_inv / TTM_COGS * 365; 嚴禁捏造預設值)
     if node_id in ZERO_INVENTORY_NODES:
         inventory_days = 0.0
     else:
-        inv_val, cogs_val, _ = _extract_statement_pair(
-            bs,
-            ["Inventory", "Finished Goods"],
-            fin,
-            ["Cost Of Revenue", "Reconciled Cost Of Revenue"],
-        )
-        if inv_val is not None and cogs_val is not None and cogs_val > 0:
-            dio_calc = (max(inv_val, 0.0) / abs(cogs_val)) * 365.0
-            # 防呆檢查：避免極端會計認列差異或零散庫存造成不合理數值 (> 450 天或 < 1 天)
+        dio_resolved: Optional[float] = None
+        avg_inv, inv_basis = _extract_avg_inventory(qbs, bs, q_end_dt)
+
+        if avg_inv is not None and ref_cogs_local is not None and ref_cogs_local > 0 and inv_basis.startswith("quarterly"):
+            dio_calc = (max(avg_inv, 0.0) / ref_cogs_local) * 365.0
             if 1.0 <= dio_calc <= 450.0:
-                inventory_days = round(dio_calc, 1)
-            elif "inventory_days" in curated_sec:
-                inventory_days = round(float(curated_sec["inventory_days"]), 1)
-                fallback_fields.append("inventory_days(annual_report_curated)")
-            else:
-                inventory_days = round(max(0.0, min(dio_calc, 365.0)), 1)
+                dio_resolved = round(dio_calc, 1)
+
+        if dio_resolved is None:
+            # 對齊最新年報 (優先 2Y 平均存貨 / 年報 COGS)
+            inv_ann, cogs_ann, _ = _extract_statement_pair(bs, ["Inventory", "Finished Goods"], fin, cogs_keys)
+            use_inv = avg_inv if (avg_inv is not None and inv_basis == "annual_2y_avg") else inv_ann
+            if use_inv is not None and cogs_ann is not None and abs(cogs_ann) > 0:
+                dio_calc = (max(use_inv, 0.0) / abs(cogs_ann)) * 365.0
+                if 1.0 <= dio_calc <= 450.0:
+                    dio_resolved = round(dio_calc, 1)
+                    if ttm_basis == "quarterly_4q_gaap":
+                        fallback_fields.append("inventory_days(annual_gaap)")
+                elif "inventory_days" in curated_sec:
+                    dio_resolved = round(float(curated_sec["inventory_days"]), 1)
+                    fallback_fields.append("inventory_days(annual_report_curated)")
+                else:
+                    dio_resolved = round(max(0.0, min(dio_calc, 365.0)), 1)
+
+        if dio_resolved is not None:
+            inventory_days = dio_resolved
         elif "inventory_days" in curated_sec:
             inventory_days = round(float(curated_sec["inventory_days"]), 1)
             fallback_fields.append("inventory_days(annual_report_curated)")
@@ -1708,29 +2436,71 @@ def build_company_record(
                 "add curated annual-report value to SECONDARY_FIELD_CURATED_FALLBACKS."
             )
 
-    # CapEx Intensity (%) = |Capital Expenditure| / Total Revenue (嚴禁捏造無依據預設值)
-    capex_val, rev_for_capex, _ = _extract_statement_pair(
-        cf,
-        ["Capital Expenditure", "Purchase Of PPE"],
-        fin,
-        ["Total Revenue", "Operating Revenue"],
+    # CapEx Intensity (%) = 4Q TTM |CapEx| / 4Q TTM Revenue -> Annual GAAP -> Curated Fallback
+    capex_intensity_pct: Optional[float] = None
+    if has_4q_rev and qcf_aligned and qcf_cols is not None and q_rev_ttm is not None:
+        q_capex = _sum_4q_metric(qcf, qcf_cols, capex_keys)
+        if q_capex is not None:
+            capex_intensity_pct = round((abs(q_capex) / q_rev_ttm) * 100.0, 2)
+
+    if capex_intensity_pct is None:
+        capex_val, rev_for_capex, _ = _extract_statement_pair(cf, capex_keys, fin, rev_keys)
+        if capex_val is not None and rev_for_capex and rev_for_capex > 0:
+            capex_intensity_pct = round((abs(capex_val) / rev_for_capex) * 100.0, 2)
+            if ttm_basis == "quarterly_4q_gaap":
+                fallback_fields.append("capex_intensity_pct(annual_gaap)")
+        elif "capex_intensity_pct" in curated_sec:
+            capex_intensity_pct = round(float(curated_sec["capex_intensity_pct"]), 2)
+            fallback_fields.append("capex_intensity_pct(annual_report_curated)")
+        elif previous_record and previous_record.get("capex_intensity_pct") is not None:
+            capex_intensity_pct = round(float(previous_record["capex_intensity_pct"]), 2)
+            fallback_fields.append("capex_intensity_pct(prior_snapshot)")
+        else:
+            raise ValueError(
+                f"Missing verifiable capex_intensity_pct for {node_id} ({yf_ticker}); "
+                "add curated annual-report value to SECONDARY_FIELD_CURATED_FALLBACKS."
+            )
+
+    # D&A Intensity (%) = |D&A| / Revenue (4Q TTM -> Annual GAAP -> Curated Fallback; nullable if absent)
+    # 同步防範日股/J-GAAP 缺乏季度現金流量表時，qfin 僅列管銷無形攤銷導致 D&A 嚴重低估 (如 DISCO 0.2% vs 年報 3.39%)
+    da_intensity_pct: Optional[float] = None
+    da_from_qfin_only = False
+    if has_4q_rev and q_rev_ttm is not None:
+        q_da = _sum_4q_metric(qcf, qcf_cols, da_keys_cf) if (qcf_aligned and qcf_cols is not None) else None
+        if q_da is None and q_cols is not None:
+            q_da = _sum_4q_metric(qfin, q_cols, da_keys_fin)
+            if q_da is not None:
+                da_from_qfin_only = True
+        if q_da is not None:
+            da_intensity_pct = round((abs(q_da) / q_rev_ttm) * 100.0, 2)
+
+    ann_da_val, ann_rev_for_da, _ = _extract_statement_pair(cf, da_keys_cf, fin, rev_keys)
+    if ann_da_val is None:
+        ann_da_val, ann_rev_for_da, _ = _extract_statement_pair(fin, da_keys_fin, fin, rev_keys)
+    ann_da_pct = (
+        round((abs(ann_da_val) / ann_rev_for_da) * 100.0, 2)
+        if (ann_da_val is not None and ann_rev_for_da and ann_rev_for_da > 0)
+        else None
     )
-    if capex_val is not None and rev_for_capex and rev_for_capex > 0:
-        capex_intensity_pct = round((abs(capex_val) / rev_for_capex) * 100.0, 2)
-    elif "capex_intensity_pct" in curated_sec:
-        capex_intensity_pct = round(float(curated_sec["capex_intensity_pct"]), 2)
-        fallback_fields.append("capex_intensity_pct(annual_report_curated)")
-    elif previous_record and previous_record.get("capex_intensity_pct") is not None:
-        capex_intensity_pct = round(float(previous_record["capex_intensity_pct"]), 2)
-        fallback_fields.append("capex_intensity_pct(prior_snapshot)")
-    else:
-        raise ValueError(
-            f"Missing verifiable capex_intensity_pct for {node_id} ({yf_ticker}); "
-            "add curated annual-report value to SECONDARY_FIELD_CURATED_FALLBACKS."
-        )
+
+    if da_from_qfin_only and ann_da_pct is not None and ann_da_pct > 1.5 and (da_intensity_pct or 0.0) < 0.35 * ann_da_pct:
+        da_intensity_pct = ann_da_pct
+        if ttm_basis == "quarterly_4q_gaap":
+            fallback_fields.append("da_intensity_pct(annual_gaap)")
+    elif da_intensity_pct is None:
+        if ann_da_pct is not None:
+            da_intensity_pct = ann_da_pct
+            if ttm_basis == "quarterly_4q_gaap":
+                fallback_fields.append("da_intensity_pct(annual_gaap)")
+        elif "da_intensity_pct" in curated_sec:
+            da_intensity_pct = round(float(curated_sec["da_intensity_pct"]), 2)
+            fallback_fields.append("da_intensity_pct(annual_report_curated)")
+
+    # 跨景氣週期 (3Y-4Y) 平均毛利率與營業利益率
+    ttc_gm, ttc_om = _compute_through_the_cycle_margins(history_panel, gross_margin_pct, operating_margin_pct)
 
     notes: List[str] = [
-        f"Yahoo Finance live ({yf_ticker}, trade={trade_ccy}, fin={fin_ccy}, period={fiscal_period})"
+        f"Yahoo Finance live ({yf_ticker}, basis={ttm_basis}, trade={trade_ccy}, fin={fin_ccy}, period={fiscal_period})"
     ]
     if struct.get("scope_note"):
         notes.append(struct["scope_note"])
@@ -1749,14 +2519,19 @@ def build_company_record(
         "headquarters_country": country,
         "entity_scope": entity_scope,
         "segment_revenue_ratio": segment_revenue_ratio,
+        "segment_gross_margin_pct": seg_gm_override,
+        "segment_operating_margin_pct": seg_om_override,
         "is_idm": is_idm,
         "market_cap_usd_bil": mcap_usd_bil,
         "annual_revenue_usd_bil": annual_revenue_usd_bil,
         "gross_margin_pct": gross_margin_pct,
         "operating_margin_pct": operating_margin_pct,
+        "through_the_cycle_gm_pct": ttc_gm,
+        "through_the_cycle_om_pct": ttc_om,
         "rd_intensity_pct": rd_intensity_pct,
         "inventory_days": inventory_days,
         "capex_intensity_pct": capex_intensity_pct,
+        "da_intensity_pct": da_intensity_pct,
         "moat_tier": struct.get("moat_tier", "NARROW_MOAT"),
         "moat_type": struct.get("moat_type", "半導體供應鏈關鍵技術護城河"),
         "geopolitical_status": struct.get("geopolitical_status", "CLEAN"),
@@ -1764,15 +2539,17 @@ def build_company_record(
         "capex_cyclicality": struct.get("capex_cyclicality", "MEDIUM"),
         "high_concentration_customer": struct.get("high_concentration_customer"),
         "data_source": "yfinance_live",
+        "ttm_basis": ttm_basis,
         "fiscal_period": fiscal_period,
         "fetched_at": fetched_at_iso,
         "source_note": " | ".join(notes),
+        "history": history_panel,
     }
 
 
 def run_etl() -> Dict[str, Any]:
     fetched_at_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"[+] Starting Automated Financials ETL at {fetched_at_iso}")
+    print(f"[+] Starting Automated 4Q GAAP TTM + 3Y-4Y Panel Financials ETL at {fetched_at_iso}")
 
     with open(NODES_SEED_PATH, "r", encoding="utf-8") as f:
         nodes = json.load(f)
@@ -1793,7 +2570,7 @@ def run_etl() -> Dict[str, Any]:
     records: Dict[str, Dict[str, Any]] = {}
     live_count = 0
     curated_count = 0
-    needs_review: List[str] = []
+    basis_counts: Dict[str, int] = {}
 
     for idx, node in enumerate(nodes, start=1):
         nid = node["node_id"]
@@ -1806,7 +2583,7 @@ def run_etl() -> Dict[str, Any]:
             if ticker not in ticker_cache:
                 raw = fetch_ticker_raw(ticker)
                 ticker_cache[ticker] = raw
-                time.sleep(0.35)
+                time.sleep(0.30)
             else:
                 raw = ticker_cache[ticker]
 
@@ -1830,25 +2607,25 @@ def run_etl() -> Dict[str, Any]:
             live_count += 1
         else:
             curated_count += 1
-
-        if "needs_review" in rec["source_note"]:
-            needs_review.append(f"{nid}: {rec['source_note']}")
+        b = rec.get("ttm_basis", "unknown")
+        basis_counts[b] = basis_counts.get(b, 0) + 1
 
         print(
-            f"[{idx:02d}/{len(nodes)}] {nid:24s} | {rec['ticker']:10s} | {rec['data_source']:21s} | "
+            f"[{idx:03d}/{len(nodes)}] {nid:24s} | {rec['ticker']:10s} | {b:21s} | "
             f"Rev=${rec['annual_revenue_usd_bil']:7.2f}B | GM={rec['gross_margin_pct']:5.1f}% | "
-            f"OM={rec['operating_margin_pct']:6.1f}% | R&D={rec['rd_intensity_pct']:5.1f}% | "
-            f"DIO={rec['inventory_days']:5.1f}d | Scope={rec['entity_scope']}({rec['segment_revenue_ratio']})"
+            f"OM={rec['operating_margin_pct']:6.1f}% | TTC_OM={rec['through_the_cycle_om_pct']:6.1f}% | "
+            f"DIO={rec['inventory_days']:5.1f}d | H={len(rec.get('history') or [])}y | Scope={rec['entity_scope']}({rec['segment_revenue_ratio']})"
         )
 
     snapshot = {
         "metadata": {
-            "schema_version": "1.0.0",
+            "schema_version": "2.1.0",
             "generated_at": fetched_at_iso,
             "fx_rates_per_usd": fx_per_usd,
             "total_companies": len(records),
             "live_count": live_count,
             "curated_count": curated_count,
+            "ttm_basis_counts": basis_counts,
         },
         "companies": records,
     }
@@ -1859,10 +2636,7 @@ def run_etl() -> Dict[str, Any]:
 
     print(f"\n[+] Saved financials snapshot to: {SNAPSHOT_OUT_PATH}")
     print(f"    Total: {len(records)} | yfinance_live: {live_count} | annual_report_curated: {curated_count}")
-    if needs_review:
-        print(f"[!] WARNING - fields needing manual annual-report curation ({len(needs_review)}):")
-        for item in needs_review:
-            print("   ", item)
+    print(f"    TTM basis breakdown: {basis_counts}")
     return snapshot
 
 

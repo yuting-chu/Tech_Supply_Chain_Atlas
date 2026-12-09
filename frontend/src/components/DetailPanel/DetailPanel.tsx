@@ -176,6 +176,11 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                     營業利益風險 (OPaR): <strong className="font-mono">${shockImpact.operating_profit_loss_bil.toFixed(2)} B</strong>
                   </span>
                 )}
+                {shockImpact.revenue_at_risk_bil !== undefined && (
+                  <span className="text-sky-300">
+                    營收風險 (RevRisk): <strong className="font-mono">${shockImpact.revenue_at_risk_bil.toFixed(2)} B</strong>
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -381,8 +386,17 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                 ) : (
                   <>
                     <strong>業務部門口徑 [BUSINESS_UNIT]：</strong>
-                    顯示母公司公開合併財務比率，計量衝擊僅針對該半導體/雲端部門營收佔比{' '}
-                    <strong className="font-mono">{Math.round((invProfile.segmentRevenueRatio ?? 1) * 100)}%</strong> 計算附加價值損失。
+                    計量衝擊僅針對半導體/雲端部門營收佔比{' '}
+                    <strong className="font-mono">{Math.round((invProfile.segmentRevenueRatio ?? 1) * 100)}%</strong>{' '}
+                    {invProfile.segmentOperatingMarginPct != null ? (
+                      <>
+                        並採用年報部門利潤率 (部門 OM{' '}
+                        <strong className="font-mono">{invProfile.segmentOperatingMarginPct.toFixed(1)}%</strong>；集團合併{' '}
+                        <span className="font-mono">{invProfile.consolidatedOperatingMarginPct.toFixed(1)}%</span>)。
+                      </>
+                    ) : (
+                      <>計算無偏附加價值損失。</>
+                    )}
                   </>
                 )}
               </div>

@@ -1,7 +1,8 @@
 """
 資料庫初始化與種子資料匯入腳本 (Database Initializer & Seed Loader)
 支援 SQLite 本地零配置運行與 PostgreSQL 生產環境
-確保離線可重現匯入 data/seed/financials_snapshot.json，並啟用外鍵與 WAL 保護。
+確保離線可重現匯入 data/seed/financials_snapshot.json (含 4Q GAAP TTM、部門利潤率隔離、3Y-4Y 歷史面板與動態次產業平均營益率)，
+並啟用外鍵與 WAL 保護。
 """
 
 import json
@@ -55,19 +56,36 @@ def init_database():
     conn = _connect_sqlite(DB_PATH)
     try:
         cursor = conn.cursor()
+        # 若檔案遭外部連線占用且存在舊版表結構，先依外鍵安全順序重建表結構以確保新欄位生效
+        if reusing_existing_file:
+            cursor.execute("PRAGMA foreign_keys = OFF;")
+            for tbl in (
+                "shock_simulation_logs",
+                "geopolitical_restrictions",
+                "edges",
+                "nodes",
+                "company_financial_history",
+                "companies",
+                "subsectors",
+                "layers",
+            ):
+                cursor.execute(f"DROP TABLE IF EXISTS {tbl}")
+            conn.commit()
+
         cursor.executescript(schema_sql_sqlite)
         # executescript() 可能會隱式提交並重置連線階段外鍵旗標，重新強制啟用
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA busy_timeout = 5000;")
 
-        # 若因 Windows 檔案鎖定未能直接刪除舊檔，依外鍵安全順序清空子表再清空父表
-        if reusing_existing_file or cursor.execute("SELECT count(*) FROM layers").fetchone()[0] > 0:
+        # 若仍殘留資料則依外鍵安全順序清空子表再清空父表
+        if cursor.execute("SELECT count(*) FROM layers").fetchone()[0] > 0:
             for tbl in (
                 "shock_simulation_logs",
                 "geopolitical_restrictions",
                 "edges",
                 "nodes",
+                "company_financial_history",
                 "companies",
                 "subsectors",
                 "layers",
@@ -80,7 +98,7 @@ def init_database():
         conn.commit()
         print("[+] Schema applied successfully (PRAGMA foreign_keys=ON, journal_mode=WAL).")
 
-        # 1. 匯入 8 大層級與次產業
+        # 1. 匯入 8 大層級與 MECE 次產業
         with open(TAXONOMY_PATH, "r", encoding="utf-8") as f:
             taxonomy = json.load(f)
 
@@ -112,13 +130,13 @@ def init_database():
                         sub["name_zh"],
                         sub["name_en"],
                         sub.get("hhi_index", 0),
-                        sub.get("avg_margin_pct", 0),
+                        sub.get("avg_margin_pct", 0.0),
                         "; ".join(sub.get("chokepoints", [])),
                     ),
                 )
 
         conn.commit()
-        print(f"[+] Imported {len(taxonomy)} layers and related subsectors.")
+        print(f"[+] Imported {len(taxonomy)} layers and related MECE subsectors.")
 
         # 2. 載入單一真相財報快照 (Offline Deterministic Financials Snapshot)
         if not FINANCIALS_SNAPSHOT_PATH.exists():
@@ -131,10 +149,11 @@ def init_database():
             fin_snapshot = json.load(f)
         fin_companies = fin_snapshot.get("companies", {})
 
-        # 3. 匯入 70 個企業節點與對應隔離之 companies 記錄 (1-to-1 by node_id)
+        # 3. 匯入 101 個企業節點、隔離之 companies 記錄與 3Y-4Y 年度歷史面板 (1-to-1 by node_id)
         with open(NODES_PATH, "r", encoding="utf-8") as f:
             nodes = json.load(f)
 
+        history_rows_inserted = 0
         for n in nodes:
             nid = n["node_id"]
             cursor.execute("SELECT subsector_id FROM subsectors WHERE code = ?", (n["subsector_code"],))
@@ -163,7 +182,9 @@ def init_database():
                         node_id, ticker, exchange, name_zh, name_en, headquarters_country,
                         market_cap_usd_bil, annual_revenue_usd_bil,
                         gross_margin_pct, operating_margin_pct, rd_intensity_pct,
-                        inventory_days, capex_intensity_pct,
+                        inventory_days, capex_intensity_pct, da_intensity_pct,
+                        segment_gross_margin_pct, segment_operating_margin_pct,
+                        through_the_cycle_gm_pct, through_the_cycle_om_pct, ttm_basis,
                         moat_tier, moat_type, geopolitical_status, geopolitical_note,
                         capex_cyclicality, high_concentration_customer_json,
                         entity_scope, segment_revenue_ratio,
@@ -174,7 +195,9 @@ def init_database():
                         ?, ?, ?, ?, ?, ?,
                         ?, ?,
                         ?, ?, ?,
+                        ?, ?, ?,
                         ?, ?,
+                        ?, ?, ?,
                         ?, ?, ?, ?,
                         ?, ?,
                         ?, ?,
@@ -196,6 +219,12 @@ def init_database():
                         fin.get("rd_intensity_pct"),
                         fin.get("inventory_days"),
                         fin.get("capex_intensity_pct"),
+                        fin.get("da_intensity_pct"),
+                        fin.get("segment_gross_margin_pct"),
+                        fin.get("segment_operating_margin_pct"),
+                        fin.get("through_the_cycle_gm_pct"),
+                        fin.get("through_the_cycle_om_pct"),
+                        fin.get("ttm_basis", "annual_report_curated"),
                         fin.get("moat_tier", "NARROW_MOAT"),
                         fin.get("moat_type"),
                         geo_status,
@@ -215,7 +244,38 @@ def init_database():
                 )
                 company_id = cursor.lastrowid
 
-                # 同步更新 metadata 中的 ticker 與最新市值以保向下相容
+                # 寫入 3Y-4Y 年度財報歷史面板 (company_financial_history)
+                for h in fin.get("history") or []:
+                    if h.get("fiscal_year") is None:
+                        continue
+                    cursor.execute(
+                        """
+                        INSERT OR REPLACE INTO company_financial_history (
+                            company_id, node_id, fiscal_year, fiscal_period_end,
+                            annual_revenue_usd_bil, gross_margin_pct, operating_margin_pct,
+                            rd_intensity_pct, capex_intensity_pct, da_intensity_pct,
+                            inventory_days, data_source
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            company_id,
+                            nid,
+                            int(h["fiscal_year"]),
+                            h.get("fiscal_period_end"),
+                            h.get("annual_revenue_usd_bil"),
+                            h.get("gross_margin_pct"),
+                            h.get("operating_margin_pct"),
+                            h.get("rd_intensity_pct"),
+                            h.get("capex_intensity_pct"),
+                            h.get("da_intensity_pct"),
+                            h.get("inventory_days"),
+                            h.get("data_source", "yfinance_annual"),
+                        ),
+                    )
+                    history_rows_inserted += 1
+
+                # 同步更新 metadata 中的 ticker 與最新市值以保向下相容 (不再於種子檔硬編碼過時市值)
                 if fin.get("ticker"):
                     meta["ticker"] = fin["ticker"]
                 if fin.get("market_cap_usd_bil") is not None:
@@ -244,21 +304,61 @@ def init_database():
             )
 
         conn.commit()
-        print(f"[+] Imported {len(nodes)} nodes and linked {len(nodes)} scope-isolated company records.")
+        print(
+            f"[+] Imported {len(nodes)} nodes, linked {len(nodes)} scope-isolated company records, "
+            f"and inserted {history_rows_inserted} multi-year history panel rows."
+        )
 
-        # 4. 匯入物理供給拓撲依賴邊 (Edges)
+        # 3b. 動態由真實企業財報計算各次產業平均營業利益率 (subsectors.avg_margin_pct)
+        #     優先採用非 INTERNAL_DIVISION 成員之有效部門/合併營益率平均，若該次產業僅含內部部門則回退全體平均
+        cursor.execute(
+            """
+            UPDATE subsectors
+            SET avg_margin_pct = ROUND(
+                COALESCE(
+                    (
+                        SELECT AVG(COALESCE(c.segment_operating_margin_pct, c.operating_margin_pct))
+                        FROM nodes n
+                        JOIN companies c ON n.company_id = c.company_id
+                        WHERE n.subsector_id = subsectors.subsector_id
+                          AND c.entity_scope != 'INTERNAL_DIVISION'
+                          AND COALESCE(c.segment_operating_margin_pct, c.operating_margin_pct) IS NOT NULL
+                    ),
+                    (
+                        SELECT AVG(COALESCE(c.segment_operating_margin_pct, c.operating_margin_pct))
+                        FROM nodes n
+                        JOIN companies c ON n.company_id = c.company_id
+                        WHERE n.subsector_id = subsectors.subsector_id
+                          AND COALESCE(c.segment_operating_margin_pct, c.operating_margin_pct) IS NOT NULL
+                    ),
+                    0.0
+                ),
+                2
+            )
+            """
+        )
+        conn.commit()
+        print("[+] Dynamically computed live subsector avg_margin_pct from companies table.")
+
+        # 4. 匯入物理供給拓撲依賴邊 (Edges，含 flow_channel 與 supplier_revenue_share_pct)
         with open(EDGES_PATH, "r", encoding="utf-8") as f:
             edges = json.load(f)
 
         for e in edges:
+            sup_share = (
+                e["supplier_revenue_share_pct"]
+                if e.get("supplier_revenue_share_pct") is not None
+                else e.get("revenue_exposure_pct")
+            )
             cursor.execute(
                 """
                 INSERT INTO edges (
                     source_node_id, target_node_id, relation_type,
-                    dependency_weight, lead_time_days, revenue_exposure_pct,
+                    dependency_weight, lead_time_days, flow_channel,
+                    supplier_revenue_share_pct, revenue_exposure_pct,
                     is_single_source, qualitative_notes
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     e["source_node_id"],
@@ -266,7 +366,9 @@ def init_database():
                     e["relation_type"],
                     e["dependency_weight"],
                     e["lead_time_days"],
-                    e["revenue_exposure_pct"],
+                    e.get("flow_channel", "COMPONENT_BOM"),
+                    sup_share,
+                    sup_share,
                     1 if e["is_single_source"] else 0,
                     e["qualitative_notes"],
                 ),
@@ -287,6 +389,8 @@ def init_database():
         cnt_sub = cursor.fetchone()[0]
         cursor.execute("SELECT count(*) FROM companies")
         cnt_comp = cursor.fetchone()[0]
+        cursor.execute("SELECT count(*) FROM company_financial_history")
+        cnt_hist = cursor.fetchone()[0]
         cursor.execute("SELECT count(*) FROM nodes")
         cnt_nodes = cursor.fetchone()[0]
         cursor.execute("SELECT count(*) FROM nodes WHERE company_id IS NOT NULL")
@@ -298,6 +402,7 @@ def init_database():
         print(f"Total Layers:          {cnt_layers}")
         print(f"Total Subsectors:      {cnt_sub}")
         print(f"Total Companies:       {cnt_comp}")
+        print(f"Total History Rows:    {cnt_hist}")
         print(f"Total Nodes:           {cnt_nodes} (linked to companies: {cnt_linked})")
         print(f"Total Edges:           {cnt_edges}")
         print("Foreign Key Check:     0 violations")

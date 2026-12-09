@@ -7,7 +7,9 @@
     "lead_time_days": 720,
     "revenue_exposure_pct": 90.0,
     "is_single_source": true,
-    "qualitative_notes": "全球唯一能提供 EUV High-NA/0.33NA 極紫外光反射光學鏡頭系統之廠商，ASML 持股 24.9%"
+    "qualitative_notes": "全球唯一能提供 EUV High-NA/0.33NA 極紫外光反射光學鏡頭系統之廠商，ASML 持股 24.9%",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 90.0
   },
   {
     "source_node_id": "COMP_ASML",
@@ -15,9 +17,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.98,
     "lead_time_days": 540,
-    "revenue_exposure_pct": 38.0,
+    "revenue_exposure_pct": 36.0,
     "is_single_source": true,
-    "qualitative_notes": "台積電先進製程 (7nm/5nm/3nm/2nm) 唯一物理曝光母機來源"
+    "qualitative_notes": "台積電先進製程 (7nm/5nm/3nm/2nm) 唯一物理曝光母機來源",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 36.0
   },
   {
     "source_node_id": "COMP_ASML",
@@ -25,9 +29,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.95,
     "lead_time_days": 540,
-    "revenue_exposure_pct": 18.0,
+    "revenue_exposure_pct": 11.0,
     "is_single_source": true,
-    "qualitative_notes": "三星 3nm GAA 與先進 DRAM (1a/1b) 微影母機"
+    "qualitative_notes": "三星 3nm GAA 與先進 DRAM (1a/1b) 微影母機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 11.0
   },
   {
     "source_node_id": "COMP_ASML",
@@ -35,9 +41,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.95,
     "lead_time_days": 540,
-    "revenue_exposure_pct": 20.0,
+    "revenue_exposure_pct": 16.0,
     "is_single_source": true,
-    "qualitative_notes": "Intel 18A / Intel 3 先進製程與首台 High-NA EUV 採購客戶"
+    "qualitative_notes": "Intel 18A / Intel 3 先進製程與首台 High-NA EUV 採購客戶",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_ASML",
@@ -45,9 +53,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.9,
     "lead_time_days": 360,
-    "revenue_exposure_pct": 15.0,
+    "revenue_exposure_pct": 12.0,
     "is_single_source": true,
-    "qualitative_notes": "SK海力士 1-alpha / 1-beta 先進製程 HBM3e/DRAM 微影光阻曝光機"
+    "qualitative_notes": "SK海力士 1-alpha / 1-beta 先進製程 HBM3e/DRAM 微影光阻曝光機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_ASML",
@@ -55,9 +65,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.8,
     "lead_time_days": 360,
-    "revenue_exposure_pct": 8.0,
+    "revenue_exposure_pct": 7.0,
     "is_single_source": true,
-    "qualitative_notes": "美光 1-gamma 先進製程 DRAM 與 HBM 導入 ASML EUV 曝光機"
+    "qualitative_notes": "美光 1-gamma 先進製程 DRAM 與 HBM 導入 ASML EUV 曝光機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 7.0
   },
   {
     "source_node_id": "COMP_NIKON",
@@ -67,7 +79,9 @@
     "lead_time_days": 270,
     "revenue_exposure_pct": 35.0,
     "is_single_source": false,
-    "qualitative_notes": "Nikon NSR ArF 浸潤式與 KrF DUV 曝光機，Intel 長期為尼康最大微影客戶"
+    "qualitative_notes": "Nikon NSR ArF 浸潤式與 KrF DUV 曝光機，Intel 長期為尼康最大微影客戶",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 35.0
   },
   {
     "source_node_id": "COMP_NIKON",
@@ -77,7 +91,9 @@
     "lead_time_days": 240,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台積電成熟與非關鍵層別之 DUV 微影設備"
+    "qualitative_notes": "供應台積電成熟與非關鍵層別之 DUV 微影設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_NIKON",
@@ -87,7 +103,9 @@
     "lead_time_days": 240,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應聯電 28nm/40nm 成熟與特殊製程 ArF/KrF DUV 曝光機"
+    "qualitative_notes": "供應聯電 28nm/40nm 成熟與特殊製程 ArF/KrF DUV 曝光機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_LASERTEC",
@@ -97,7 +115,9 @@
     "lead_time_days": 360,
     "revenue_exposure_pct": 42.0,
     "is_single_source": true,
-    "qualitative_notes": "Lasertec ACTIS 全球唯一 EUV 空白光罩內部缺陷檢測機，先進製程良率唯一守門人"
+    "qualitative_notes": "Lasertec ACTIS 全球唯一 EUV 空白光罩內部缺陷檢測機，先進製程良率唯一守門人",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 42.0
   },
   {
     "source_node_id": "COMP_LASERTEC",
@@ -107,7 +127,9 @@
     "lead_time_days": 360,
     "revenue_exposure_pct": 25.0,
     "is_single_source": true,
-    "qualitative_notes": "三星先進製程與高階記憶體 EUV 光罩檢測唯一來源"
+    "qualitative_notes": "三星先進製程與高階記憶體 EUV 光罩檢測唯一來源",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 25.0
   },
   {
     "source_node_id": "COMP_LASERTEC",
@@ -117,7 +139,9 @@
     "lead_time_days": 360,
     "revenue_exposure_pct": 20.0,
     "is_single_source": true,
-    "qualitative_notes": "Intel 晶圓代工光罩廠 EUV 檢測標準設備"
+    "qualitative_notes": "Intel 晶圓代工光罩廠 EUV 檢測標準設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_TOKYO_ELECTRON",
@@ -127,7 +151,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 24.0,
     "is_single_source": false,
-    "qualitative_notes": "極紫外光 EUV 專用塗布顯影機 (Coater/Developer) 市佔 >90%"
+    "qualitative_notes": "極紫外光 EUV 專用塗布顯影機 (Coater/Developer) 市佔 >90%",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 24.0
   },
   {
     "source_node_id": "COMP_TOKYO_ELECTRON",
@@ -137,7 +163,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應聯電塗布顯影機與介電蝕刻機台"
+    "qualitative_notes": "供應聯電塗布顯影機與介電蝕刻機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_TOKYO_ELECTRON",
@@ -147,7 +175,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應美光 DRAM/3D NAND 極低溫超高深寬比蝕刻與塗布顯影機"
+    "qualitative_notes": "供應美光 DRAM/3D NAND 極低溫超高深寬比蝕刻與塗布顯影機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_KLA",
@@ -157,7 +187,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "高階光學圖案化晶圓缺陷檢測與疊對量測 (Overlay Metrology)"
+    "qualitative_notes": "高階光學圖案化晶圓缺陷檢測與疊對量測 (Overlay Metrology)",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_APPLIED_MATERIALS",
@@ -165,9 +197,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.8,
     "lead_time_days": 180,
-    "revenue_exposure_pct": 16.0,
+    "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "原子層沉積 (ALD)、PVD 金屬化薄膜與 CMP 化學機械研磨機"
+    "qualitative_notes": "原子層沉積 (ALD)、PVD 金屬化薄膜與 CMP 化學機械研磨機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_APPLIED_MATERIALS",
@@ -177,7 +211,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "供應德州儀器 300mm 類比晶圓廠 (RFAB2/Sherman) 薄膜沉積與離子植入設備"
+    "qualitative_notes": "供應德州儀器 300mm 類比晶圓廠 (RFAB2/Sherman) 薄膜沉積與離子植入設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_LAM_RESEARCH",
@@ -187,7 +223,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "奈米級導體/介電質電漿蝕刻機 (Etcher) 與 CoWoS 矽穿孔銅電鍍機"
+    "qualitative_notes": "奈米級導體/介電質電漿蝕刻機 (Etcher) 與 CoWoS 矽穿孔銅電鍍機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_LAM_RESEARCH",
@@ -197,7 +235,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 SK海力士 HBM TSV 矽穿孔蝕刻、銅電鍍與 3D NAND 高深寬比蝕刻機"
+    "qualitative_notes": "供應 SK海力士 HBM TSV 矽穿孔蝕刻、銅電鍍與 3D NAND 高深寬比蝕刻機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_LAM_RESEARCH",
@@ -207,7 +247,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應美光先進 DRAM/HBM 與高層數 NAND 蝕刻與沉積設備"
+    "qualitative_notes": "供應美光先進 DRAM/HBM 與高層數 NAND 蝕刻與沉積設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_SCREEN",
@@ -217,7 +259,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "單晶圓濕法清洗機 (Wet Cleaning)，控制金屬與顆粒污染"
+    "qualitative_notes": "單晶圓濕法清洗機 (Wet Cleaning)，控制金屬與顆粒污染",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_SHIN_ETSU",
@@ -227,7 +271,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 20.0,
     "is_single_source": false,
-    "qualitative_notes": "12 吋先進製程超低缺陷高純度單晶矽晶圓第一大供應商"
+    "qualitative_notes": "12 吋先進製程超低缺陷高純度單晶矽晶圓第一大供應商",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_SHIN_ETSU",
@@ -237,7 +283,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應德州儀器 300mm/200mm 類比晶圓廠矽晶圓"
+    "qualitative_notes": "供應德州儀器 300mm/200mm 類比晶圓廠矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_SHIN_ETSU",
@@ -247,7 +295,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "供應中芯國際成熟製程商用 8 吋與 12 吋矽晶圓"
+    "qualitative_notes": "供應中芯國際成熟製程商用 8 吋與 12 吋矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_SUMCO",
@@ -257,7 +307,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電第二大矽晶圓供應商"
+    "qualitative_notes": "台積電第二大矽晶圓供應商",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_SUMCO",
@@ -267,7 +319,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應格羅方德 RF-SOI 與 300mm 特殊製程矽晶圓"
+    "qualitative_notes": "供應格羅方德 RF-SOI 與 300mm 特殊製程矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_GLOBALWAFERS",
@@ -277,7 +331,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電成熟與部分先進製程第三大矽晶圓供應商"
+    "qualitative_notes": "台積電成熟與部分先進製程第三大矽晶圓供應商",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_GLOBALWAFERS",
@@ -287,7 +343,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應聯電 8 吋與 12 吋長約單晶矽晶圓"
+    "qualitative_notes": "供應聯電 8 吋與 12 吋長約單晶矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_JSR",
@@ -297,7 +355,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "先進製程 EUV / ArFi 光阻劑核心供應商"
+    "qualitative_notes": "先進製程 EUV / ArFi 光阻劑核心供應商",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_TOK",
@@ -307,7 +367,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 24.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電先進封裝 (CoWoS) 厚膜光阻與 EUV 光阻劑供應商"
+    "qualitative_notes": "台積電先進封裝 (CoWoS) 厚膜光阻與 EUV 光阻劑供應商",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 24.0
   },
   {
     "source_node_id": "COMP_TOK",
@@ -317,17 +379,21 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應中芯國際成熟製程 KrF 與 i-line 光阻劑"
+    "qualitative_notes": "供應中芯國際成熟製程 KrF 與 i-line 光阻劑",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_STELLA_CHEMIFA",
     "target_node_id": "COMP_TSMC",
     "relation_type": "SUPPLIES_TO",
-    "dependency_weight": 0.9,
+    "dependency_weight": 0.68,
     "lead_time_days": 60,
     "revenue_exposure_pct": 32.0,
     "is_single_source": false,
-    "qualitative_notes": "12N 超高純度氟化氫 (晶圓清洗與蝕刻去除氧化層必備)"
+    "qualitative_notes": "12N 超高純度氟化氫 (晶圓清洗與蝕刻去除氧化層必備)",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 32.0
   },
   {
     "source_node_id": "COMP_DUPONT",
@@ -337,7 +403,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子分拆) 供應台積電 IC1000 系列 CMP 化學機械研磨墊、研磨液與光阻材料"
+    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子分拆) 供應台積電 IC1000 系列 CMP 化學機械研磨墊、研磨液與光阻材料",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_DUPONT",
@@ -347,7 +415,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子分拆) 供應 Intel 晶圓廠 CMP 研磨墊、封裝材料與金屬化化學品"
+    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子分拆) 供應 Intel 晶圓廠 CMP 研磨墊、封裝材料與金屬化化學品",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_DUPONT",
@@ -357,7 +427,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 9.0,
     "is_single_source": false,
-    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子分拆) 供應三星晶圓廠 CMP 研磨墊與先進封裝聚醯亞胺材料"
+    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子分拆) 供應三星晶圓廠 CMP 研磨墊與先進封裝聚醯亞胺材料",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 9.0
   },
   {
     "source_node_id": "COMP_LINDE",
@@ -367,7 +439,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "南科/竹科現場製氣廠 (On-site Gas Generator)，供應超純氮、氬、氦與特氣"
+    "qualitative_notes": "南科/竹科現場製氣廠 (On-site Gas Generator)，供應超純氮、氬、氦與特氣",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_AIR_LIQUIDE",
@@ -377,7 +451,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "與林德並列台積電廠區超純載氣與先進前驅物 (ALOHA) 雙供應商"
+    "qualitative_notes": "與林德並列台積電廠區超純載氣與先進前驅物 (ALOHA) 雙供應商",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_AIR_LIQUIDE",
@@ -387,7 +463,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星平澤與華城廠區超高純度電子特氣與現場製氣設備"
+    "qualitative_notes": "供應三星平澤與華城廠區超高純度電子特氣與現場製氣設備",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_AIR_LIQUIDE",
@@ -397,7 +475,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應格羅方德德勒斯登與紐約廠區現場超純氮氣與電子特氣"
+    "qualitative_notes": "供應格羅方德德勒斯登與紐約廠區現場超純氮氣與電子特氣",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_AIR_LIQUIDE",
@@ -407,7 +487,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應英飛凌德勒斯登與菲拉赫歐洲功率半導體廠超純電子氣體"
+    "qualitative_notes": "供應英飛凌德勒斯登與菲拉赫歐洲功率半導體廠超純電子氣體",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -417,7 +499,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "提供數位佈局實現 (Design Compiler/Fusion Compiler) 與 PCIe 6.0 / UCIe IP"
+    "qualitative_notes": "提供數位佈局實現 (Design Compiler/Fusion Compiler) 與 PCIe 6.0 / UCIe IP",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -427,7 +511,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 9.0,
     "is_single_source": false,
-    "qualitative_notes": "提供蘋果 A/M 系列晶片數位合成、時序簽核與先進介面 IP"
+    "qualitative_notes": "提供蘋果 A/M 系列晶片數位合成、時序簽核與先進介面 IP",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 9.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -437,7 +523,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "授權 Marvell 5nm/3nm 雲端客製 AI ASIC 數位設計 EDA 與高速介面 IP"
+    "qualitative_notes": "授權 Marvell 5nm/3nm 雲端客製 AI ASIC 數位設計 EDA 與高速介面 IP",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -447,7 +535,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 7.0,
     "is_single_source": false,
-    "qualitative_notes": "授權 AMD Zen/EPYC 數位合成、時序簽核 (PrimeTime) 與 3DIC Compiler 先進封裝設計工具"
+    "qualitative_notes": "授權 AMD Zen/EPYC 數位合成、時序簽核 (PrimeTime) 與 3DIC Compiler 先進封裝設計工具",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 7.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -457,7 +547,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "授權高通 Snapdragon 旗艦 SoC 數位實現工具鏈與高速介面矽智財"
+    "qualitative_notes": "授權高通 Snapdragon 旗艦 SoC 數位實現工具鏈與高速介面矽智財",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -467,7 +559,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 7.0,
     "is_single_source": false,
-    "qualitative_notes": "授權博通資料中心 AI ASIC 與 51.2T 交換晶片數位合成與光學/介面驗證套件"
+    "qualitative_notes": "授權博通資料中心 AI ASIC 與 51.2T 交換晶片數位合成與光學/介面驗證套件",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 7.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -477,7 +571,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電開放創新平台 (OIP) 核心 EDA 夥伴，認證 3nm/2nm/A16 PDK 與 3DFabric 設計流程"
+    "qualitative_notes": "台積電開放創新平台 (OIP) 核心 EDA 夥伴，認證 3nm/2nm/A16 PDK 與 3DFabric 設計流程",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -487,7 +583,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "Palladium 硬體模擬加速器與高階高速訊號完整性分析"
+    "qualitative_notes": "Palladium 硬體模擬加速器與高階高速訊號完整性分析",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -497,7 +595,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "授權蘋果晶片團隊使用 Innovus 佈局與 Palladium 系統級硬體仿真"
+    "qualitative_notes": "授權蘋果晶片團隊使用 Innovus 佈局與 Palladium 系統級硬體仿真",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -507,7 +607,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "Cadence Virtuoso 為亞德諾精密類比與混合訊號電路設計核心平台"
+    "qualitative_notes": "Cadence Virtuoso 為亞德諾精密類比與混合訊號電路設計核心平台",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -517,7 +619,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "提供 AMD Instinct AI GPU 與伺服器 CPU 之 Palladium 硬體仿真與封裝電源完整性分析"
+    "qualitative_notes": "提供 AMD Instinct AI GPU 與伺服器 CPU 之 Palladium 硬體仿真與封裝電源完整性分析",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -527,7 +631,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 7.0,
     "is_single_source": false,
-    "qualitative_notes": "提供高通射頻前端 (Virtuoso RF) 與行動 SoC 佈局驗證套件"
+    "qualitative_notes": "提供高通射頻前端 (Virtuoso RF) 與行動 SoC 佈局驗證套件",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 7.0
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -537,7 +643,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "授權博通 3D-IC (Integrity) 與高速 SerDes 混合訊號設計驗證工具"
+    "qualitative_notes": "授權博通 3D-IC (Integrity) 與高速 SerDes 混合訊號設計驗證工具",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -547,7 +655,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電 OIP 先進節點與 CoWoS/3DFabric 認證類比、封裝與系統級 EDA 合作夥伴"
+    "qualitative_notes": "台積電 OIP 先進節點與 CoWoS/3DFabric 認證類比、封裝與系統級 EDA 合作夥伴",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SIEMENS_EDA",
@@ -557,7 +667,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "提供 Calibre 物理驗證 (DRC/LVS) 黃金簽核與 Tessent 可測性設計工具"
+    "qualitative_notes": "提供 Calibre 物理驗證 (DRC/LVS) 黃金簽核與 Tessent 可測性設計工具",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SIEMENS_EDA",
@@ -567,7 +679,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "提供 AMD Zen 與 MI300 Chiplet 晶片之 Calibre 實體驗證與 Tessent DFT 驗證"
+    "qualitative_notes": "提供 AMD Zen 與 MI300 Chiplet 晶片之 Calibre 實體驗證與 Tessent DFT 驗證",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_SIEMENS_EDA",
@@ -577,7 +691,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "提供 Snapdragon 旗艦 SoC 下線前之 Calibre 實體規則檢查簽核"
+    "qualitative_notes": "提供 Snapdragon 旗艦 SoC 下線前之 Calibre 實體規則檢查簽核",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_SIEMENS_EDA",
@@ -587,7 +703,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "Calibre DRC/LVS 規則檔為台積電開放創新平台 (OIP) 先進製程 PDK 黃金簽核基準"
+    "qualitative_notes": "Calibre DRC/LVS 規則檔為台積電開放創新平台 (OIP) 先進製程 PDK 黃金簽核基準",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_ARM",
@@ -597,7 +715,9 @@
     "lead_time_days": 15,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "NVIDIA Grace CPU 採用 ARMv9 架構指令集授權"
+    "qualitative_notes": "NVIDIA Grace CPU 採用 ARMv9 架構指令集授權",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_ARM",
@@ -607,7 +727,9 @@
     "lead_time_days": 15,
     "revenue_exposure_pct": 15.0,
     "is_single_source": true,
-    "qualitative_notes": "蘋果 A 系列與 M 系列晶片全線基於 ARM 架構指令集進行自研深度客製"
+    "qualitative_notes": "蘋果 A 系列與 M 系列晶片全線基於 ARM 架構指令集進行自研深度客製",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_ARM",
@@ -617,7 +739,9 @@
     "lead_time_days": 15,
     "revenue_exposure_pct": 18.0,
     "is_single_source": true,
-    "qualitative_notes": "驍龍 (Snapdragon) 系列處理器核心架構授權"
+    "qualitative_notes": "驍龍 (Snapdragon) 系列處理器核心架構授權",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_ARM",
@@ -627,7 +751,9 @@
     "lead_time_days": 15,
     "revenue_exposure_pct": 20.0,
     "is_single_source": true,
-    "qualitative_notes": "天璣 (Dimensity) 旗艦 CPU (Cortex-X4/A720) 核心架構授權"
+    "qualitative_notes": "天璣 (Dimensity) 旗艦 CPU (Cortex-X4/A720) 核心架構授權",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_ARM",
@@ -637,17 +763,21 @@
     "lead_time_days": 15,
     "revenue_exposure_pct": 3.0,
     "is_single_source": false,
-    "qualitative_notes": "授權 Marvell Octeon DPU 與雲端客製化處理器 ARM Neoverse 核心"
+    "qualitative_notes": "授權 Marvell Octeon DPU 與雲端客製化處理器 ARM Neoverse 核心",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 3.0
   },
   {
     "source_node_id": "COMP_EMEMORY",
     "target_node_id": "COMP_TSMC",
     "relation_type": "LICENSES_TO",
-    "dependency_weight": 0.5,
+    "dependency_weight": 0.12,
     "lead_time_days": 15,
     "revenue_exposure_pct": 25.0,
     "is_single_source": false,
-    "qualitative_notes": "提供嵌入式非揮發性記憶體 NeoBit/NeoFuse IP 於台積電開放創新平台 (OIP)"
+    "qualitative_notes": "提供嵌入式非揮發性記憶體 NeoBit/NeoFuse IP 於台積電開放創新平台 (OIP)",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 25.0
   },
   {
     "source_node_id": "COMP_ALPHAWAVE",
@@ -657,7 +787,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "授權 112G/224G PAM4 SerDes 與 UCIe 高速 Chiplet 互連矽智財"
+    "qualitative_notes": "授權 112G/224G PAM4 SerDes 與 UCIe 高速 Chiplet 互連矽智財",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_ALPHAWAVE",
@@ -667,7 +799,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "授權高速光通訊 DSP 與 UCIe 裸晶互連 IP 予資料中心網路晶片"
+    "qualitative_notes": "授權高速光通訊 DSP 與 UCIe 裸晶互連 IP 予資料中心網路晶片",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_ALPHAWAVE",
@@ -677,7 +811,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "授權 PCIe/CXL/UCIe 高速互連矽智財支援伺服器 Chiplet 架構"
+    "qualitative_notes": "授權 PCIe/CXL/UCIe 高速互連矽智財支援伺服器 Chiplet 架構",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -685,9 +821,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.99,
     "lead_time_days": 180,
-    "revenue_exposure_pct": 15.0,
+    "revenue_exposure_pct": 17.0,
     "is_single_source": true,
-    "qualitative_notes": "台積電獨家以 4N/3nm 先進製程與 CoWoS-L 封裝代工 NVIDIA Blackwell/Hopper GPU"
+    "qualitative_notes": "台積電獨家以 4N/3nm 先進製程與 CoWoS-L 封裝代工 NVIDIA Blackwell/Hopper GPU",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 17.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -695,9 +833,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 1.0,
     "lead_time_days": 150,
-    "revenue_exposure_pct": 23.0,
+    "revenue_exposure_pct": 22.0,
     "is_single_source": true,
-    "qualitative_notes": "台積電為蘋果 A/M 系列晶片 3nm/2nm 100% 獨家晶圓代工廠 (蘋果貢獻台積電約 23% 營收)"
+    "qualitative_notes": "台積電為蘋果 A/M 系列晶片 3nm/2nm 100% 獨家晶圓代工廠 (蘋果貢獻台積電約 23% 營收)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -707,7 +847,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 8.0,
     "is_single_source": true,
-    "qualitative_notes": "台積電代工 AMD Zen5 CPU 與 Instinct MI300X/MI325X AI 晶片並執行 SoIC/CoWoS 封裝"
+    "qualitative_notes": "台積電代工 AMD Zen5 CPU 與 Instinct MI300X/MI325X AI 晶片並執行 SoIC/CoWoS 封裝",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -715,9 +857,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.85,
     "lead_time_days": 150,
-    "revenue_exposure_pct": 10.0,
+    "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電 3nm/4nm 製程代工高通 Snapdragon 8 旗艦處理器與車用平台"
+    "qualitative_notes": "台積電 3nm/4nm 製程代工高通 Snapdragon 8 旗艦處理器與車用平台",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -725,9 +869,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.9,
     "lead_time_days": 150,
-    "revenue_exposure_pct": 12.0,
+    "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電 3nm 家族先進製程代工聯發科天璣 9300/9400 旗艦 SoC"
+    "qualitative_notes": "台積電 3nm 家族先進製程代工聯發科天璣 9300/9400 旗艦 SoC",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -735,9 +881,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.85,
     "lead_time_days": 180,
-    "revenue_exposure_pct": 9.0,
+    "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電 5nm/3nm 代工博通 Tomahawk 5 交換晶片、Google TPU 與 Meta MTIA AI ASIC"
+    "qualitative_notes": "台積電 5nm/3nm 代工博通 Tomahawk 5 交換晶片、Google TPU 與 Meta MTIA AI ASIC",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -747,7 +895,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 4.0,
     "is_single_source": true,
-    "qualitative_notes": "台積電 5nm/3nm 代工 Marvell 客製化雲端 AI ASIC (AWS Trainium) 與 PAM4 光通訊 DSP"
+    "qualitative_notes": "台積電 5nm/3nm 代工 Marvell 客製化雲端 AI ASIC (AWS Trainium) 與 PAM4 光通訊 DSP",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -757,7 +907,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 2.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電 28nm/12nm/6nm 代工瑞昱 Wi-Fi 7 與 2.5G/10G 高速乙太網控制晶片"
+    "qualitative_notes": "台積電 28nm/12nm/6nm 代工瑞昱 Wi-Fi 7 與 2.5G/10G 高速乙太網控制晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 2.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -767,7 +919,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 1.5,
     "is_single_source": false,
-    "qualitative_notes": "亞德諾採混合製造策略 (Hybrid Fab-Lite)，將細線寬混合訊號與射頻晶圓外包台積電代工"
+    "qualitative_notes": "亞德諾採混合製造策略 (Hybrid Fab-Lite)，將細線寬混合訊號與射頻晶圓外包台積電代工",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 1.5
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -775,9 +929,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.8,
     "lead_time_days": 30,
-    "revenue_exposure_pct": 35.0,
+    "revenue_exposure_pct": 0.5,
     "is_single_source": false,
-    "qualitative_notes": "台積電將大量先進邏輯與 AI GPU 成品測試/預燒測試 (FT/CP) 外包予京元電子執行"
+    "qualitative_notes": "台積電將大量先進邏輯與 AI GPU 成品測試/預燒測試 (FT/CP) 外包予京元電子執行",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 0.5
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -785,9 +941,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.7,
     "lead_time_days": 45,
-    "revenue_exposure_pct": 20.0,
+    "revenue_exposure_pct": 1.5,
     "is_single_source": false,
-    "qualitative_notes": "台積電 CoWoS 產能吃緊時，將 oS (on-Substrate) 載板組裝與封測外包予日月光執行"
+    "qualitative_notes": "台積電 CoWoS 產能吃緊時，將 oS (on-Substrate) 載板組裝與封測外包予日月光執行",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 1.5
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -795,9 +953,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.55,
     "lead_time_days": 45,
-    "revenue_exposure_pct": 18.0,
+    "revenue_exposure_pct": 0.5,
     "is_single_source": false,
-    "qualitative_notes": "台積電與艾克爾合作晶圓凸塊與美國亞利桑那州 2.5D/InFO 先進封測外包"
+    "qualitative_notes": "台積電與艾克爾合作晶圓凸塊與美國亞利桑那州 2.5D/InFO 先進封測外包",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 0.5
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -807,7 +967,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 2.0,
     "is_single_source": false,
-    "qualitative_notes": "台積電為特斯拉代工新一代 AI5/HW4 自駕晶片與 Dojo 訓練超級電腦晶片"
+    "qualitative_notes": "台積電為特斯拉代工新一代 AI5/HW4 自駕晶片與 Dojo 訓練超級電腦晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 2.0
   },
   {
     "source_node_id": "COMP_UMC",
@@ -817,7 +979,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "聯電 28nm/40nm 成熟與特殊製程代工瑞昱乙太網與音訊控制晶片"
+    "qualitative_notes": "聯電 28nm/40nm 成熟與特殊製程代工瑞昱乙太網與音訊控制晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_UMC",
@@ -827,7 +991,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "聯電 22nm/28nm 代工聯發科 Wi-Fi、PMIC 與連網周邊晶片"
+    "qualitative_notes": "聯電 22nm/28nm 代工聯發科 Wi-Fi、PMIC 與連網周邊晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_UMC",
@@ -837,7 +1003,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "聯電新加坡 Fab 12i 與英飛凌長期合作 40nm 車用微控制器 (MCU) 晶圓代工"
+    "qualitative_notes": "聯電新加坡 Fab 12i 與英飛凌長期合作 40nm 車用微控制器 (MCU) 晶圓代工",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_GLOBALFOUNDRIES",
@@ -847,7 +1015,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "依晶圓供應協議 (WSA) 為 AMD 代工 12nm/14nm I/O Die 與嵌入式成熟節點晶片"
+    "qualitative_notes": "依晶圓供應協議 (WSA) 為 AMD 代工 12nm/14nm I/O Die 與嵌入式成熟節點晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_GLOBALFOUNDRIES",
@@ -857,7 +1027,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "格羅方德以 22FDX 與 RF-SOI 製程供應高通 5G 射頻前端 (RFFE) 與收發器晶圓"
+    "qualitative_notes": "格羅方德以 22FDX 與 RF-SOI 製程供應高通 5G 射頻前端 (RFFE) 與收發器晶圓",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_SMIC",
@@ -867,7 +1039,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "中芯國際以成熟製程代工高通部分電源管理 IC (PMIC) 與傳統連網晶片"
+    "qualitative_notes": "中芯國際以成熟製程代工高通部分電源管理 IC (PMIC) 與傳統連網晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SMIC",
@@ -877,7 +1051,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "中芯成熟製程 MCU、驅動與電源管理晶片進入和碩代工之消費電子與物聯網裝置"
+    "qualitative_notes": "中芯成熟製程 MCU、驅動與電源管理晶片進入和碩代工之消費電子與物聯網裝置",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_FOUNDRY",
@@ -887,7 +1063,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "三星晶圓代工作為高通中高階 Snapdragon 與射頻晶片第二代工來源"
+    "qualitative_notes": "三星晶圓代工作為高通中高階 Snapdragon 與射頻晶片第二代工來源",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_FOUNDRY",
@@ -897,7 +1075,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "三星美國德州奧斯汀/泰勒晶圓廠代工特斯拉 FSD HW3/HW4 車用自駕晶片"
+    "qualitative_notes": "三星美國德州奧斯汀/泰勒晶圓廠代工特斯拉 FSD HW3/HW4 車用自駕晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_FOUNDRY",
@@ -907,7 +1087,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "三星晶圓代工長期承接 Google Pixel Tensor 行動處理器代工訂單"
+    "qualitative_notes": "三星晶圓代工長期承接 Google Pixel Tensor 行動處理器代工訂單",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_INTEL",
@@ -917,7 +1099,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應微軟 Azure 資料中心 Xeon 伺服器處理器，並簽署 Intel 18A 客製晶片代工協議"
+    "qualitative_notes": "供應微軟 Azure 資料中心 Xeon 伺服器處理器，並簽署 Intel 18A 客製晶片代工協議",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_INTEL",
@@ -927,7 +1111,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 AWS 龐大 Xeon 運算實例，並合作於 Intel 18A 製造客製化 AI 網路結構晶片"
+    "qualitative_notes": "供應 AWS 龐大 Xeon 運算實例，並合作於 Intel 18A 製造客製化 AI 網路結構晶片",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_INTEL",
@@ -937,7 +1123,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應美超微企業級伺服器所需 Xeon 處理器與 Gaudi AI 加速器"
+    "qualitative_notes": "供應美超微企業級伺服器所需 Xeon 處理器與 Gaudi AI 加速器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_INTEL",
@@ -947,7 +1135,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應廣達伺服器與筆電主力 Core / Xeon 處理器平台"
+    "qualitative_notes": "供應廣達伺服器與筆電主力 Core / Xeon 處理器平台",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_INFINEON",
@@ -957,7 +1147,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "英飛凌供應特斯拉電動車主驅動牽引逆變器之 SiC 碳化矽功率模組"
+    "qualitative_notes": "英飛凌供應特斯拉電動車主驅動牽引逆變器之 SiC 碳化矽功率模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_SK_HYNIX",
@@ -965,9 +1157,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.85,
     "lead_time_days": 120,
-    "revenue_exposure_pct": 45.0,
+    "revenue_exposure_pct": 40.0,
     "is_single_source": false,
-    "qualitative_notes": "SK海力士主要供應 H100/H200/B200 所需 HBM3 及 8-High/12-High HBM3e"
+    "qualitative_notes": "SK海力士主要供應 H100/H200/B200 所需 HBM3 及 8-High/12-High HBM3e",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 40.0
   },
   {
     "source_node_id": "COMP_MICRON",
@@ -977,7 +1171,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "美光以 1-beta 製程切入 NVIDIA H200 與 B200 HBM3e 第二供應商"
+    "qualitative_notes": "美光以 1-beta 製程切入 NVIDIA H200 與 B200 HBM3e 第二供應商",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_IBIDEN",
@@ -985,9 +1181,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.6,
     "lead_time_days": 90,
-    "revenue_exposure_pct": 25.0,
+    "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "供應高階 GPU 與 CoWoS 中介層相容之超大尺寸 ABF 載板"
+    "qualitative_notes": "供應高階 GPU 與 CoWoS 中介層相容之超大尺寸 ABF 載板",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_SHINKO",
@@ -997,7 +1195,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 35.0,
     "is_single_source": false,
-    "qualitative_notes": "新光電氣供應 Intel Xeon/Core 處理器高層數 ABF 覆晶載板 (Intel 為其最大客戶)"
+    "qualitative_notes": "新光電氣供應 Intel Xeon/Core 處理器高層數 ABF 覆晶載板 (Intel 為其最大客戶)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 35.0
   },
   {
     "source_node_id": "COMP_SHINKO",
@@ -1007,7 +1207,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 20.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 AMD EPYC 伺服器與 Instinct MI300 高階 Chiplet ABF 載板"
+    "qualitative_notes": "供應 AMD EPYC 伺服器與 Instinct MI300 高階 Chiplet ABF 載板",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_UNIMICRON",
@@ -1017,7 +1219,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "欣興為 NVIDIA GPU 與 AI 伺服器主機板高階 ABF/HDI 載板核心供應商"
+    "qualitative_notes": "欣興為 NVIDIA GPU 與 AI 伺服器主機板高階 ABF/HDI 載板核心供應商",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_NAN_YA_PCB",
@@ -1027,7 +1231,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 25.0,
     "is_single_source": false,
-    "qualitative_notes": "南亞電路板供應 AMD 伺服器 CPU 與高階運算晶片 ABF 載板"
+    "qualitative_notes": "南亞電路板供應 AMD 伺服器 CPU 與高階運算晶片 ABF 載板",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 25.0
   },
   {
     "source_node_id": "COMP_NAN_YA_PCB",
@@ -1037,7 +1243,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "供應博通高階資料中心乙太網交換晶片與 AI ASIC 大尺寸 ABF 載板"
+    "qualitative_notes": "供應博通高階資料中心乙太網交換晶片與 AI ASIC 大尺寸 ABF 載板",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_ASE_GROUP",
@@ -1047,7 +1255,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "承接台積電 CoWoS-oS 外溢封裝產能，交付 NVIDIA AI GPU 封裝成品"
+    "qualitative_notes": "承接台積電 CoWoS-oS 外溢封裝產能，交付 NVIDIA AI GPU 封裝成品",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_ASE_GROUP",
@@ -1057,7 +1267,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "日月光供應 iPhone/Watch/AirPods 超微型 SiP 系統級封裝模組 (蘋果為其第一大客戶)"
+    "qualitative_notes": "日月光供應 iPhone/Watch/AirPods 超微型 SiP 系統級封裝模組 (蘋果為其第一大客戶)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_ASE_GROUP",
@@ -1067,7 +1279,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "提供 AMD 處理器覆晶與多晶片 (Chiplet) 先進封測服務"
+    "qualitative_notes": "提供 AMD 處理器覆晶與多晶片 (Chiplet) 先進封測服務",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_ASE_GROUP",
@@ -1077,7 +1291,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "日月光為聯發科天璣旗艦 SoC 主力 OSAT 封測夥伴"
+    "qualitative_notes": "日月光為聯發科天璣旗艦 SoC 主力 OSAT 封測夥伴",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_AMKOR",
@@ -1087,7 +1303,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 25.0,
     "is_single_source": false,
-    "qualitative_notes": "艾克爾供應 iPhone 通訊射頻與天線 SiP 封裝模組 (蘋果為最大單一客戶)"
+    "qualitative_notes": "艾克爾供應 iPhone 通訊射頻與天線 SiP 封裝模組 (蘋果為最大單一客戶)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 25.0
   },
   {
     "source_node_id": "COMP_AMKOR",
@@ -1097,7 +1315,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "艾克爾為高通 Snapdragon 行動與車用處理器核心封裝測試合作夥伴"
+    "qualitative_notes": "艾克爾為高通 Snapdragon 行動與車用處理器核心封裝測試合作夥伴",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_KYEC",
@@ -1107,7 +1327,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 30.0,
     "is_single_source": false,
-    "qualitative_notes": "京元電子執行 NVIDIA Hopper/Blackwell 高功耗 AI GPU 成品測試與預燒測試 (Burn-in)"
+    "qualitative_notes": "京元電子執行 NVIDIA Hopper/Blackwell 高功耗 AI GPU 成品測試與預燒測試 (Burn-in)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 30.0
   },
   {
     "source_node_id": "COMP_KYEC",
@@ -1117,7 +1339,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "京元電子執行聯發科手機與網通晶片晶圓針測 (CP) 與成品測試 (FT)"
+    "qualitative_notes": "京元電子執行聯發科手機與網通晶片晶圓針測 (CP) 與成品測試 (FT)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_KYEC",
@@ -1127,7 +1351,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "提供博通高階資料中心網路交換晶片與 AI ASIC 成品測試服務"
+    "qualitative_notes": "提供博通高階資料中心網路交換晶片與 AI ASIC 成品測試服務",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_APPLE_SILICON",
@@ -1137,7 +1363,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 100.0,
     "is_single_source": true,
-    "qualitative_notes": "蘋果自研晶片內部整合交付：A/M/S 系列處理器 100% 專供 iPhone、Mac 與 iPad 終端產品"
+    "qualitative_notes": "蘋果自研晶片內部整合交付：A/M/S 系列處理器 100% 專供 iPhone、Mac 與 iPad 終端產品",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 100.0
   },
   {
     "source_node_id": "COMP_NVIDIA",
@@ -1145,9 +1373,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.9,
     "lead_time_days": 45,
-    "revenue_exposure_pct": 30.0,
+    "revenue_exposure_pct": 14.0,
     "is_single_source": true,
-    "qualitative_notes": "NVIDIA 將 GPU 裸晶與 HBM 交付緯創進行 GPU 運算基板 (UBB/OAM) 高精度組裝"
+    "qualitative_notes": "NVIDIA 將 GPU 裸晶與 HBM 交付緯創進行 GPU 運算基板 (UBB/OAM) 高精度組裝",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_NVIDIA",
@@ -1155,9 +1385,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.85,
     "lead_time_days": 60,
-    "revenue_exposure_pct": 6.0,
+    "revenue_exposure_pct": 7.0,
     "is_single_source": false,
-    "qualitative_notes": "NVIDIA 供應美超微 HGX/Blackwell GPU 模組，組裝為液冷 AI 訓練伺服器機櫃"
+    "qualitative_notes": "NVIDIA 供應美超微 HGX/Blackwell GPU 模組，組裝為液冷 AI 訓練伺服器機櫃",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 7.0
   },
   {
     "source_node_id": "COMP_NVIDIA",
@@ -1165,9 +1397,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.65,
     "lead_time_days": 60,
-    "revenue_exposure_pct": 5.0,
+    "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "NVIDIA 供應緯穎 AI GPU 加速模組，打造面向雲端巨頭之整機櫃 AI 伺服器"
+    "qualitative_notes": "NVIDIA 供應緯穎 AI GPU 加速模組，打造面向雲端巨頭之整機櫃 AI 伺服器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_AMD",
@@ -1177,7 +1411,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "AMD 供應微軟 Azure EPYC 伺服器處理器與 Instinct MI300X AI 推論加速卡"
+    "qualitative_notes": "AMD 供應微軟 Azure EPYC 伺服器處理器與 Instinct MI300X AI 推論加速卡",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_AMD",
@@ -1187,7 +1423,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "AMD 供應 Meta 資料中心 EPYC 處理器與 MI300X (Llama 模型推論部署)"
+    "qualitative_notes": "AMD 供應 Meta 資料中心 EPYC 處理器與 MI300X (Llama 模型推論部署)",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_AMD",
@@ -1197,7 +1435,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應美超微 EPYC 伺服器處理器與 Instinct GPU AI 伺服器平台"
+    "qualitative_notes": "供應美超微 EPYC 伺服器處理器與 Instinct GPU AI 伺服器平台",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_AMD",
@@ -1207,7 +1447,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應緯穎白牌雲端伺服器 EPYC 處理器與 Instinct AI 加速器"
+    "qualitative_notes": "供應緯穎白牌雲端伺服器 EPYC 處理器與 Instinct AI 加速器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_BROADCOM",
@@ -1217,7 +1459,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 15.0,
     "is_single_source": true,
-    "qualitative_notes": "博通與 Google 共同設計第 1 到第 6 代 TPU (Tensor Processing Unit) AI ASIC"
+    "qualitative_notes": "博通與 Google 共同設計第 1 到第 6 代 TPU (Tensor Processing Unit) AI ASIC",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_BROADCOM",
@@ -1227,7 +1471,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "博通協助 Meta 共同設計 MTIA 自研 AI 推論處理器與乙太網交換網路"
+    "qualitative_notes": "博通協助 Meta 共同設計 MTIA 自研 AI 推論處理器與乙太網交換網路",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_BROADCOM",
@@ -1237,7 +1483,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 20.0,
     "is_single_source": true,
-    "qualitative_notes": "博通獨家供應 iPhone 高階 FBAR 射頻濾波器與 Wi-Fi/藍牙整合晶片 (蘋果約佔博通 20% 營收)"
+    "qualitative_notes": "博通獨家供應 iPhone 高階 FBAR 射頻濾波器與 Wi-Fi/藍牙整合晶片 (蘋果約佔博通 20% 營收)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_QUALCOMM",
@@ -1247,7 +1495,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 22.0,
     "is_single_source": true,
-    "qualitative_notes": "高通供應 iPhone 5G 基頻數據機 (Modem) 與射頻收發器，蘋果佔高通逾兩成營收"
+    "qualitative_notes": "高通供應 iPhone 5G 基頻數據機 (Modem) 與射頻收發器，蘋果佔高通逾兩成營收",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_QUALCOMM",
@@ -1257,7 +1507,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鴻海組裝之旗艦行動裝置與車用連網模組所需 Snapdragon 平台"
+    "qualitative_notes": "供應鴻海組裝之旗艦行動裝置與車用連網模組所需 Snapdragon 平台",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_MEDIATEK",
@@ -1267,7 +1519,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鴻海代工之網通設備、智慧裝置與行動終端天璣 SoC 與 Wi-Fi 7 晶片"
+    "qualitative_notes": "供應鴻海代工之網通設備、智慧裝置與行動終端天璣 SoC 與 Wi-Fi 7 晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_MEDIATEK",
@@ -1277,7 +1531,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應和碩代工之連網路由器、Chromebook 與物聯網硬體所需聯發科晶片"
+    "qualitative_notes": "供應和碩代工之連網路由器、Chromebook 與物聯網硬體所需聯發科晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_MARVELL",
@@ -1287,7 +1543,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 25.0,
     "is_single_source": false,
-    "qualitative_notes": "Marvell 與 AWS 共同開發 Trainium/Inferentia 客製 AI ASIC 並供應 800G/1.6T 光通訊 DSP"
+    "qualitative_notes": "Marvell 與 AWS 共同開發 Trainium/Inferentia 客製 AI ASIC 並供應 800G/1.6T 光通訊 DSP",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 25.0
   },
   {
     "source_node_id": "COMP_MARVELL",
@@ -1297,7 +1555,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應微軟 Azure AI 叢集 800G PAM4 光通訊 DSP 與資料中心安全加速晶片"
+    "qualitative_notes": "供應微軟 Azure AI 叢集 800G PAM4 光通訊 DSP 與資料中心安全加速晶片",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_REALTEK",
@@ -1307,7 +1567,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "瑞昱供應廣達筆電與伺服器主機板所需乙太網 PHY、Wi-Fi 與音訊編解碼晶片"
+    "qualitative_notes": "瑞昱供應廣達筆電與伺服器主機板所需乙太網 PHY、Wi-Fi 與音訊編解碼晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_REALTEK",
@@ -1317,7 +1579,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應和碩代工主機板與網通產品之高速有線/無線連網控制晶片"
+    "qualitative_notes": "供應和碩代工主機板與網通產品之高速有線/無線連網控制晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_TEXAS_INSTRUMENTS",
@@ -1327,7 +1591,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "德州儀器長期為蘋果最大類比/電源管理/觸控驅動晶片供應商 (蘋果約佔 TI 營收 15-20%)"
+    "qualitative_notes": "德州儀器長期為蘋果最大類比/電源管理/觸控驅動晶片供應商 (蘋果約佔 TI 營收 15-20%)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_TEXAS_INSTRUMENTS",
@@ -1337,7 +1603,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應特斯拉電動車電池管理 (BMS)、隔離閘極驅動器與車用雷達類比晶片"
+    "qualitative_notes": "供應特斯拉電動車電池管理 (BMS)、隔離閘極驅動器與車用雷達類比晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_TEXAS_INSTRUMENTS",
@@ -1347,7 +1615,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台達電 AI 伺服器鈦金級電源模組所需類比控制與氮化鎵驅動晶片"
+    "qualitative_notes": "供應台達電 AI 伺服器鈦金級電源模組所需類比控制與氮化鎵驅動晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_ADI",
@@ -1357,7 +1627,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 7.0,
     "is_single_source": false,
-    "qualitative_notes": "供應電動車高精度電池管理系統 (wBMS) 與感測訊號鏈類比轉換晶片"
+    "qualitative_notes": "供應電動車高精度電池管理系統 (wBMS) 與感測訊號鏈類比轉換晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 7.0
   },
   {
     "source_node_id": "COMP_ADI",
@@ -1367,7 +1639,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台達電資料中心高功率電源隔離偵測與精密電流監控類比晶片"
+    "qualitative_notes": "供應台達電資料中心高功率電源隔離偵測與精密電流監控類比晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_WISTRON",
@@ -1377,7 +1651,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "緯創組裝完成之 GPU 基板交付鴻海進行 NVL72 運算機箱 (Compute Tray) 整合"
+    "qualitative_notes": "緯創組裝完成之 GPU 基板交付鴻海進行 NVL72 運算機箱 (Compute Tray) 整合",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_WISTRON",
@@ -1387,7 +1663,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "緯創組裝完成之 GPU 基板交付廣達 (雲達) 進行 AI 伺服器整機整合"
+    "qualitative_notes": "緯創組裝完成之 GPU 基板交付廣達 (雲達) 進行 AI 伺服器整機整合",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_KING_SLIDE",
@@ -1397,7 +1675,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 35.0,
     "is_single_source": true,
-    "qualitative_notes": "川湖為 NVL72 超重型機櫃與伺服器抽屜提供 1U/2U 專利高負重滑軌"
+    "qualitative_notes": "川湖為 NVL72 超重型機櫃與伺服器抽屜提供 1U/2U 專利高負重滑軌",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 35.0
   },
   {
     "source_node_id": "COMP_KING_SLIDE",
@@ -1407,7 +1687,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 25.0,
     "is_single_source": true,
-    "qualitative_notes": "川湖供應廣達 AI 伺服器機櫃專利滑軌"
+    "qualitative_notes": "川湖供應廣達 AI 伺服器機櫃專利滑軌",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 25.0
   },
   {
     "source_node_id": "COMP_CCI",
@@ -1417,7 +1699,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 30.0,
     "is_single_source": false,
-    "qualitative_notes": "奇鋐供應 AI 伺服器專用水冷板 (Cold Plate)、分歧管 (Manifold) 與風扇"
+    "qualitative_notes": "奇鋐供應 AI 伺服器專用水冷板 (Cold Plate)、分歧管 (Manifold) 與風扇",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 30.0
   },
   {
     "source_node_id": "COMP_AURAS",
@@ -1427,7 +1711,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "雙鴻供應廣達水冷散熱模組與浸沒式冷卻架構"
+    "qualitative_notes": "雙鴻供應廣達水冷散熱模組與浸沒式冷卻架構",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_DELTA_ELEC",
@@ -1437,7 +1723,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "台達電供應 NVL72 專用 5.5kW 鈦金級電源轉換架構與 Power Shelf"
+    "qualitative_notes": "台達電供應 NVL72 專用 5.5kW 鈦金級電源轉換架構與 Power Shelf",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_DELTA_ELEC",
@@ -1447,7 +1735,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "台達電供應廣達資料中心電源分配單元"
+    "qualitative_notes": "台達電供應廣達資料中心電源分配單元",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_DELTA_ELEC",
@@ -1457,7 +1747,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "台達電供應美超微高轉換效率鈦金級冗餘伺服器電源模組"
+    "qualitative_notes": "台達電供應美超微高轉換效率鈦金級冗餘伺服器電源模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_VERTIV",
@@ -1467,7 +1759,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "維諦為微軟資料中心提供行級液冷冷卻分配單元 (CDU) 與電力備援系統"
+    "qualitative_notes": "維諦為微軟資料中心提供行級液冷冷卻分配單元 (CDU) 與電力備援系統",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_MURATA",
@@ -1477,7 +1771,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "村田提供 AI 主機板與手機極高容量與微型 MLCC 被動元件"
+    "qualitative_notes": "村田提供 AI 主機板與手機極高容量與微型 MLCC 被動元件",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_YAGEO",
@@ -1487,7 +1783,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "國巨供應鴻海 AI 伺服器與消費電子晶片電阻、鉭質電容與 MLCC"
+    "qualitative_notes": "國巨供應鴻海 AI 伺服器與消費電子晶片電阻、鉭質電容與 MLCC",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_YAGEO",
@@ -1497,7 +1795,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "國巨供應廣達 AI 伺服器與車用電控高可靠度被動元件"
+    "qualitative_notes": "國巨供應廣達 AI 伺服器與車用電控高可靠度被動元件",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_YAGEO",
@@ -1507,7 +1807,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "國巨旗下基美 (KEMET) 供應特斯拉電動車高壓車規電容與濾波元件"
+    "qualitative_notes": "國巨旗下基美 (KEMET) 供應特斯拉電動車高壓車規電容與濾波元件",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_FOXCONN",
@@ -1517,7 +1819,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "鴻海組裝 NVL72 水冷整櫃 AI 伺服器並直接交付微軟 Azure"
+    "qualitative_notes": "鴻海組裝 NVL72 水冷整櫃 AI 伺服器並直接交付微軟 Azure",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_FOXCONN",
@@ -1527,7 +1831,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "鴻海組裝交付 AWS 資料中心伺服器機櫃"
+    "qualitative_notes": "鴻海組裝交付 AWS 資料中心伺服器機櫃",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_FOXCONN",
@@ -1537,7 +1843,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 50.0,
     "is_single_source": false,
-    "qualitative_notes": "鴻海為蘋果 iPhone 旗艦 Pro/Pro Max 機型主要代工組裝廠 (佔比約 65%)"
+    "qualitative_notes": "鴻海為蘋果 iPhone 旗艦 Pro/Pro Max 機型主要代工組裝廠 (佔比約 65%)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 50.0
   },
   {
     "source_node_id": "COMP_QUANTA",
@@ -1545,9 +1853,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.75,
     "lead_time_days": 45,
-    "revenue_exposure_pct": 32.0,
+    "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "廣達為 Google 資料中心伺服器第一大白牌 ODM 代工夥伴"
+    "qualitative_notes": "廣達為 Google 資料中心伺服器第一大白牌 ODM 代工夥伴",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_QUANTA",
@@ -1555,9 +1865,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.7,
     "lead_time_days": 45,
-    "revenue_exposure_pct": 26.0,
+    "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "廣達供應 Meta 龐大開放運算專案 (OCP) 伺服器集群"
+    "qualitative_notes": "廣達供應 Meta 龐大開放運算專案 (OCP) 伺服器集群",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_WIWYNN",
@@ -1567,7 +1879,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 52.0,
     "is_single_source": false,
-    "qualitative_notes": "緯穎純白牌伺服器最大客戶為 Meta (營收佔比逾五成)"
+    "qualitative_notes": "緯穎純白牌伺服器最大客戶為 Meta (營收佔比逾五成)",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 52.0
   },
   {
     "source_node_id": "COMP_WIWYNN",
@@ -1577,7 +1891,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 35.0,
     "is_single_source": false,
-    "qualitative_notes": "緯穎第二大客戶為微軟 Azure"
+    "qualitative_notes": "緯穎第二大客戶為微軟 Azure",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 35.0
   },
   {
     "source_node_id": "COMP_SUPERMICRO",
@@ -1587,7 +1903,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "美超微供應特斯拉 Cortex AI 訓練超級叢集之直接液冷伺服器機櫃"
+    "qualitative_notes": "美超微供應特斯拉 Cortex AI 訓練超級叢集之直接液冷伺服器機櫃",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_SUPERMICRO",
@@ -1597,7 +1915,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應超大規模 AI 訓練與推論液冷伺服器機櫃"
+    "qualitative_notes": "供應超大規模 AI 訓練與推論液冷伺服器機櫃",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_LARGAN",
@@ -1607,7 +1927,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 40.0,
     "is_single_source": false,
-    "qualitative_notes": "大立光供應 iPhone 16/17 Pro 潛望式長焦鏡頭與超廣角鏡頭群"
+    "qualitative_notes": "大立光供應 iPhone 16/17 Pro 潛望式長焦鏡頭與超廣角鏡頭群",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 40.0
   },
   {
     "source_node_id": "COMP_PEGATRON",
@@ -1617,7 +1939,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 60.0,
     "is_single_source": false,
-    "qualitative_notes": "和碩為蘋果 iPhone 標準機型主要組裝代工廠"
+    "qualitative_notes": "和碩為蘋果 iPhone 標準機型主要組裝代工廠",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 60.0
   },
   {
     "source_node_id": "COMP_TRUMPF",
@@ -1625,9 +1949,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.98,
     "lead_time_days": 540,
-    "revenue_exposure_pct": 18.0,
+    "revenue_exposure_pct": 62.0,
     "is_single_source": true,
-    "qualitative_notes": "全球 100% 獨家供應 ASML EUV 極紫外光微影機高功率二氧化碳驅動雷射放大器"
+    "qualitative_notes": "全球 100% 獨家供應 ASML EUV 極紫外光微影機高功率二氧化碳驅動雷射放大器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 62.0
   },
   {
     "source_node_id": "COMP_ASMI",
@@ -1637,7 +1963,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 26.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台積電 2nm/3nm GAA 奈米片原子層沉積 (ALD) 與矽鍺磊晶 (Epitaxy) 核心機台"
+    "qualitative_notes": "供應台積電 2nm/3nm GAA 奈米片原子層沉積 (ALD) 與矽鍺磊晶 (Epitaxy) 核心機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 26.0
   },
   {
     "source_node_id": "COMP_ASMI",
@@ -1647,7 +1975,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星 3nm/2nm GAA 先進邏輯製程高介電金屬閘極 ALD 設備"
+    "qualitative_notes": "供應三星 3nm/2nm GAA 先進邏輯製程高介電金屬閘極 ALD 設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_ASMI",
@@ -1657,7 +1987,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Intel 18A RibbonFET GAA 製程原子層沉積與磊晶設備"
+    "qualitative_notes": "供應 Intel 18A RibbonFET GAA 製程原子層沉積與磊晶設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_ASMI",
@@ -1667,7 +1999,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 SK海力士先進 DRAM 與 HBM 高介電薄膜 ALD 設備"
+    "qualitative_notes": "供應 SK海力士先進 DRAM 與 HBM 高介電薄膜 ALD 設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_ASMI",
@@ -1677,7 +2011,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體先進 1b/1c DRAM 原子層沉積機台"
+    "qualitative_notes": "供應三星記憶體先進 1b/1c DRAM 原子層沉積機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_AXCELIS",
@@ -1687,7 +2023,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應意法半導體碳化矽 (SiC) 與車用功率元件 Purion 高溫高能離子植入機"
+    "qualitative_notes": "供應意法半導體碳化矽 (SiC) 與車用功率元件 Purion 高溫高能離子植入機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_AXCELIS",
@@ -1697,7 +2035,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應英飛凌 IGBT/SiC 功率半導體高能離子植入設備"
+    "qualitative_notes": "供應英飛凌 IGBT/SiC 功率半導體高能離子植入設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_AXCELIS",
@@ -1707,7 +2047,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應安森美 EliteSiC 功率晶圓廠核心高能離子植入機"
+    "qualitative_notes": "供應安森美 EliteSiC 功率晶圓廠核心高能離子植入機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_AXCELIS",
@@ -1717,7 +2059,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Wolfspeed 200mm 碳化矽晶圓廠專用高溫離子植入設備"
+    "qualitative_notes": "供應 Wolfspeed 200mm 碳化矽晶圓廠專用高溫離子植入設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_AXCELIS",
@@ -1727,7 +2071,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應恩智浦車用成熟與功率製程離子植入機"
+    "qualitative_notes": "供應恩智浦車用成熟與功率製程離子植入機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_ADVANTEST",
@@ -1737,7 +2083,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應京元電子 V93000 高階 AI GPU/SoC 自動測試機台 (ATE)"
+    "qualitative_notes": "供應京元電子 V93000 高階 AI GPU/SoC 自動測試機台 (ATE)",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_ADVANTEST",
@@ -1747,7 +2095,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應日月光投控高階邏輯與 HPC 晶片成品測試機台"
+    "qualitative_notes": "供應日月光投控高階邏輯與 HPC 晶片成品測試機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_ADVANTEST",
@@ -1757,7 +2107,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 SK海力士 T5503/T5835 HBM3e/HBM4 高速記憶體測試機台"
+    "qualitative_notes": "供應 SK海力士 T5503/T5835 HBM3e/HBM4 高速記憶體測試機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_ADVANTEST",
@@ -1767,7 +2119,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體先進 DRAM 與 HBM 自動測試系統"
+    "qualitative_notes": "供應三星記憶體先進 DRAM 與 HBM 自動測試系統",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_ADVANTEST",
@@ -1777,7 +2131,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應力成科技 DRAM/NAND 記憶體封測機台"
+    "qualitative_notes": "供應力成科技 DRAM/NAND 記憶體封測機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_ADVANTEST",
@@ -1787,7 +2143,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "與 FormFactor 協同設計 HBM/先進邏輯 ATE 測試頭與高頻探針卡介面"
+    "qualitative_notes": "與 FormFactor 協同設計 HBM/先進邏輯 ATE 測試頭與高頻探針卡介面",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_ADVANTEST",
@@ -1797,7 +2155,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "與旺矽協同驗證 V93000 平台與高電流 AI GPU 探針卡相容性"
+    "qualitative_notes": "與旺矽協同驗證 V93000 平台與高電流 AI GPU 探針卡相容性",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_TERADYNE",
@@ -1807,7 +2167,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應日月光 UltraFLEX 系列行動 SoC 與客製化 ASIC 測試機台"
+    "qualitative_notes": "供應日月光 UltraFLEX 系列行動 SoC 與客製化 ASIC 測試機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_TERADYNE",
@@ -1817,7 +2179,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應艾克爾高通/蘋果行動通訊與車用晶片 ATE 測試機台"
+    "qualitative_notes": "供應艾克爾高通/蘋果行動通訊與車用晶片 ATE 測試機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_TERADYNE",
@@ -1827,7 +2191,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應京元電子混合訊號與 AI ASIC 測試平台"
+    "qualitative_notes": "供應京元電子混合訊號與 AI ASIC 測試平台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_TERADYNE",
@@ -1837,7 +2203,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台積電晶圓級測試 (CP) 與蘋果自研晶片 UltraFLEX 測試設備"
+    "qualitative_notes": "供應台積電晶圓級測試 (CP) 與蘋果自研晶片 UltraFLEX 測試設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_TERADYNE",
@@ -1847,7 +2215,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "與 FormFactor 共同開發 UltraFLEX 系統級探針卡測試介面"
+    "qualitative_notes": "與 FormFactor 共同開發 UltraFLEX 系統級探針卡測試介面",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_DISCO",
@@ -1857,7 +2227,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台積電 CoWoS/SoIC 先進封裝晶圓減薄研磨與雷射切割機台"
+    "qualitative_notes": "供應台積電 CoWoS/SoIC 先進封裝晶圓減薄研磨與雷射切割機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_DISCO",
@@ -1867,7 +2239,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應日月光全球最大規模 OSAT 晶圓切割與研磨設備及鑽石刀輪耗材"
+    "qualitative_notes": "供應日月光全球最大規模 OSAT 晶圓切割與研磨設備及鑽石刀輪耗材",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_DISCO",
@@ -1877,7 +2251,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 SK海力士 HBM 12/16 層堆疊超薄晶圓背面研磨與隱形切割設備"
+    "qualitative_notes": "供應 SK海力士 HBM 12/16 層堆疊超薄晶圓背面研磨與隱形切割設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_DISCO",
@@ -1887,7 +2263,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體 HBM/DRAM 超薄晶圓減薄與切割設備"
+    "qualitative_notes": "供應三星記憶體 HBM/DRAM 超薄晶圓減薄與切割設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_DISCO",
@@ -1897,7 +2275,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應力成科技記憶體晶圓薄化研磨與切割機台"
+    "qualitative_notes": "供應力成科技記憶體晶圓薄化研磨與切割機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_DISCO",
@@ -1907,7 +2287,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應長電科技先進封裝與商用晶圓切割研磨機台"
+    "qualitative_notes": "供應長電科技先進封裝與商用晶圓切割研磨機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_DISCO",
@@ -1917,7 +2299,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Wolfspeed KABRA 雷射碳化矽晶錠剝離切片與研磨設備"
+    "qualitative_notes": "供應 Wolfspeed KABRA 雷射碳化矽晶錠剝離切片與研磨設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_BESI",
@@ -1927,7 +2311,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 24.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台積電 SoIC 3D 堆疊與 CoWoS 先進封裝亞微米級混合鍵合 (Hybrid Bonding) 核心機台"
+    "qualitative_notes": "供應台積電 SoIC 3D 堆疊與 CoWoS 先進封裝亞微米級混合鍵合 (Hybrid Bonding) 核心機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 24.0
   },
   {
     "source_node_id": "COMP_BESI",
@@ -1937,7 +2323,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Intel Foveros Direct 3D 晶片堆疊混合鍵合設備"
+    "qualitative_notes": "供應 Intel Foveros Direct 3D 晶片堆疊混合鍵合設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_BESI",
@@ -1947,7 +2335,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應日月光高精度覆晶固晶機與熱壓鍵合 (TCB) 設備"
+    "qualitative_notes": "供應日月光高精度覆晶固晶機與熱壓鍵合 (TCB) 設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_BESI",
@@ -1957,7 +2347,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應艾克爾先進封裝高精度鍵合與固晶設備"
+    "qualitative_notes": "供應艾克爾先進封裝高精度鍵合與固晶設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_BESI",
@@ -1967,7 +2359,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體次世代 HBM4 無助焊劑混合鍵合機台"
+    "qualitative_notes": "供應三星記憶體次世代 HBM4 無助焊劑混合鍵合機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_BESI",
@@ -1977,7 +2371,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 SK海力士次世代高堆疊 HBM 混合鍵合評估與量產設備"
+    "qualitative_notes": "供應 SK海力士次世代高堆疊 HBM 混合鍵合評估與量產設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_NAURA",
@@ -1987,7 +2383,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 32.0,
     "is_single_source": false,
-    "qualitative_notes": "中芯國際去美化產線核心國產蝕刻、PVD/CVD 沉積與氧化爐設備供應商"
+    "qualitative_notes": "中芯國際去美化產線核心國產蝕刻、PVD/CVD 沉積與氧化爐設備供應商",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 32.0
   },
   {
     "source_node_id": "COMP_NAURA",
@@ -1997,7 +2395,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 26.0,
     "is_single_source": false,
-    "qualitative_notes": "長江存儲國產替代 3D NAND 蝕刻、薄膜沉積與清洗機台核心供應商"
+    "qualitative_notes": "長江存儲國產替代 3D NAND 蝕刻、薄膜沉積與清洗機台核心供應商",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 26.0
   },
   {
     "source_node_id": "COMP_NAURA",
@@ -2007,7 +2407,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 24.0,
     "is_single_source": false,
-    "qualitative_notes": "長鑫存儲國產 DRAM 蝕刻、薄膜與熱處理設備主力供應商"
+    "qualitative_notes": "長鑫存儲國產 DRAM 蝕刻、薄膜與熱處理設備主力供應商",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 24.0
   },
   {
     "source_node_id": "COMP_LINDE",
@@ -2017,7 +2419,9 @@
     "lead_time_days": 45,
     "revenue_exposure_pct": 2.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Wolfspeed 碳化矽長晶與磊晶廠超高純度製程特氣"
+    "qualitative_notes": "供應 Wolfspeed 碳化矽長晶與磊晶廠超高純度製程特氣",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 2.0
   },
   {
     "source_node_id": "COMP_DUPONT",
@@ -2027,7 +2431,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 3.0,
     "is_single_source": false,
-    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應碳化矽晶圓專用高硬度 CMP 研磨墊與研磨液"
+    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應碳化矽晶圓專用高硬度 CMP 研磨墊與研磨液",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 3.0
   },
   {
     "source_node_id": "COMP_WOLFSPEED",
@@ -2037,7 +2443,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "長期合約供應英飛凌 150mm/200mm 碳化矽 (SiC) 基板與磊晶片"
+    "qualitative_notes": "長期合約供應英飛凌 150mm/200mm 碳化矽 (SiC) 基板與磊晶片",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_WOLFSPEED",
@@ -2047,7 +2455,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應意法半導體電動車碳化矽功率元件用單晶 SiC 基板"
+    "qualitative_notes": "供應意法半導體電動車碳化矽功率元件用單晶 SiC 基板",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_WOLFSPEED",
@@ -2057,7 +2467,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應安森美碳化矽晶圓基板補充產能"
+    "qualitative_notes": "供應安森美碳化矽晶圓基板補充產能",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_WOLFSPEED",
@@ -2067,7 +2479,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應電動車高壓牽引逆變器碳化矽功率模組與材料鏈"
+    "qualitative_notes": "供應電動車高壓牽引逆變器碳化矽功率模組與材料鏈",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_GLOBALWAFERS",
@@ -2077,7 +2491,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應意法半導體歐洲與新加坡廠區矽晶圓與 SOI 晶圓"
+    "qualitative_notes": "供應意法半導體歐洲與新加坡廠區矽晶圓與 SOI 晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_AIR_LIQUIDE",
@@ -2087,7 +2503,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "供應意法半導體法國/義大利晶圓廠現場超純氣體管線與特氣"
+    "qualitative_notes": "供應意法半導體法國/義大利晶圓廠現場超純氣體管線與特氣",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_SYNOPSYS",
@@ -2097,7 +2515,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 3.0,
     "is_single_source": false,
-    "qualitative_notes": "授權車規微控制器與功率元件設計驗證 EDA 平台"
+    "qualitative_notes": "授權車規微控制器與功率元件設計驗證 EDA 平台",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 3.0
   },
   {
     "source_node_id": "COMP_STM",
@@ -2107,7 +2527,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "特斯拉 Model 3/Y 電動車碳化矽 (SiC) 牽引逆變器主力功率晶片供應商"
+    "qualitative_notes": "特斯拉 Model 3/Y 電動車碳化矽 (SiC) 牽引逆變器主力功率晶片供應商",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_STM",
@@ -2117,7 +2539,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應蘋果 iPhone 飛時測距 (ToF) 感測器、無線充電與 MEMS 控制晶片"
+    "qualitative_notes": "供應蘋果 iPhone 飛時測距 (ToF) 感測器、無線充電與 MEMS 控制晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_STM",
@@ -2127,7 +2551,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台達電 AI 伺服器大功率電源 SiC/GaN 功率開關與微控制器"
+    "qualitative_notes": "供應台達電 AI 伺服器大功率電源 SiC/GaN 功率開關與微控制器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_ARM",
@@ -2137,7 +2563,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "授權恩智浦 S32 車用微控制器與安全域處理器 Cortex 核心架構"
+    "qualitative_notes": "授權恩智浦 S32 車用微控制器與安全域處理器 Cortex 核心架構",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -2145,9 +2573,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.55,
     "lead_time_days": 120,
-    "revenue_exposure_pct": 3.0,
+    "revenue_exposure_pct": 2.5,
     "is_single_source": false,
-    "qualitative_notes": "台積電為恩智浦代工 16nm/5nm 先進車用 S32 處理器與雷達晶片，並合資德國 ESMC 廠"
+    "qualitative_notes": "台積電為恩智浦代工 16nm/5nm 先進車用 S32 處理器與雷達晶片，並合資德國 ESMC 廠",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 2.5
   },
   {
     "source_node_id": "COMP_CADENCE",
@@ -2157,7 +2587,9 @@
     "lead_time_days": 30,
     "revenue_exposure_pct": 3.0,
     "is_single_source": false,
-    "qualitative_notes": "授權恩智浦 77GHz 毫米波雷達與車用類比混合訊號 EDA 工具"
+    "qualitative_notes": "授權恩智浦 77GHz 毫米波雷達與車用類比混合訊號 EDA 工具",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 3.0
   },
   {
     "source_node_id": "COMP_NXP",
@@ -2167,7 +2599,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應電動車電池管理系統 (BMS)、車載乙太網閘道與雷達處理晶片"
+    "qualitative_notes": "供應電動車電池管理系統 (BMS)、車載乙太網閘道與雷達處理晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_NXP",
@@ -2177,7 +2611,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "長期供應蘋果 iPhone / Apple Watch Apple Pay NFC 安全元件晶片"
+    "qualitative_notes": "長期供應蘋果 iPhone / Apple Watch Apple Pay NFC 安全元件晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_NXP",
@@ -2187,7 +2623,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鴻海車用電子與網通代工產品線之車規 MCU 與介面晶片"
+    "qualitative_notes": "供應鴻海車用電子與網通代工產品線之車規 MCU 與介面晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_SHIN_ETSU",
@@ -2197,7 +2635,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "供應安森美 12 吋功率半導體矽晶圓與磊晶片"
+    "qualitative_notes": "供應安森美 12 吋功率半導體矽晶圓與磊晶片",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_ONSEMI",
@@ -2207,7 +2647,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應電動車 EliteSiC 功率模組與 ADAS 車用高動態影像感測器"
+    "qualitative_notes": "供應電動車 EliteSiC 功率模組與 ADAS 車用高動態影像感測器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_ONSEMI",
@@ -2217,7 +2659,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應台達電 AI 伺服器多相電源智慧功率級 (SPS) 與 SiC 二極體"
+    "qualitative_notes": "供應台達電 AI 伺服器多相電源智慧功率級 (SPS) 與 SiC 二極體",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_ONSEMI",
@@ -2227,7 +2671,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應光寶科 AI 伺服器高壓電源與 BBU 功率半導體器件"
+    "qualitative_notes": "供應光寶科 AI 伺服器高壓電源與 BBU 功率半導體器件",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_DUPONT",
@@ -2237,57 +2683,69 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 2.0,
     "is_single_source": false,
-    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應高階 MEMS 探針卡多層陶瓷與微互連基板材料"
+    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應高階 MEMS 探針卡多層陶瓷與微互連基板材料",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 2.0
   },
   {
     "source_node_id": "COMP_FORMFACTOR",
     "target_node_id": "COMP_SK_HYNIX",
     "relation_type": "SUPPLIES_TO",
-    "dependency_weight": 0.72,
+    "dependency_weight": 0.45,
     "lead_time_days": 90,
     "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 SK海力士 HBM3e 與先進 DRAM 晶圓針測高頻 MEMS 探針卡"
+    "qualitative_notes": "供應 SK海力士 HBM3e 與先進 DRAM 晶圓針測高頻 MEMS 探針卡",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_FORMFACTOR",
     "target_node_id": "COMP_MICRON",
     "relation_type": "SUPPLIES_TO",
-    "dependency_weight": 0.68,
+    "dependency_weight": 0.45,
     "lead_time_days": 90,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應美光 DRAM/HBM 晶圓針測專用高密度 MEMS 探針卡"
+    "qualitative_notes": "供應美光 DRAM/HBM 晶圓針測專用高密度 MEMS 探針卡",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_FORMFACTOR",
     "target_node_id": "COMP_SAMSUNG_MEMORY",
     "relation_type": "SUPPLIES_TO",
-    "dependency_weight": 0.62,
+    "dependency_weight": 0.4,
     "lead_time_days": 90,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體先進 DRAM 與 HBM 晶圓測試介面探針卡"
+    "qualitative_notes": "供應三星記憶體先進 DRAM 與 HBM 晶圓測試介面探針卡",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_FORMFACTOR",
     "target_node_id": "COMP_KYEC",
     "relation_type": "SUPPLIES_TO",
-    "dependency_weight": 0.55,
+    "dependency_weight": 0.4,
     "lead_time_days": 90,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應京元電子先進邏輯晶圓針測 (CP) 探針卡"
+    "qualitative_notes": "供應京元電子先進邏輯晶圓針測 (CP) 探針卡",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_FORMFACTOR",
     "target_node_id": "COMP_AMKOR",
     "relation_type": "SUPPLIES_TO",
-    "dependency_weight": 0.45,
+    "dependency_weight": 0.35,
     "lead_time_days": 90,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應艾克爾晶圓級測試探針卡介面"
+    "qualitative_notes": "供應艾克爾晶圓級測試探針卡介面",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_MPI",
@@ -2297,7 +2755,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 24.0,
     "is_single_source": false,
-    "qualitative_notes": "供應京元電子 AI GPU / 客製化 ASIC 高電流垂直探針卡 (VPC/MEMS)"
+    "qualitative_notes": "供應京元電子 AI GPU / 客製化 ASIC 高電流垂直探針卡 (VPC/MEMS)",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 24.0
   },
   {
     "source_node_id": "COMP_MPI",
@@ -2307,7 +2767,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "供應日月光先進晶片晶圓測試探針卡與工程探針台"
+    "qualitative_notes": "供應日月光先進晶片晶圓測試探針卡與工程探針台",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_MPI",
@@ -2317,7 +2779,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應力成科技高速邏輯與記憶體測試探針卡"
+    "qualitative_notes": "供應力成科技高速邏輯與記憶體測試探針卡",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_DUPONT",
@@ -2327,7 +2791,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 3.0,
     "is_single_source": false,
-    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應力成先進封裝電鍍化學品與封裝材料"
+    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應力成先進封裝電鍍化學品與封裝材料",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 3.0
   },
   {
     "source_node_id": "COMP_PTI",
@@ -2337,7 +2803,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "鎧俠最大外部 NAND Flash 封裝與測試策略合作夥伴"
+    "qualitative_notes": "鎧俠最大外部 NAND Flash 封裝與測試策略合作夥伴",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_PTI",
@@ -2347,7 +2815,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 20.0,
     "is_single_source": false,
-    "qualitative_notes": "承接美光 DRAM/NAND 封裝、測試與高階 SSD 模組組裝"
+    "qualitative_notes": "承接美光 DRAM/NAND 封裝、測試與高階 SSD 模組組裝",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_PTI",
@@ -2357,7 +2827,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "承接閃迪 (SanDisk) 企業級與消費級 3D NAND 封測業務"
+    "qualitative_notes": "承接閃迪 (SanDisk) 企業級與消費級 3D NAND 封測業務",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_SMIC",
@@ -2367,7 +2839,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "中芯國際產出晶圓交由長電科技進行 XDFOI 2.5D/3D 先進封裝與測試"
+    "qualitative_notes": "中芯國際產出晶圓交由長電科技進行 XDFOI 2.5D/3D 先進封裝與測試",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_JCET",
@@ -2377,7 +2851,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "為華為海思昇騰 AI 與麒麟晶片提供中國本土 XDFOI 高密度異質封裝測試"
+    "qualitative_notes": "為華為海思昇騰 AI 與麒麟晶片提供中國本土 XDFOI 高密度異質封裝測試",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_JCET",
@@ -2387,7 +2863,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "為長江存儲 3D NAND 晶片提供本土大規模封測產能 (含併購晟碟半導體上海廠協同)"
+    "qualitative_notes": "為長江存儲 3D NAND 晶片提供本土大規模封測產能 (含併購晟碟半導體上海廠協同)",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_JCET",
@@ -2397,7 +2875,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應中際旭創高速光引擎驅動與電晶片封裝服務"
+    "qualitative_notes": "供應中際旭創高速光引擎驅動與電晶片封裝服務",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_JCET",
@@ -2407,7 +2887,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應全球 EMS 消費電子、通訊與車用封裝晶片"
+    "qualitative_notes": "供應全球 EMS 消費電子、通訊與車用封裝晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_JCET",
@@ -2417,7 +2899,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應華為終端與網通設備之系統級封裝 (SiP) 與功率模組封測"
+    "qualitative_notes": "供應華為終端與網通設備之系統級封裝 (SiP) 與功率模組封測",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_ARM",
@@ -2427,7 +2911,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 1.5,
     "is_single_source": false,
-    "qualitative_notes": "歷史永久授權 Armv8 指令集架構供鯤鵬/麒麟處理器演進，新版 Armv9 受出口管制限制"
+    "qualitative_notes": "歷史永久授權 Armv8 指令集架構供鯤鵬/麒麟處理器演進，新版 Armv9 受出口管制限制",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 1.5
   },
   {
     "source_node_id": "COMP_SMIC",
@@ -2437,7 +2923,9 @@
     "lead_time_days": 150,
     "revenue_exposure_pct": 30.0,
     "is_single_source": true,
-    "qualitative_notes": "美國實體清單封鎖台積電後，中芯國際 7nm (N+2) 成為華為海思昇騰 910 與麒麟旗艦晶片唯一本土先進代工來源"
+    "qualitative_notes": "美國實體清單封鎖台積電後，中芯國際 7nm (N+2) 成為華為海思昇騰 910 與麒麟旗艦晶片唯一本土先進代工來源",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 30.0
   },
   {
     "source_node_id": "COMP_HUAWEI_HISILICON",
@@ -2447,7 +2935,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 100.0,
     "is_single_source": true,
-    "qualitative_notes": "華為內部自研晶片設計部門 100% 供應昇騰 AI 算力叢集、華為雲與旗艦手機核心處理器"
+    "qualitative_notes": "華為內部自研晶片設計部門 100% 供應昇騰 AI 算力叢集、華為雲與旗艦手機核心處理器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 100.0
   },
   {
     "source_node_id": "COMP_ASML",
@@ -2455,9 +2945,11 @@
     "relation_type": "SUPPLIES_TO",
     "dependency_weight": 0.88,
     "lead_time_days": 360,
-    "revenue_exposure_pct": 14.0,
+    "revenue_exposure_pct": 10.0,
     "is_single_source": true,
-    "qualitative_notes": "三星記憶體 1a/1b/1c 先進 DRAM 與 HBM3e/HBM4 製程唯一 EUV 微影母機來源"
+    "qualitative_notes": "三星記憶體 1a/1b/1c 先進 DRAM 與 HBM3e/HBM4 製程唯一 EUV 微影母機來源",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_LAM_RESEARCH",
@@ -2467,7 +2959,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體 3D NAND 高深寬比通道蝕刻與 HBM TSV 銅電鍍設備"
+    "qualitative_notes": "供應三星記憶體 3D NAND 高深寬比通道蝕刻與 HBM TSV 銅電鍍設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_TOKYO_ELECTRON",
@@ -2477,7 +2971,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體 EUV 塗布顯影機與極低溫高深寬比蝕刻設備"
+    "qualitative_notes": "供應三星記憶體 EUV 塗布顯影機與極低溫高深寬比蝕刻設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_SHIN_ETSU",
@@ -2487,7 +2983,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星平澤與華城記憶體超級晶圓廠 12 吋超純矽晶圓"
+    "qualitative_notes": "供應三星平澤與華城記憶體超級晶圓廠 12 吋超純矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SUMCO",
@@ -2497,7 +2995,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應三星記憶體先進 DRAM 與 3D NAND 用 300mm 矽晶圓"
+    "qualitative_notes": "供應三星記憶體先進 DRAM 與 3D NAND 用 300mm 矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_MEMORY",
@@ -2507,7 +3007,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應輝達 GDDR7 顯存與 AI 加速器 HBM3e/HBM4 高頻寬記憶體"
+    "qualitative_notes": "供應輝達 GDDR7 顯存與 AI 加速器 HBM3e/HBM4 高頻寬記憶體",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_MEMORY",
@@ -2517,7 +3019,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "AMD Instinct MI300/MI350 系列 AI GPU 核心 HBM3e 記憶體主力供應商"
+    "qualitative_notes": "AMD Instinct MI300/MI350 系列 AI GPU 核心 HBM3e 記憶體主力供應商",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_MEMORY",
@@ -2527,7 +3031,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應蘋果 iPhone 與 Mac 旗艦行動記憶體 LPDDR5X 與 NAND 快閃記憶體"
+    "qualitative_notes": "供應蘋果 iPhone 與 Mac 旗艦行動記憶體 LPDDR5X 與 NAND 快閃記憶體",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_MEMORY",
@@ -2537,7 +3043,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鴻海 AI 伺服器機櫃 DDR5 記憶體模組與企業級 eSSD"
+    "qualitative_notes": "供應鴻海 AI 伺服器機櫃 DDR5 記憶體模組與企業級 eSSD",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_MEMORY",
@@ -2547,7 +3055,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "直供微軟 Azure 資料中心企業級 DDR5 與高容量 AI SSD"
+    "qualitative_notes": "直供微軟 Azure 資料中心企業級 DDR5 與高容量 AI SSD",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_SAMSUNG_MEMORY",
@@ -2557,7 +3067,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "直供 AWS 雲端資料中心伺服器 DDR5 與企業級 NVMe SSD"
+    "qualitative_notes": "直供 AWS 雲端資料中心伺服器 DDR5 與企業級 NVMe SSD",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_LAM_RESEARCH",
@@ -2567,7 +3079,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鎧俠四日市/北上廠 218/300+ 層 BiCS 3D NAND 高深寬比通道蝕刻機"
+    "qualitative_notes": "供應鎧俠四日市/北上廠 218/300+ 層 BiCS 3D NAND 高深寬比通道蝕刻機",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_TOKYO_ELECTRON",
@@ -2577,7 +3091,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鎧俠極低溫 3D NAND 蝕刻機與塗布顯影設備"
+    "qualitative_notes": "供應鎧俠極低溫 3D NAND 蝕刻機與塗布顯影設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_SHIN_ETSU",
@@ -2587,7 +3103,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鎧俠日本晶圓廠 300mm 高純度矽晶圓"
+    "qualitative_notes": "供應鎧俠日本晶圓廠 300mm 高純度矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_KIOXIA",
@@ -2597,7 +3115,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "與閃迪 (SanDisk，原威騰快閃) 深度合資營運日本四日市與北上 3D NAND 超級晶圓廠"
+    "qualitative_notes": "與閃迪 (SanDisk，原威騰快閃) 深度合資營運日本四日市與北上 3D NAND 超級晶圓廠",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_KIOXIA",
@@ -2607,7 +3127,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "長期主力供應蘋果 iPhone 與 MacBook 行動快閃記憶體 NAND Flash"
+    "qualitative_notes": "長期主力供應蘋果 iPhone 與 MacBook 行動快閃記憶體 NAND Flash",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_KIOXIA",
@@ -2617,7 +3139,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應伺服器企業級 PCIe 5.0 SSD 與消費電子快閃記憶體"
+    "qualitative_notes": "供應伺服器企業級 PCIe 5.0 SSD 與消費電子快閃記憶體",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_KIOXIA",
@@ -2627,7 +3151,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應廣達雲端 AI 伺服器機櫃高速企業級 SSD"
+    "qualitative_notes": "供應廣達雲端 AI 伺服器機櫃高速企業級 SSD",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_LAM_RESEARCH",
@@ -2637,7 +3163,9 @@
     "lead_time_days": 180,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應閃迪與鎧俠合資 3D NAND 產線關鍵蝕刻與薄膜設備"
+    "qualitative_notes": "供應閃迪與鎧俠合資 3D NAND 產線關鍵蝕刻與薄膜設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_SANDISK",
@@ -2647,7 +3175,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 15.0,
     "is_single_source": false,
-    "qualitative_notes": "供應蘋果終端產品高容量 NAND Flash 快閃儲存"
+    "qualitative_notes": "供應蘋果終端產品高容量 NAND Flash 快閃儲存",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
   },
   {
     "source_node_id": "COMP_SANDISK",
@@ -2657,7 +3187,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 AWS AI 資料湖超大容量 QLC/TLC 企業級 SSD"
+    "qualitative_notes": "供應 AWS AI 資料湖超大容量 QLC/TLC 企業級 SSD",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_SANDISK",
@@ -2667,7 +3199,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應微軟 Azure 雲端儲存高速企業級 SSD"
+    "qualitative_notes": "供應微軟 Azure 雲端儲存高速企業級 SSD",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_SANDISK",
@@ -2677,7 +3211,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應美超微 AI 儲存伺服器高吞吐量 NVMe SSD"
+    "qualitative_notes": "供應美超微 AI 儲存伺服器高吞吐量 NVMe SSD",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_YMTC",
@@ -2687,7 +3223,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 30.0,
     "is_single_source": false,
-    "qualitative_notes": "中國本土去美化 200+ 層 Xtacking 3D NAND 核心供應商，支撐華為手機與雲端儲存"
+    "qualitative_notes": "中國本土去美化 200+ 層 Xtacking 3D NAND 核心供應商，支撐華為手機與雲端儲存",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 30.0
   },
   {
     "source_node_id": "COMP_YMTC",
@@ -2697,7 +3235,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應大中華區商用 PC 與消費性儲存 OEM 模組"
+    "qualitative_notes": "供應大中華區商用 PC 與消費性儲存 OEM 模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_SHIN_ETSU",
@@ -2707,7 +3247,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 3.0,
     "is_single_source": false,
-    "qualitative_notes": "供應長鑫存儲成熟/商用等級 12 吋矽晶圓"
+    "qualitative_notes": "供應長鑫存儲成熟/商用等級 12 吋矽晶圓",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 3.0
   },
   {
     "source_node_id": "COMP_CXMT",
@@ -2717,7 +3259,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 32.0,
     "is_single_source": false,
-    "qualitative_notes": "中國本土最大 DDR5/LPDDR5X 與 HBM 國產記憶體供應商，高度支撐華為終端與昇騰伺服器"
+    "qualitative_notes": "中國本土最大 DDR5/LPDDR5X 與 HBM 國產記憶體供應商，高度支撐華為終端與昇騰伺服器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 32.0
   },
   {
     "source_node_id": "COMP_CXMT",
@@ -2727,7 +3271,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應亞洲消費性電子與網通代工廠標準型 DRAM"
+    "qualitative_notes": "供應亞洲消費性電子與網通代工廠標準型 DRAM",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_MARVELL",
@@ -2737,7 +3283,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應高意科技 800G/1.6T 光收發模組核心 PAM4 光通訊 DSP 電晶片"
+    "qualitative_notes": "供應高意科技 800G/1.6T 光收發模組核心 PAM4 光通訊 DSP 電晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_BROADCOM",
@@ -2747,7 +3295,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應高意高速光模組雷射驅動器與 200G/lane DSP 晶片"
+    "qualitative_notes": "供應高意高速光模組雷射驅動器與 200G/lane DSP 晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_COHERENT",
@@ -2757,7 +3307,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Google AI 資料中心 800G/1.6T 光收發模組與雷射光引擎"
+    "qualitative_notes": "供應 Google AI 資料中心 800G/1.6T 光收發模組與雷射光引擎",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_COHERENT",
@@ -2767,7 +3319,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 AWS AI 算力叢集高速光收發模組"
+    "qualitative_notes": "供應 AWS AI 算力叢集高速光收發模組",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_COHERENT",
@@ -2777,7 +3331,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應微軟 Azure AI 骨幹網高速光學互連模組"
+    "qualitative_notes": "供應微軟 Azure AI 骨幹網高速光學互連模組",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_COHERENT",
@@ -2787,7 +3343,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應天弘科技 800G AI 網路交換機配套光學互連模組"
+    "qualitative_notes": "供應天弘科技 800G AI 網路交換機配套光學互連模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_MARVELL",
@@ -2797,7 +3355,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應魯門特姆高速光模組與共同封裝光學協同驗證 DSP 晶片"
+    "qualitative_notes": "供應魯門特姆高速光模組與共同封裝光學協同驗證 DSP 晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_LUMENTUM",
@@ -2807,7 +3367,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 20.0,
     "is_single_source": false,
-    "qualitative_notes": "供應中際旭創 800G/1.6T 光模組核心 200G EML 與連續波 (CW) 磷化銦雷射晶片"
+    "qualitative_notes": "供應中際旭創 800G/1.6T 光模組核心 200G EML 與連續波 (CW) 磷化銦雷射晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_LUMENTUM",
@@ -2817,7 +3379,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 26.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Google TPU AI 超級叢集全光交換機 (OCS) 與高功率雷射光源"
+    "qualitative_notes": "供應 Google TPU AI 超級叢集全光交換機 (OCS) 與高功率雷射光源",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 26.0
   },
   {
     "source_node_id": "COMP_LUMENTUM",
@@ -2827,7 +3391,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應微軟雲端資料中心高速光學雷射與相干光通訊模組"
+    "qualitative_notes": "供應微軟雲端資料中心高速光學雷射與相干光通訊模組",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_MARVELL",
@@ -2837,7 +3403,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應中際旭創 800G/1.6T AI 光收發模組主力 PAM4 DSP 晶片"
+    "qualitative_notes": "供應中際旭創 800G/1.6T AI 光收發模組主力 PAM4 DSP 晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_BROADCOM",
@@ -2847,7 +3415,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應中際旭創高速光模組矽光子驅動與 DSP 電晶片"
+    "qualitative_notes": "供應中際旭創高速光模組矽光子驅動與 DSP 電晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_INNOLIGHT",
@@ -2857,7 +3427,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 28.0,
     "is_single_source": false,
-    "qualitative_notes": "全球第一大 800G/1.6T 光收發模組廠，為 Google AI 叢集核心光互連供應商"
+    "qualitative_notes": "全球第一大 800G/1.6T 光收發模組廠，為 Google AI 叢集核心光互連供應商",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 28.0
   },
   {
     "source_node_id": "COMP_INNOLIGHT",
@@ -2867,7 +3439,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 20.0,
     "is_single_source": false,
-    "qualitative_notes": "透過泰國與中國雙製造基地供應 AWS 800G 高速光收發模組"
+    "qualitative_notes": "透過泰國與中國雙製造基地供應 AWS 800G 高速光收發模組",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 20.0
   },
   {
     "source_node_id": "COMP_INNOLIGHT",
@@ -2877,7 +3451,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Meta Llama 大模型 GPU 叢集高速光通訊收發模組"
+    "qualitative_notes": "供應 Meta Llama 大模型 GPU 叢集高速光通訊收發模組",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_INNOLIGHT",
@@ -2887,7 +3463,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應中國本土雲端與昇騰 AI 叢集 400G/800G 光收發模組"
+    "qualitative_notes": "供應中國本土雲端與昇騰 AI 叢集 400G/800G 光收發模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_DUPONT",
@@ -2897,7 +3475,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應安費諾高速背板低損耗介電材料與電鍍化學品"
+    "qualitative_notes": "啟諾迪 (Qnity，原杜邦電子) 供應安費諾高速背板低損耗介電材料與電鍍化學品",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_AMPHENOL",
@@ -2907,7 +3487,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鴻海 NVIDIA GB200/NVL72 超高速銅纜背板組件 (Cable Cartridge) 與連接器"
+    "qualitative_notes": "供應鴻海 NVIDIA GB200/NVL72 超高速銅纜背板組件 (Cable Cartridge) 與連接器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_AMPHENOL",
@@ -2917,7 +3499,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 12.0,
     "is_single_source": false,
-    "qualitative_notes": "供應廣達 AI 伺服器整櫃高速背板銅纜與高頻連接器"
+    "qualitative_notes": "供應廣達 AI 伺服器整櫃高速背板銅纜與高頻連接器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
   },
   {
     "source_node_id": "COMP_AMPHENOL",
@@ -2927,7 +3511,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應緯創 GPU 運算主板與交換板高密度高速連接器"
+    "qualitative_notes": "供應緯創 GPU 運算主板與交換板高密度高速連接器",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_AMPHENOL",
@@ -2937,7 +3523,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 8.0,
     "is_single_source": false,
-    "qualitative_notes": "供應天弘科技 800G AI 交換機與客製化 ASIC 機櫃高速連接器與銅纜"
+    "qualitative_notes": "供應天弘科技 800G AI 交換機與客製化 ASIC 機櫃高速連接器與銅纜",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
   },
   {
     "source_node_id": "COMP_AMPHENOL",
@@ -2947,7 +3535,9 @@
     "lead_time_days": 75,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應特斯拉電動車高壓線束連接器與車載感測互連組件"
+    "qualitative_notes": "供應特斯拉電動車高壓線束連接器與車載感測互連組件",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_INFINEON",
@@ -2957,7 +3547,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 5.0,
     "is_single_source": false,
-    "qualitative_notes": "供應光寶科 AI 伺服器高效率電源 GaN/SiC 功率元件"
+    "qualitative_notes": "供應光寶科 AI 伺服器高效率電源 GaN/SiC 功率元件",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 5.0
   },
   {
     "source_node_id": "COMP_TEXAS_INSTRUMENTS",
@@ -2967,7 +3559,9 @@
     "lead_time_days": 90,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "供應光寶科電源數位控制與隔離類比晶片"
+    "qualitative_notes": "供應光寶科電源數位控制與隔離類比晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_LITEON",
@@ -2977,7 +3571,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應鴻海 AI 伺服器機櫃 33kW Power Shelf 與 BBU 備援電池模組"
+    "qualitative_notes": "供應鴻海 AI 伺服器機櫃 33kW Power Shelf 與 BBU 備援電池模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_LITEON",
@@ -2987,7 +3583,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 18.0,
     "is_single_source": false,
-    "qualitative_notes": "供應廣達雲端 AI 伺服器高瓦數電源模組與液冷電源系統"
+    "qualitative_notes": "供應廣達雲端 AI 伺服器高瓦數電源模組與液冷電源系統",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 18.0
   },
   {
     "source_node_id": "COMP_LITEON",
@@ -2997,7 +3595,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應緯穎白牌 AI 伺服器鈦金級電源與 BBU"
+    "qualitative_notes": "供應緯穎白牌 AI 伺服器鈦金級電源與 BBU",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_LITEON",
@@ -3007,7 +3607,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 10.0,
     "is_single_source": false,
-    "qualitative_notes": "供應天弘科技 800G AI 交換機與客製化伺服器大功率電源"
+    "qualitative_notes": "供應天弘科技 800G AI 交換機與客製化伺服器大功率電源",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
   },
   {
     "source_node_id": "COMP_BROADCOM",
@@ -3017,7 +3619,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 22.0,
     "is_single_source": false,
-    "qualitative_notes": "供應天弘科技 Tomahawk 5 51.2T 交換晶片與 Google TPU 客製化 AI ASIC 模組"
+    "qualitative_notes": "供應天弘科技 Tomahawk 5 51.2T 交換晶片與 Google TPU 客製化 AI ASIC 模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
   },
   {
     "source_node_id": "COMP_MARVELL",
@@ -3027,7 +3631,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 14.0,
     "is_single_source": false,
-    "qualitative_notes": "供應天弘科技 AWS Trainium 客製化 AI ASIC 與網通交換晶片"
+    "qualitative_notes": "供應天弘科技 AWS Trainium 客製化 AI ASIC 與網通交換晶片",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
   },
   {
     "source_node_id": "COMP_DELTA_ELEC",
@@ -3037,7 +3643,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 6.0,
     "is_single_source": false,
-    "qualitative_notes": "供應天弘科技超大規模資料中心 800G 交換機與 AI 機櫃電源模組"
+    "qualitative_notes": "供應天弘科技超大規模資料中心 800G 交換機與 AI 機櫃電源模組",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 6.0
   },
   {
     "source_node_id": "COMP_CELESTICA",
@@ -3047,7 +3655,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 32.0,
     "is_single_source": false,
-    "qualitative_notes": "Google Cloud 800G AI 乙太網交換機與 TPU 機櫃系統主力 ODM 合作夥伴"
+    "qualitative_notes": "Google Cloud 800G AI 乙太網交換機與 TPU 機櫃系統主力 ODM 合作夥伴",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 32.0
   },
   {
     "source_node_id": "COMP_CELESTICA",
@@ -3057,7 +3667,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 26.0,
     "is_single_source": false,
-    "qualitative_notes": "承接 AWS Trainium AI 加速伺服器與高速網路交換機整機設計代工"
+    "qualitative_notes": "承接 AWS Trainium AI 加速伺服器與高速網路交換機整機設計代工",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 26.0
   },
   {
     "source_node_id": "COMP_CELESTICA",
@@ -3067,7 +3679,9 @@
     "lead_time_days": 60,
     "revenue_exposure_pct": 16.0,
     "is_single_source": false,
-    "qualitative_notes": "供應 Meta 開放運算 (OCP) 800G AI 資料中心網路交換機"
+    "qualitative_notes": "供應 Meta 開放運算 (OCP) 800G AI 資料中心網路交換機",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 16.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -3077,7 +3691,9 @@
     "lead_time_days": 120,
     "revenue_exposure_pct": 4.0,
     "is_single_source": false,
-    "qualitative_notes": "為英特爾 Lunar Lake / Arrow Lake 旗艦處理器計算晶粒代工 3nm (N3B) 先進製程"
+    "qualitative_notes": "為英特爾 Lunar Lake / Arrow Lake 旗艦處理器計算晶粒代工 3nm (N3B) 先進製程",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 4.0
   },
   {
     "source_node_id": "COMP_TSMC",
@@ -3085,8 +3701,610 @@
     "relation_type": "CO_DEVELOPS",
     "dependency_weight": 0.38,
     "lead_time_days": 120,
-    "revenue_exposure_pct": 2.5,
+    "revenue_exposure_pct": 1.5,
     "is_single_source": false,
-    "qualitative_notes": "與 SK海力士戰略聯盟共同開發 HBM4 客製化邏輯基礎裸晶 (Base Die) 與 CoWoS 先進封裝整合"
+    "qualitative_notes": "與 SK海力士戰略聯盟共同開發 HBM4 客製化邏輯基礎裸晶 (Base Die) 與 CoWoS 先進封裝整合",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 1.5
+  },
+  {
+    "source_node_id": "COMP_AJINOMOTO",
+    "target_node_id": "COMP_IBIDEN",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.95,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 32.0,
+    "is_single_source": true,
+    "qualitative_notes": "味之素 ABF 絕緣增層膜全球獨家供應 Ibiden 高階 AI GPU 與伺服器載板",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 32.0
+  },
+  {
+    "source_node_id": "COMP_AJINOMOTO",
+    "target_node_id": "COMP_UNIMICRON",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.92,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 25.0,
+    "is_single_source": true,
+    "qualitative_notes": "味之素 ABF 增層膜為欣興高層數大尺寸 AI/CPU 載板核心不可替代絕緣材料",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 25.0
+  },
+  {
+    "source_node_id": "COMP_AJINOMOTO",
+    "target_node_id": "COMP_SHINKO",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.92,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 20.0,
+    "is_single_source": true,
+    "qualitative_notes": "味之素 ABF 增層膜供應新光電工高階 Flip-Chip 伺服器與處理器載板",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 20.0
+  },
+  {
+    "source_node_id": "COMP_AJINOMOTO",
+    "target_node_id": "COMP_NAN_YA_PCB",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.88,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": true,
+    "qualitative_notes": "味之素 ABF 絕緣膜供應南電高階網通交換晶片與伺服器 ABF 載板",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_HOYA",
+    "target_node_id": "COMP_TSMC",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.9,
+    "lead_time_days": 60,
+    "revenue_exposure_pct": 28.0,
+    "is_single_source": false,
+    "qualitative_notes": "豪雅 (Hoya) 主力供應台積電 5nm/3nm/2nm EUV 反射式零缺陷空白光罩基板",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 28.0
+  },
+  {
+    "source_node_id": "COMP_HOYA",
+    "target_node_id": "COMP_SAMSUNG_FOUNDRY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.85,
+    "lead_time_days": 60,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": false,
+    "qualitative_notes": "豪雅供應三星先進 GAA 與 EUV 製程所需之極紫外光空白光罩基板",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_HOYA",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.85,
+    "lead_time_days": 60,
+    "revenue_exposure_pct": 12.0,
+    "is_single_source": false,
+    "qualitative_notes": "豪雅供應 Intel 18A / High-NA EUV 光罩廠核心空白光罩基板",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 12.0
+  },
+  {
+    "source_node_id": "COMP_HOYA",
+    "target_node_id": "COMP_LASERTEC",
+    "relation_type": "CO_DEVELOPS",
+    "dependency_weight": 0.65,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 4.0,
+    "is_single_source": false,
+    "qualitative_notes": "豪雅與 Lasertec 共同校準並開發次世代 High-NA EUV 空白光罩缺陷檢測標準",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 4.0
+  },
+  {
+    "source_node_id": "COMP_NVIDIA",
+    "target_node_id": "COMP_FOXCONN",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.8,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 15.0,
+    "is_single_source": false,
+    "qualitative_notes": "NVIDIA GB200/GB300 NVL72 運算托盤與 GPU 模組交付鴻海進行整櫃液冷組裝",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 15.0
+  },
+  {
+    "source_node_id": "COMP_NVIDIA",
+    "target_node_id": "COMP_QUANTA",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.75,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "NVIDIA Hopper/Blackwell AI GPU 交付廣達雲達 (QCT) 組裝北美雲端 AI 機櫃",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_NVIDIA",
+    "target_node_id": "COMP_MICROSOFT",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.82,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 16.0,
+    "is_single_source": false,
+    "qualitative_notes": "NVIDIA 為 Microsoft Azure AI 算力叢集與 Copilot 基礎設施最核心 GPU 供應商",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 16.0
+  },
+  {
+    "source_node_id": "COMP_NVIDIA",
+    "target_node_id": "COMP_META",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.85,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 13.0,
+    "is_single_source": false,
+    "qualitative_notes": "Meta Llama 訓練與 AI 廣告推薦系統大規模採購 NVIDIA H100/Blackwell 算力叢集",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 13.0
+  },
+  {
+    "source_node_id": "COMP_NVIDIA",
+    "target_node_id": "COMP_AMAZON",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.72,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "Amazon AWS EC2 P5/P6 雲端 AI 實例主力搭載 NVIDIA 高階加速晶片與 NVLink 互連",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_NVIDIA",
+    "target_node_id": "COMP_GOOGLE",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.62,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 7.0,
+    "is_single_source": false,
+    "qualitative_notes": "Google Cloud A3/A4 GPU 雲端算力叢集同步採購 NVIDIA 旗艦 AI 加速器",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 7.0
+  },
+  {
+    "source_node_id": "COMP_QUANTA",
+    "target_node_id": "COMP_MICROSOFT",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.6,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 20.0,
+    "is_single_source": false,
+    "qualitative_notes": "廣達雲達 (QCT) 為 Microsoft Azure GB200/液冷 AI 伺服器機櫃核心 ODM 供應商",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 20.0
+  },
+  {
+    "source_node_id": "COMP_QUANTA",
+    "target_node_id": "COMP_AMAZON",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.5,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": false,
+    "qualitative_notes": "廣達承接 Amazon AWS 雲端資料中心伺服器與 AI 機櫃系統整合代工",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_IBIDEN",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.7,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 22.0,
+    "is_single_source": false,
+    "qualitative_notes": "Ibiden 長期為 Intel Xeon 伺服器處理器超大尺寸高層數 ABF 載板主力供應商",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 22.0
+  },
+  {
+    "source_node_id": "COMP_IBIDEN",
+    "target_node_id": "COMP_AMD",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.5,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 12.0,
+    "is_single_source": false,
+    "qualitative_notes": "Ibiden 供應 AMD EPYC 與 Instinct AI 加速器高階 ABF 載板",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
+  },
+  {
+    "source_node_id": "COMP_APPLIED_MATERIALS",
+    "target_node_id": "COMP_SAMSUNG_FOUNDRY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.75,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 11.0,
+    "is_single_source": false,
+    "qualitative_notes": "應材供應三星先進邏輯代工 PVD/CVD/CMP 與離子植入關鍵前段設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 11.0
+  },
+  {
+    "source_node_id": "COMP_APPLIED_MATERIALS",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.78,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 13.0,
+    "is_single_source": false,
+    "qualitative_notes": "應材深度支援 Intel 18A PowerVia 背面供電之薄膜沉積與 CMP 設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 13.0
+  },
+  {
+    "source_node_id": "COMP_APPLIED_MATERIALS",
+    "target_node_id": "COMP_SK_HYNIX",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.68,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "應材供應 SK 海力士 HBM/DRAM 先進金屬化、電容沉積與 CMP 機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_APPLIED_MATERIALS",
+    "target_node_id": "COMP_MICRON",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.65,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 8.0,
+    "is_single_source": false,
+    "qualitative_notes": "應材供應美光 1-beta/1-gamma DRAM 與 NAND 晶圓廠前段沉積與量測機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 8.0
+  },
+  {
+    "source_node_id": "COMP_APPLIED_MATERIALS",
+    "target_node_id": "COMP_SAMSUNG_MEMORY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.68,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 11.0,
+    "is_single_source": false,
+    "qualitative_notes": "應材供應三星記憶體事業部高階 DRAM 與 3D NAND 薄膜沉積與 CMP 設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 11.0
+  },
+  {
+    "source_node_id": "COMP_SK_HYNIX",
+    "target_node_id": "COMP_AMD",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.65,
+    "lead_time_days": 120,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "SK 海力士供應 AMD Instinct MI300/MI325 系列高頻寬記憶體 HBM3/HBM3e",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_SK_HYNIX",
+    "target_node_id": "COMP_BROADCOM",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.55,
+    "lead_time_days": 120,
+    "revenue_exposure_pct": 8.0,
+    "is_single_source": false,
+    "qualitative_notes": "SK 海力士供應 Broadcom 客製化雲端 AI ASIC (TPU/MTIA) 整合用 HBM 堆疊記憶體",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
+  },
+  {
+    "source_node_id": "COMP_SK_HYNIX",
+    "target_node_id": "COMP_APPLE",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.45,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "SK 海力士供應 Apple iPhone/Mac 高速 LPDDR5X 行動記憶體與 NAND 快閃記憶體",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_SK_HYNIX",
+    "target_node_id": "COMP_MICROSOFT",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.4,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 6.0,
+    "is_single_source": false,
+    "qualitative_notes": "SK 海力士供應 Microsoft Azure 資料中心高容量 DDR5 伺服器記憶體與 Solidigm eSSD",
+    "flow_channel": "CAPEX_INFRA",
+    "supplier_revenue_share_pct": 6.0
+  },
+  {
+    "source_node_id": "COMP_MICRON",
+    "target_node_id": "COMP_AMD",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.45,
+    "lead_time_days": 120,
+    "revenue_exposure_pct": 8.0,
+    "is_single_source": false,
+    "qualitative_notes": "美光供應 AMD AI 加速器 HBM3e 與 EPYC 伺服器平台 DDR5 記憶體",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
+  },
+  {
+    "source_node_id": "COMP_MICRON",
+    "target_node_id": "COMP_APPLE",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.45,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": false,
+    "qualitative_notes": "美光為 Apple 旗艦裝置低功耗 LPDDR5X 行動 DRAM 核心供應商",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_MICRON",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.4,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 9.0,
+    "is_single_source": false,
+    "qualitative_notes": "美光供應 Intel 伺服器與 AI PC 平台認證記憶體與企業級 SSD 儲存方案",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 9.0
+  },
+  {
+    "source_node_id": "COMP_MICRON",
+    "target_node_id": "COMP_QUALCOMM",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.4,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 8.0,
+    "is_single_source": false,
+    "qualitative_notes": "美光與高通 Snapdragon 旗艦手機與車用座艙平台共同驗證 LPDDR5X/UFS 4.0",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 8.0
+  },
+  {
+    "source_node_id": "COMP_KLA",
+    "target_node_id": "COMP_SAMSUNG_FOUNDRY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.8,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "KLA 供應三星 3nm/2nm GAA 先進邏輯晶圓光學缺陷檢測與良率控制系統",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_KLA",
+    "target_node_id": "COMP_SAMSUNG_MEMORY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.75,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "KLA 供應三星先進 DRAM/HBM 與高層數 NAND 晶圓製程量測系統",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_KLA",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.82,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": false,
+    "qualitative_notes": "KLA 供應 Intel 18A 先進節點晶圓光學檢測與疊對誤差量測機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_KLA",
+    "target_node_id": "COMP_SK_HYNIX",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.75,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "KLA 供應 SK 海力士 HBM3e/1-beta DRAM 光學缺陷檢測與量測機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_KLA",
+    "target_node_id": "COMP_MICRON",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.7,
+    "lead_time_days": 180,
+    "revenue_exposure_pct": 7.0,
+    "is_single_source": false,
+    "qualitative_notes": "KLA 供應美光先進製程晶圓檢測與良率管理系統",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 7.0
+  },
+  {
+    "source_node_id": "COMP_SCREEN",
+    "target_node_id": "COMP_SAMSUNG_FOUNDRY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.65,
+    "lead_time_days": 120,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "SCREEN 供應三星先進邏輯製程單晶圓濕法清洗設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_SCREEN",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.65,
+    "lead_time_days": 120,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "SCREEN 供應 Intel 先進邏輯晶圓廠前段濕法清洗與表面處理機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_SCREEN",
+    "target_node_id": "COMP_SK_HYNIX",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.6,
+    "lead_time_days": 120,
+    "revenue_exposure_pct": 9.0,
+    "is_single_source": false,
+    "qualitative_notes": "SCREEN 供應 SK 海力士高深寬比 DRAM/HBM 製程晶圓清洗機台",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 9.0
+  },
+  {
+    "source_node_id": "COMP_SCREEN",
+    "target_node_id": "COMP_UMC",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.6,
+    "lead_time_days": 120,
+    "revenue_exposure_pct": 7.0,
+    "is_single_source": false,
+    "qualitative_notes": "SCREEN 供應聯電 28nm/22nm 晶圓廠批次與單晶圓清洗設備",
+    "flow_channel": "CAPEX_EQUIPMENT",
+    "supplier_revenue_share_pct": 7.0
+  },
+  {
+    "source_node_id": "COMP_JSR",
+    "target_node_id": "COMP_SAMSUNG_FOUNDRY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.78,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 16.0,
+    "is_single_source": false,
+    "qualitative_notes": "JSR 供應三星先進 EUV 與 ArFi 浸潤式微影光阻劑",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 16.0
+  },
+  {
+    "source_node_id": "COMP_JSR",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.72,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": false,
+    "qualitative_notes": "JSR (含 Inpria 金屬氧化物光阻) 供應 Intel High-NA EUV 與 18A 先進光阻材料",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_JSR",
+    "target_node_id": "COMP_SK_HYNIX",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.65,
+    "lead_time_days": 45,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "JSR 供應 SK 海力士 EUV DRAM 與先進微影光阻化學品",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_STELLA_CHEMIFA",
+    "target_node_id": "COMP_SAMSUNG_FOUNDRY",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.5,
+    "lead_time_days": 60,
+    "revenue_exposure_pct": 16.0,
+    "is_single_source": false,
+    "qualitative_notes": "Stella Chemifa 供應三星先進邏輯製程 12N 超高純度蝕刻級氟化氫",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 16.0
+  },
+  {
+    "source_node_id": "COMP_STELLA_CHEMIFA",
+    "target_node_id": "COMP_SK_HYNIX",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.5,
+    "lead_time_days": 60,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": false,
+    "qualitative_notes": "Stella Chemifa 供應 SK 海力士先進記憶體濕法蝕刻與清洗用超純氟化氫",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_STELLA_CHEMIFA",
+    "target_node_id": "COMP_KIOXIA",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.55,
+    "lead_time_days": 60,
+    "revenue_exposure_pct": 10.0,
+    "is_single_source": false,
+    "qualitative_notes": "Stella Chemifa 供應鎧俠高層數 3D NAND 蝕刻用超高純度氟化氫",
+    "flow_channel": "CONSUMABLE_OPEX",
+    "supplier_revenue_share_pct": 10.0
+  },
+  {
+    "source_node_id": "COMP_UNIMICRON",
+    "target_node_id": "COMP_INTEL",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.55,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 16.0,
+    "is_single_source": false,
+    "qualitative_notes": "欣興為 Intel 伺服器與客戶端處理器 ABF 載板長期核心供應夥伴",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 16.0
+  },
+  {
+    "source_node_id": "COMP_UNIMICRON",
+    "target_node_id": "COMP_AMD",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.55,
+    "lead_time_days": 90,
+    "revenue_exposure_pct": 12.0,
+    "is_single_source": false,
+    "qualitative_notes": "欣興供應 AMD 伺服器 EPYC 與 AI GPU 高層數 ABF 載板",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 12.0
+  },
+  {
+    "source_node_id": "COMP_UNIMICRON",
+    "target_node_id": "COMP_APPLE",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.45,
+    "lead_time_days": 60,
+    "revenue_exposure_pct": 14.0,
+    "is_single_source": false,
+    "qualitative_notes": "欣興供應 Apple iPhone/Mac 高階 BT 載板與類載板 (SLP) HDI 主板",
+    "flow_channel": "COMPONENT_BOM",
+    "supplier_revenue_share_pct": 14.0
+  },
+  {
+    "source_node_id": "COMP_ALPHAWAVE",
+    "target_node_id": "COMP_QUALCOMM",
+    "relation_type": "SUPPLIES_TO",
+    "dependency_weight": 0.45,
+    "lead_time_days": 30,
+    "revenue_exposure_pct": 35.0,
+    "is_single_source": false,
+    "qualitative_notes": "2025 年 6 月由高通 (Qualcomm) 收購納入旗下，提供資料中心 AI 與高速 224G PAM4 SerDes/UCIe 內部核心 IP",
+    "flow_channel": "RND_IP_LICENSE",
+    "supplier_revenue_share_pct": 35.0
   }
 ]

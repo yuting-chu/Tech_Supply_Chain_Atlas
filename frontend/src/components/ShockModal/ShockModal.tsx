@@ -226,12 +226,22 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                   <span className="text-lg font-bold font-mono text-amber-400">
                     ${activeSimulation.total_value_added_loss_bil.toFixed(2)} B
                   </span>
+                  {activeSimulation.spillover_value_added_loss_bil !== undefined && (
+                    <span className="text-[9px] font-mono text-slate-400 block">
+                      外溢 ${activeSimulation.spillover_value_added_loss_bil.toFixed(2)}B · 自有 ${(activeSimulation.own_value_added_loss_bil ?? 0).toFixed(2)}B
+                    </span>
+                  )}
                 </div>
                 <div className="bg-slate-950/80 border border-slate-800 p-3 rounded-lg text-center">
-                  <span className="text-[10px] text-slate-400 block mb-0.5">營業利益風險 (OPaR)</span>
+                  <span className="text-[10px] text-slate-400 block mb-0.5">營業利益 / 營收風險</span>
                   <span className="text-lg font-bold font-mono text-rose-300">
                     ${activeSimulation.total_operating_profit_loss_bil.toFixed(2)} B
                   </span>
+                  {activeSimulation.total_revenue_at_risk_bil !== undefined && (
+                    <span className="text-[9px] font-mono text-sky-300 block">
+                      RevRisk ${activeSimulation.total_revenue_at_risk_bil.toFixed(2)}B
+                    </span>
+                  )}
                 </div>
                 <div className="bg-slate-950/80 border border-slate-800 p-3 rounded-lg text-center">
                   <span className="text-[10px] text-slate-400 block mb-0.5">傳導深度 / 期間</span>

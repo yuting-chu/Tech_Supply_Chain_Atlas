@@ -170,8 +170,10 @@ export default function App() {
           source: e.source_node_id,
           target: e.target_node_id,
           relation_type: e.relation_type,
+          flow_channel: e.flow_channel,
           dependency_weight: e.dependency_weight,
           lead_time_days: e.lead_time_days,
+          supplier_revenue_share_pct: e.supplier_revenue_share_pct ?? e.revenue_exposure_pct,
           revenue_exposure_pct: e.revenue_exposure_pct,
           is_single_source: Boolean(e.is_single_source),
           qualitative_notes: e.qualitative_notes,
@@ -683,6 +685,7 @@ export default function App() {
               selectedNode={selectedNode}
               onSelectNode={setSelectedNode}
               shockMap={shockMap}
+              activePropagationEdgeIds={simulationResult?.active_propagation_edge_ids}
               isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
               selectedMajor={selectedMajor}
               isInvestorMode={viewMode === 'INVESTOR'}

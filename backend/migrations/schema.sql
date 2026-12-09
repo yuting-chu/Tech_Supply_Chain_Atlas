@@ -43,6 +43,12 @@ CREATE TABLE IF NOT EXISTS companies (
     rd_intensity_pct NUMERIC(6, 2),         -- 研發費用佔營收比 (R&D / Revenue %)
     inventory_days NUMERIC(6, 2),           -- 存貨週轉天數 DIO (Days Inventory Outstanding)
     capex_intensity_pct NUMERIC(6, 2),      -- 資本支出佔營收比 (CapEx / Revenue %)
+    da_intensity_pct NUMERIC(6, 2),         -- 折舊與攤銷佔營收比 (D&A / Revenue %)
+    segment_gross_margin_pct NUMERIC(6, 2), -- 部門毛利率 (BUSINESS_UNIT 隔離口徑，NULL 時回退至合併毛利率)
+    segment_operating_margin_pct NUMERIC(6, 2), -- 部門營業利益率 (BUSINESS_UNIT 隔離口徑，NULL 時回退至合併營益率)
+    through_the_cycle_gm_pct NUMERIC(6, 2), -- 跨景氣週期 (3Y-4Y) 平均毛利率 (%)
+    through_the_cycle_om_pct NUMERIC(6, 2), -- 跨景氣週期 (3Y-4Y) 平均營業利益率 (%)
+    ttm_basis VARCHAR(40) DEFAULT 'annual_report_curated', -- 'quarterly_4q_gaap' | 'annual_gaap' | 'annual_report_curated'
     moat_tier VARCHAR(20) DEFAULT 'NARROW_MOAT' CHECK(moat_tier IN ('WIDE_MOAT', 'NARROW_MOAT', 'NO_MOAT')),
     moat_type TEXT,                         -- 護城河核心來源
     geopolitical_status VARCHAR(50) DEFAULT 'CLEAN' CHECK(
@@ -63,6 +69,24 @@ CREATE TABLE IF NOT EXISTS companies (
     is_idm BOOLEAN DEFAULT FALSE,           -- 是否為整合元件製造廠 (IDM)
     sanction_status VARCHAR(50) DEFAULT 'NONE', -- 制裁或實體清單狀態 (e.g. 'ENTITY_LIST', 'NONE')
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3b. 企業多年期年度財報面板 (3Y-4Y Annual Financial Panel for Through-the-Cycle Margin Analysis)
+CREATE TABLE IF NOT EXISTS company_financial_history (
+    history_id SERIAL PRIMARY KEY,
+    company_id INTEGER NOT NULL REFERENCES companies(company_id) ON DELETE CASCADE,
+    node_id VARCHAR(50) NOT NULL,
+    fiscal_year INTEGER NOT NULL,
+    fiscal_period_end VARCHAR(20),
+    annual_revenue_usd_bil NUMERIC(12, 2),
+    gross_margin_pct NUMERIC(6, 2),
+    operating_margin_pct NUMERIC(6, 2),
+    rd_intensity_pct NUMERIC(6, 2),
+    capex_intensity_pct NUMERIC(6, 2),
+    da_intensity_pct NUMERIC(6, 2),
+    inventory_days NUMERIC(6, 2),
+    data_source VARCHAR(50) NOT NULL DEFAULT 'yfinance_annual',
+    CONSTRAINT unique_company_fy UNIQUE (company_id, fiscal_year)
 );
 
 -- 4. 圖譜節點表 (Nodes)
@@ -89,8 +113,12 @@ CREATE TABLE IF NOT EXISTS edges (
         relation_type IN ('SUPPLIES_TO', 'DEPENDS_ON', 'LICENSES_TO', 'CO_DEVELOPS', 'SUBSTITUTES')
     ),
     dependency_weight NUMERIC(4, 3) CHECK(dependency_weight BETWEEN 0 AND 1), -- 依賴度係數 a_ij (0.000 ~ 1.000)
-    lead_time_days INTEGER,                 -- 交期/前置時間 (衡量衝擊傳導時滯與緩衝)
-    revenue_exposure_pct NUMERIC(5, 2),     -- 營收曝險程度 (%)
+    lead_time_days INTEGER,                 -- 交期/前置時間 (衡量切換剛性與交期壁壘)
+    flow_channel VARCHAR(30) NOT NULL DEFAULT 'COMPONENT_BOM' CHECK(
+        flow_channel IN ('CONSUMABLE_OPEX', 'COMPONENT_BOM', 'CAPEX_EQUIPMENT', 'RND_IP_LICENSE', 'CAPEX_INFRA')
+    ),                                      -- 實體與會計傳導通道分類 (區分耗材/零組件/設備/IP授權/資料中心基建 CapEx)
+    supplier_revenue_share_pct NUMERIC(5, 2) CHECK(supplier_revenue_share_pct BETWEEN 0 AND 100), -- 上游供應商對該客戶之營收佔比 (單一供應商加總 <= 100%)
+    revenue_exposure_pct NUMERIC(5, 2),     -- 營收曝險程度 (向下相容欄位，對齊 supplier_revenue_share_pct)
     is_single_source BOOLEAN DEFAULT FALSE, -- 是否為單一供應商獨家供貨 (Single Source)
     qualitative_notes TEXT,                 -- 產業脈絡註記
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -129,3 +157,5 @@ CREATE INDEX IF NOT EXISTS idx_nodes_company ON nodes(company_id);
 CREATE INDEX IF NOT EXISTS idx_companies_node ON companies(node_id);
 CREATE INDEX IF NOT EXISTS idx_companies_country ON companies(headquarters_country);
 CREATE INDEX IF NOT EXISTS idx_companies_geopolitics ON companies(geopolitical_status);
+CREATE INDEX IF NOT EXISTS idx_fin_history_company ON company_financial_history(company_id);
+CREATE INDEX IF NOT EXISTS idx_fin_history_node ON company_financial_history(node_id);

@@ -1,22 +1,25 @@
 """
-Tech Supply Chain Atlas - 後端、資料庫、拓撲與計量經濟衝擊引擎單元驗證測試套件
+Tech Supply Chain Atlas - 後端、資料庫、拓撲與計量經濟衝擊引擎單元驗證測試套件 (Phase 1 / P0 強化版)
 遵循真實性與可檢驗性 (Reproducibility) 核心原則
 """
 
 import json
 import sqlite3
 import unittest
+from collections import defaultdict
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent
 DB_PATH = BASE_DIR / "atlas.db"
+TAXONOMY_SEED = REPO_ROOT / "data" / "taxonomy" / "8_layers_definition.json"
 NODES_SEED = REPO_ROOT / "data" / "seed" / "sample_nodes.json"
 EDGES_SEED = REPO_ROOT / "data" / "seed" / "sample_edges.json"
 FINANCIALS_SNAPSHOT = REPO_ROOT / "data" / "seed" / "financials_snapshot.json"
 
 from app.core.simulation import (
     SupplyGraphCache,
+    build_transmission_context,
     build_transmission_matrix,
     calculate_systemic_risk_index,
     compute_edge_transmission,
@@ -64,59 +67,196 @@ class TestDatabaseAndSeeds(unittest.TestCase):
         self.conn.rollback()
 
     def test_database_record_counts_and_full_company_linkage(self):
-        """驗證 8 大層級、32 次產業、99 檔節點與 99 筆隔離之企業財報記錄完全 1-to-1 連結"""
+        """驗證 8 大層級、48 MECE 次產業、101 檔節點 (含 Ajinomoto/Hoya) 與 101 筆隔離企業財報 1-to-1 連結"""
         with open(NODES_SEED, "r", encoding="utf-8") as f:
             seed_nodes = json.load(f)
         with open(EDGES_SEED, "r", encoding="utf-8") as f:
             seed_edges = json.load(f)
+        with open(TAXONOMY_SEED, "r", encoding="utf-8") as f:
+            seed_tax = json.load(f)
+        expected_subsectors = sum(len(layer.get("subsectors", [])) for layer in seed_tax)
 
         self.cursor.execute("SELECT count(*) FROM layers")
         self.assertEqual(self.cursor.fetchone()[0], 8, "應有 8 大層級")
 
         self.cursor.execute("SELECT count(*) FROM subsectors")
-        self.assertEqual(self.cursor.fetchone()[0], 32, "應有 32 個 MECE 次產業分類")
+        self.assertEqual(self.cursor.fetchone()[0], expected_subsectors)
+        self.assertEqual(expected_subsectors, 48, "拆分複合次產業並加入 ABF 膜/EUV 光罩基板後應為 48 個 MECE 次產業")
 
         self.cursor.execute("SELECT count(*) FROM nodes")
         self.assertEqual(self.cursor.fetchone()[0], len(seed_nodes), "節點數須與種子檔精確一致")
-        self.assertEqual(len(seed_nodes), 99, "擴充後節點數應精確為 99 檔")
+        self.assertEqual(len(seed_nodes), 101, "加入 Ajinomoto 與 Hoya 後節點數應精確為 101 檔")
 
         self.cursor.execute("SELECT count(*) FROM companies")
-        self.assertEqual(self.cursor.fetchone()[0], 99, "companies 表應精確涵蓋全 99 家企業（無共用 ticker 覆蓋衝突）")
+        self.assertEqual(self.cursor.fetchone()[0], 101, "companies 表應精確涵蓋全 101 家企業")
 
         self.cursor.execute("SELECT count(*) FROM nodes WHERE company_id IS NOT NULL")
-        self.assertEqual(self.cursor.fetchone()[0], 99, "全 99 個節點均須連結至 companies")
+        self.assertEqual(self.cursor.fetchone()[0], 101, "全 101 個節點均須連結至 companies")
 
         self.cursor.execute("SELECT count(DISTINCT company_id) FROM nodes")
-        self.assertEqual(self.cursor.fetchone()[0], 99, "每個企業節點須對應獨立 company_id")
+        self.assertEqual(self.cursor.fetchone()[0], 101, "每個企業節點須對應獨立 company_id")
 
         self.cursor.execute("SELECT count(*) FROM nodes WHERE subsector_id IS NOT NULL")
-        self.assertEqual(self.cursor.fetchone()[0], 99, "全 99 個節點均須對應有效 subsector_id")
+        self.assertEqual(self.cursor.fetchone()[0], 101, "全 101 個節點均須對應有效 subsector_id")
 
         self.cursor.execute("SELECT count(*) FROM edges")
         self.assertEqual(self.cursor.fetchone()[0], len(seed_edges), "依賴邊數量須精確對齊正規化種子檔")
-        self.assertGreaterEqual(len(seed_edges), 280, "擴充 99 家企業後正規化依賴邊數應顯著擴充")
+        self.assertGreaterEqual(len(seed_edges), 350, "補齊關鍵邊後正規化依賴邊數應 >= 350")
 
-    def test_all_companies_complete_non_null_financials(self):
-        """驗證全 99 家公司具備非空營收、毛利率、營業利益率、研發強度、存貨天數與資料來源溯源"""
+        # 驗證種子檔 sample_nodes.json 已移除過時硬編碼 market_cap_bil
+        for n in seed_nodes:
+            self.assertNotIn(
+                "market_cap_bil",
+                n.get("metadata", {}),
+                f"{n['node_id']} 之 sample_nodes.json 不應殘留過時硬編碼 market_cap_bil",
+            )
+
+    def test_mece_subsector_share_conservation_and_dynamic_margins(self):
+        """P0-C 強制守恆：每一個次產業之 SUM(global_market_share_pct) <= 100.0%，且 avg_margin_pct 由企業財報動態計算"""
         self.cursor.execute(
             """
-            SELECT n.node_id, c.ticker, c.annual_revenue_usd_bil, c.gross_margin_pct,
-                   c.operating_margin_pct, c.rd_intensity_pct, c.inventory_days,
-                   c.capex_intensity_pct, c.data_source, c.fiscal_period, c.source_note,
-                   c.entity_scope, c.segment_revenue_ratio, c.moat_tier, c.geopolitical_status
+            SELECT s.subsector_id, s.code, s.avg_margin_pct,
+                   COUNT(n.node_id) AS cnt,
+                   COALESCE(SUM(n.global_market_share_pct), 0.0) AS sum_share
+            FROM subsectors s
+            LEFT JOIN nodes n ON n.subsector_id = s.subsector_id
+            GROUP BY s.subsector_id
+            """
+        )
+        sub_rows = self.cursor.fetchall()
+        self.assertEqual(len(sub_rows), 48)
+        for sr in sub_rows:
+            self.assertGreater(sr["cnt"], 0, f"次產業 {sr['code']} 不應為空")
+            self.assertLessEqual(
+                sr["sum_share"],
+                100.0 + 1e-6,
+                f"次產業 {sr['code']} 市佔率總和 {sr['sum_share']}% 超過 100%！違反 MECE 守恆",
+            )
+
+            # 驗證動態 avg_margin_pct 與 companies 表一致
+            self.cursor.execute(
+                """
+                SELECT ROUND(
+                    COALESCE(
+                        (
+                            SELECT AVG(COALESCE(c.segment_operating_margin_pct, c.operating_margin_pct))
+                            FROM nodes n JOIN companies c ON n.company_id = c.company_id
+                            WHERE n.subsector_id = ? AND c.entity_scope != 'INTERNAL_DIVISION'
+                        ),
+                        (
+                            SELECT AVG(COALESCE(c.segment_operating_margin_pct, c.operating_margin_pct))
+                            FROM nodes n JOIN companies c ON n.company_id = c.company_id
+                            WHERE n.subsector_id = ?
+                        )
+                    ),
+                    2
+                )
+                """,
+                (sr["subsector_id"], sr["subsector_id"]),
+            )
+            expected_avg = float(self.cursor.fetchone()[0])
+            self.assertAlmostEqual(
+                float(sr["avg_margin_pct"]),
+                expected_avg,
+                places=2,
+                msg=f"次產業 {sr['code']} avg_margin_pct ({sr['avg_margin_pct']}) 與即時企業財報平均 ({expected_avg}) 不符",
+            )
+
+    def test_supplier_revenue_exposure_conservation_and_hcc_reconciliation(self):
+        """P0-C 強制守恆：每家供應商 SUM(supplier_revenue_share_pct) <= 100.0%，且所有 >=20% 單一客戶曝險與 HCC 一致"""
+        self.cursor.execute(
+            """
+            SELECT source_node_id, target_node_id, flow_channel,
+                   supplier_revenue_share_pct, revenue_exposure_pct
+            FROM edges
+            """
+        )
+        by_src = defaultdict(list)
+        valid_channels = {"CONSUMABLE_OPEX", "COMPONENT_BOM", "CAPEX_EQUIPMENT", "RND_IP_LICENSE", "CAPEX_INFRA"}
+        for r in self.cursor.fetchall():
+            self.assertIn(r["flow_channel"], valid_channels)
+            self.assertIsNotNone(r["supplier_revenue_share_pct"])
+            self.assertAlmostEqual(r["supplier_revenue_share_pct"], r["revenue_exposure_pct"], places=2)
+            by_src[r["source_node_id"]].append(dict(r))
+
+        self.cursor.execute("SELECT node_id, high_concentration_customer_json FROM companies")
+        hcc_by_node = {
+            r["node_id"]: json.loads(r["high_concentration_customer_json"])
+            if r["high_concentration_customer_json"]
+            else None
+            for r in self.cursor.fetchall()
+        }
+
+        for src, lst in by_src.items():
+            total_share = sum(x["supplier_revenue_share_pct"] for x in lst)
+            self.assertLessEqual(
+                total_share,
+                100.0 + 1e-6,
+                f"供應商 {src} 總營收曝險加總 {total_share:.1f}% > 100%！違反會計守恆",
+            )
+            max_edge_share = max(x["supplier_revenue_share_pct"] for x in lst)
+            hcc = hcc_by_node.get(src)
+            if max_edge_share >= 20.0:
+                self.assertIsNotNone(
+                    hcc,
+                    f"供應商 {src} 單一客戶最大曝險達 {max_edge_share}% (>=20%)，但缺少 high_concentration_customer",
+                )
+                self.assertAlmostEqual(
+                    float(hcc["exposurePct"]),
+                    max_edge_share,
+                    delta=0.5,
+                    msg=f"供應商 {src} HCC exposurePct ({hcc['exposurePct']}%) 與最大邊 ({max_edge_share}%) 矛盾",
+                )
+
+        # 明確驗證 TRUMPF 矛盾已根治 (FY2024/25 年報：EUV €724M / (EUV €724M + Electronics €442M) = 62.1%)
+        self.assertEqual(hcc_by_node["COMP_TRUMPF"]["exposurePct"], 62.0)
+
+        # 驗證 Hoya 歷史 IFRS full-COGS 校正 (無 86.4% 假毛利) 與 DISCO 完整年度 D&A (非 0.2% 季報殘值)
+        self.cursor.execute(
+            "SELECT gross_margin_pct, through_the_cycle_gm_pct, da_intensity_pct, segment_revenue_ratio FROM companies WHERE node_id = ?",
+            ("COMP_HOYA",),
+        )
+        hoya_row = self.cursor.fetchone()
+        self.assertLess(abs(hoya_row["gross_margin_pct"] - hoya_row["through_the_cycle_gm_pct"]), 5.0)
+        self.assertLess(hoya_row["through_the_cycle_gm_pct"], 65.0)
+
+        self.cursor.execute("SELECT da_intensity_pct FROM companies WHERE node_id = ?", ("COMP_DISCO",))
+        self.assertGreaterEqual(self.cursor.fetchone()["da_intensity_pct"], 2.0)
+
+        self.cursor.execute("SELECT segment_revenue_ratio FROM companies WHERE node_id = ?", ("COMP_TRUMPF",))
+        self.assertAlmostEqual(self.cursor.fetchone()["segment_revenue_ratio"], 0.27, places=2)
+
+        # 驗證 Wolfspeed -> Tesla 為車用碳化矽零組件 COMPONENT_BOM 而非晶圓廠耗材
+        self.cursor.execute(
+            "SELECT flow_channel FROM edges WHERE source_node_id = 'COMP_WOLFSPEED' AND target_node_id = 'COMP_TESLA'"
+        )
+        self.assertEqual(self.cursor.fetchone()["flow_channel"], "COMPONENT_BOM")
+
+    def test_all_companies_complete_non_null_financials_and_history_panel(self):
+        """驗證全 101 家公司具備 4Q GAAP TTM/策展財報、跨景氣週期利潤率與 3Y-4Y 年度面板"""
+        self.cursor.execute(
+            """
+            SELECT n.node_id, c.company_id, c.ticker, c.annual_revenue_usd_bil, c.gross_margin_pct,
+                   c.operating_margin_pct, c.through_the_cycle_gm_pct, c.through_the_cycle_om_pct,
+                   c.rd_intensity_pct, c.inventory_days, c.capex_intensity_pct,
+                   c.data_source, c.ttm_basis, c.fiscal_period, c.source_note,
+                   c.entity_scope, c.segment_revenue_ratio
             FROM nodes n
             JOIN companies c ON n.company_id = c.company_id
             """
         )
         rows = self.cursor.fetchall()
-        self.assertEqual(len(rows), 99)
+        self.assertEqual(len(rows), 101)
 
+        q4_count = 0
         for r in rows:
             nid = r["node_id"]
             self.assertIsNotNone(r["annual_revenue_usd_bil"], f"{nid} 缺少年營收")
             self.assertGreater(r["annual_revenue_usd_bil"], 0.0, f"{nid} 年營收須 > 0")
             self.assertIsNotNone(r["gross_margin_pct"], f"{nid} 缺少毛利率")
             self.assertIsNotNone(r["operating_margin_pct"], f"{nid} 缺少營業利益率")
+            self.assertIsNotNone(r["through_the_cycle_gm_pct"], f"{nid} 缺少跨週期毛利率")
+            self.assertIsNotNone(r["through_the_cycle_om_pct"], f"{nid} 缺少跨週期營益率")
             self.assertIsNotNone(r["rd_intensity_pct"], f"{nid} 缺少研發強度")
             self.assertGreaterEqual(r["rd_intensity_pct"], 0.0, f"{nid} 研發強度不可為負")
             self.assertIsNotNone(r["inventory_days"], f"{nid} 缺少存貨週轉天數 DIO")
@@ -128,11 +268,35 @@ class TestDatabaseAndSeeds(unittest.TestCase):
             self.assertIn(r["entity_scope"], ("CONSOLIDATED", "BUSINESS_UNIT", "INTERNAL_DIVISION"))
             self.assertGreaterEqual(r["segment_revenue_ratio"], 0.0)
             self.assertLessEqual(r["segment_revenue_ratio"], 1.0)
+            if r["ttm_basis"] == "quarterly_4q_gaap":
+                q4_count += 1
 
-    def test_scope_isolation_dupont_spinoff_and_curated_fallbacks(self):
-        """驗證 Apple/Huawei 內部隔離、Samsung 雙部門拆分、DuPont/Qnity 分拆後口徑及私有企業年報策展溯源"""
+            # 驗證 3Y-4Y 歷史面板表涵蓋每家企業 (>= 2 年以上年度記錄)
+            self.cursor.execute(
+                "SELECT count(*) FROM company_financial_history WHERE company_id = ?",
+                (r["company_id"],),
+            )
+            hist_cnt = self.cursor.fetchone()[0]
+            self.assertGreaterEqual(hist_cnt, 2, f"{nid} 缺少多年期年度財報歷史面板 (僅 {hist_cnt} 筆)")
+
+        self.assertGreaterEqual(q4_count, 85, f"應有絕大多數上市企業對齊 4Q GAAP TTM，實際僅 {q4_count} 家")
+
+        # 抽查修正後之 IFRS/HKEX/J-GAAP/4Q GAAP 合理性 (SMIC 幣別、DISCO SG&A、Hoya IFRS、SNPS GAAP)
+        by_node = {r["node_id"]: dict(r) for r in rows}
+        self.assertGreater(by_node["COMP_SMIC"]["annual_revenue_usd_bil"], 6.0, "SMIC USD 營收不應被 HKD/CNY 匯率誤除")
+        self.assertLess(by_node["COMP_DISCO"]["operating_margin_pct"], 55.0, "DISCO 營益率須正確扣除 SG&A")
+        self.assertLess(by_node["COMP_HOYA"]["gross_margin_pct"], 70.0, "Hoya 合併毛利率須校正 IFRS 性質別費用法")
+        self.assertLess(by_node["COMP_SYNOPSYS"]["gross_margin_pct"], 78.0, "Synopsys 應採 4Q GAAP 毛利率 (~72.4%) 而非 tk.info 虛高值")
+
+    def test_scope_isolation_segment_margins_and_curated_fallbacks(self):
+        """驗證 Apple/Huawei/Alphawave 內部隔離、L8 範疇標準化、部門利潤率隔離、Qnity 分拆及私有企業策展溯源"""
         self.cursor.execute(
-            "SELECT node_id, company_id, ticker, name_en, entity_scope, segment_revenue_ratio, data_source, source_note, geopolitical_status FROM companies"
+            """
+            SELECT node_id, company_id, ticker, name_en, entity_scope, segment_revenue_ratio,
+                   gross_margin_pct, operating_margin_pct, segment_gross_margin_pct, segment_operating_margin_pct,
+                   data_source, source_note, geopolitical_status
+            FROM companies
+            """
         )
         by_node = {r["node_id"]: dict(r) for r in self.cursor.fetchall()}
 
@@ -144,73 +308,89 @@ class TestDatabaseAndSeeds(unittest.TestCase):
         self.assertIn("Qnity", qnity["name_en"])
         self.assertIn("Qnity", qnity["source_note"])
 
-        # 2. Apple Silicon vs Apple 與 Huawei HiSilicon vs Huawei ICT 內部隔離 (杜絕重複計算)
+        # 2. Apple Silicon / Huawei HiSilicon / Alphawave 內部隔離 (segment_revenue_ratio == 0.0)
+        for internal_id in ("COMP_APPLE_SILICON", "COMP_HUAWEI_HISILICON", "COMP_ALPHAWAVE"):
+            self.assertEqual(by_node[internal_id]["entity_scope"], "INTERNAL_DIVISION", f"{internal_id} 應為 INTERNAL_DIVISION")
+            self.assertEqual(by_node[internal_id]["segment_revenue_ratio"], 0.0, f"{internal_id} 佔比須為 0.0")
+
         self.assertNotEqual(by_node["COMP_APPLE_SILICON"]["company_id"], by_node["COMP_APPLE"]["company_id"])
-        self.assertEqual(by_node["COMP_APPLE_SILICON"]["entity_scope"], "INTERNAL_DIVISION")
-        self.assertEqual(by_node["COMP_APPLE_SILICON"]["segment_revenue_ratio"], 0.0)
-        self.assertEqual(by_node["COMP_APPLE"]["entity_scope"], "CONSOLIDATED")
-        self.assertEqual(by_node["COMP_APPLE"]["segment_revenue_ratio"], 1.0)
-
         self.assertNotEqual(by_node["COMP_HUAWEI_HISILICON"]["company_id"], by_node["COMP_HUAWEI_ICT"]["company_id"])
-        self.assertEqual(by_node["COMP_HUAWEI_HISILICON"]["entity_scope"], "INTERNAL_DIVISION")
-        self.assertEqual(by_node["COMP_HUAWEI_HISILICON"]["segment_revenue_ratio"], 0.0)
-        self.assertEqual(by_node["COMP_HUAWEI_ICT"]["entity_scope"], "CONSOLIDATED")
-        self.assertEqual(by_node["COMP_HUAWEI_ICT"]["segment_revenue_ratio"], 1.0)
+        self.assertNotEqual(by_node["COMP_ALPHAWAVE"]["company_id"], by_node["COMP_QUALCOMM"]["company_id"])
 
-        # 3. Samsung Foundry (0.10) vs Samsung Memory (0.30) 隔離驗證
-        self.assertNotEqual(by_node["COMP_SAMSUNG_FOUNDRY"]["company_id"], by_node["COMP_SAMSUNG_MEMORY"]["company_id"])
-        self.assertEqual(by_node["COMP_SAMSUNG_FOUNDRY"]["ticker"], "005930.KS")
-        self.assertEqual(by_node["COMP_SAMSUNG_MEMORY"]["ticker"], "005930.KS")
-        self.assertEqual(by_node["COMP_SAMSUNG_FOUNDRY"]["entity_scope"], "BUSINESS_UNIT")
-        self.assertEqual(by_node["COMP_SAMSUNG_MEMORY"]["entity_scope"], "BUSINESS_UNIT")
-        samsung_ds_sum = by_node["COMP_SAMSUNG_FOUNDRY"]["segment_revenue_ratio"] + by_node["COMP_SAMSUNG_MEMORY"]["segment_revenue_ratio"]
-        self.assertLessEqual(samsung_ds_sum, 0.45, "三星代工與記憶體部門佔比合計不得超過集團半導體事業群實際比重")
-
-        # 4. 多角化集團部門佔比
-        for bu_node in ("COMP_SIEMENS_EDA", "COMP_SAMSUNG_FOUNDRY", "COMP_SAMSUNG_MEMORY", "COMP_AMAZON", "COMP_GOOGLE", "COMP_TRUMPF", "COMP_AMPHENOL"):
+        # 3. L8 與多角化集團 BUSINESS_UNIT 標準化與部門利潤率隔離
+        for bu_node in (
+            "COMP_MICROSOFT",
+            "COMP_APPLE",
+            "COMP_BROADCOM",
+            "COMP_META",
+            "COMP_AMAZON",
+            "COMP_GOOGLE",
+            "COMP_SIEMENS_EDA",
+            "COMP_SAMSUNG_FOUNDRY",
+            "COMP_SAMSUNG_MEMORY",
+            "COMP_TRUMPF",
+            "COMP_AMPHENOL",
+            "COMP_SHIN_ETSU",
+            "COMP_NIKON",
+            "COMP_AJINOMOTO",
+            "COMP_HOYA",
+        ):
             self.assertEqual(by_node[bu_node]["entity_scope"], "BUSINESS_UNIT", f"{bu_node} 應為 BUSINESS_UNIT")
             self.assertGreater(by_node[bu_node]["segment_revenue_ratio"], 0.0)
             self.assertLess(by_node[bu_node]["segment_revenue_ratio"], 1.0)
 
-        # 5. 非公開與已下市企業年報策展溯源
+        # 部門利潤率隔離驗證 (Samsung Foundry != Memory boom OM; AWS != Retail OM; Ajinomoto ABF != Food OM)
+        self.assertLess(by_node["COMP_SAMSUNG_FOUNDRY"]["segment_operating_margin_pct"], 5.0)
+        self.assertGreater(by_node["COMP_SAMSUNG_MEMORY"]["segment_operating_margin_pct"], 20.0)
+        self.assertGreater(by_node["COMP_AMAZON"]["segment_operating_margin_pct"], 30.0)
+        self.assertGreater(by_node["COMP_AJINOMOTO"]["segment_operating_margin_pct"], 45.0)
+        self.assertGreater(by_node["COMP_HOYA"]["segment_operating_margin_pct"], 45.0)
+        self.assertAlmostEqual(by_node["COMP_APPLE"]["segment_gross_margin_pct"], 36.8, places=1)
+
+        # 三星雙部門合計 <= 0.45
+        samsung_ds_sum = by_node["COMP_SAMSUNG_FOUNDRY"]["segment_revenue_ratio"] + by_node["COMP_SAMSUNG_MEMORY"]["segment_revenue_ratio"]
+        self.assertLessEqual(samsung_ds_sum, 0.45)
+
+        # 4. 非公開與已下市企業年報策展溯源
         for curated_node in ("COMP_CARL_ZEISS", "COMP_JSR", "COMP_SHINKO", "COMP_ALPHAWAVE", "COMP_TRUMPF", "COMP_HUAWEI_HISILICON", "COMP_HUAWEI_ICT", "COMP_YMTC"):
             self.assertEqual(by_node[curated_node]["data_source"], "annual_report_curated")
 
-        # 6. 地緣政治中國替代對照組標籤驗證
+        # 5. 地緣政治實體清單標籤驗證
         for el_node in ("COMP_SMIC", "COMP_NAURA", "COMP_HUAWEI_HISILICON", "COMP_HUAWEI_ICT", "COMP_YMTC"):
             self.assertEqual(by_node[el_node]["geopolitical_status"], "ENTITY_LIST", f"{el_node} 應標記為 ENTITY_LIST")
 
-        # 7. 驗證快照檔存在且含時間戳
+        # 6. 快照檔完整性
         self.assertTrue(FINANCIALS_SNAPSHOT.exists())
         with open(FINANCIALS_SNAPSHOT, "r", encoding="utf-8") as f:
             snap = json.load(f)
-        self.assertEqual(snap["metadata"]["total_companies"], 99)
+        self.assertEqual(snap["metadata"]["total_companies"], 101)
         self.assertTrue(bool(snap["metadata"]["generated_at"]))
 
-    def test_all_nodes_have_bilingual_names(self):
-        """驗證所有節點均具備繁體中文與英文雙語名稱"""
-        self.cursor.execute("SELECT node_id, name_zh, name_en, metadata FROM nodes")
+    def test_elasticity_calibration_span_and_bilingual_career_data(self):
+        """驗證 101 檔節點替代彈性橫跨 [0.01, 0.85] (無過度壓縮) 且具雙語名稱與跨學門職涯資料"""
+        self.cursor.execute("SELECT node_id, name_zh, name_en, elasticity_score, metadata FROM nodes")
         rows = self.cursor.fetchall()
+        self.assertEqual(len(rows), 101)
+
+        elasts = {r["node_id"]: float(r["elasticity_score"]) for r in rows}
+        self.assertLessEqual(min(elasts.values()), 0.05)
+        self.assertGreaterEqual(max(elasts.values()), 0.70)
+
+        for mono in ("COMP_ASML", "COMP_CARL_ZEISS", "COMP_TRUMPF", "COMP_LASERTEC", "COMP_TSMC", "COMP_AJINOMOTO", "COMP_HOYA"):
+            self.assertLessEqual(elasts[mono], 0.15, f"極度壟斷節點 {mono} 彈性應 <= 0.15")
+        for comm in ("COMP_UMC", "COMP_GLOBALFOUNDRIES", "COMP_PEGATRON", "COMP_SUPERMICRO", "COMP_YAGEO"):
+            self.assertGreaterEqual(elasts[comm], 0.55, f"高度競爭/多源節點 {comm} 彈性應 >= 0.55")
+
+        expanded_majors_found = set()
         for r in rows:
             nid = r["node_id"]
             self.assertTrue(bool(r["name_zh"] and r["name_zh"].strip()), f"節點 {nid} 缺少中文名")
             self.assertTrue(bool(r["name_en"] and r["name_en"].strip()), f"節點 {nid} 缺少英文名")
             meta = json.loads(r["metadata"]) if r["metadata"] else {}
-            self.assertIn("short_en", meta, f"節點 {nid} 缺少 metadata.short_en")
-            self.assertTrue(bool(meta["short_en"]), f"節點 {nid} 的 short_en 不能為空")
-
-    def test_career_disciplines_in_seeds(self):
-        """驗證種子資料具備商管、經濟、人文外語與法律之聘僱科系與職缺"""
-        with open(NODES_SEED, "r", encoding="utf-8") as f:
-            nodes = json.load(f)
-
-        expanded_majors_found = set()
-        for n in nodes:
-            meta = n.get("metadata", {})
+            self.assertTrue(bool(meta.get("short_en")), f"節點 {nid} 的 short_en 不能為空")
             for m in meta.get("hiring_majors", []):
                 expanded_majors_found.add(m)
-            self.assertIn("career_paths", meta)
-            self.assertGreaterEqual(len(meta["career_paths"]), 1)
+            self.assertGreaterEqual(len(meta.get("career_paths", [])), 1)
 
         for major in ("ECONOMICS_FINANCE", "BUSINESS_MGMT", "LIBERAL_ARTS_COMMS", "LAW_TRADE_COMPLIANCE"):
             self.assertIn(major, expanded_majors_found)
@@ -249,91 +429,149 @@ class TestSupplyChainTopology(unittest.TestCase):
         non_l8_sinks = [nid for nid, lid in nodes.items() if lid < 8 and outdeg[nid] == 0]
         self.assertEqual(non_l8_sinks, [], f"非 L8 層級不應存在終端匯點，但發現: {non_l8_sinks}")
 
-    def test_normalized_tsmc_and_apple_silicon_forward_edges(self):
-        """驗證台積電至六大 IC 設計巨頭與 Apple Silicon 至 Apple 均為正向 SUPPLIES_TO 邊"""
+    def test_normalized_tsmc_ajinomoto_hoya_and_backfilled_critical_edges(self):
+        """驗證 TSMC、Ajinomoto、Hoya、NVIDIA、Quanta、Ibiden、AMAT 與 Alphawave 關鍵物理供給邊完整存在"""
         self.cursor.execute("SELECT source_node_id, target_node_id, relation_type FROM edges")
         edge_set = {(r["source_node_id"], r["target_node_id"], r["relation_type"]) for r in self.cursor.fetchall()}
 
-        for fabless in (
-            "COMP_NVIDIA",
-            "COMP_APPLE_SILICON",
-            "COMP_AMD",
-            "COMP_QUALCOMM",
-            "COMP_MEDIATEK",
-            "COMP_BROADCOM",
-        ):
-            self.assertIn(("COMP_TSMC", fabless, "SUPPLIES_TO"), edge_set)
-
-        self.assertIn(("COMP_APPLE_SILICON", "COMP_APPLE", "SUPPLIES_TO"), edge_set)
+        required_edges = [
+            # TSMC -> Fabless & Apple Silicon -> Apple
+            ("COMP_TSMC", "COMP_NVIDIA", "SUPPLIES_TO"),
+            ("COMP_TSMC", "COMP_APPLE_SILICON", "SUPPLIES_TO"),
+            ("COMP_TSMC", "COMP_AMD", "SUPPLIES_TO"),
+            ("COMP_TSMC", "COMP_QUALCOMM", "SUPPLIES_TO"),
+            ("COMP_TSMC", "COMP_MEDIATEK", "SUPPLIES_TO"),
+            ("COMP_TSMC", "COMP_BROADCOM", "SUPPLIES_TO"),
+            ("COMP_APPLE_SILICON", "COMP_APPLE", "SUPPLIES_TO"),
+            # Ajinomoto -> ABF Substrate makers
+            ("COMP_AJINOMOTO", "COMP_IBIDEN", "SUPPLIES_TO"),
+            ("COMP_AJINOMOTO", "COMP_SHINKO", "SUPPLIES_TO"),
+            ("COMP_AJINOMOTO", "COMP_UNIMICRON", "SUPPLIES_TO"),
+            ("COMP_AJINOMOTO", "COMP_NAN_YA_PCB", "SUPPLIES_TO"),
+            # Hoya -> EUV Fabs & Lasertec
+            ("COMP_HOYA", "COMP_TSMC", "SUPPLIES_TO"),
+            ("COMP_HOYA", "COMP_SAMSUNG_FOUNDRY", "SUPPLIES_TO"),
+            ("COMP_HOYA", "COMP_INTEL", "SUPPLIES_TO"),
+            ("COMP_HOYA", "COMP_LASERTEC", "CO_DEVELOPS"),
+            # NVIDIA -> ODMs & 4 Hyperscalers
+            ("COMP_NVIDIA", "COMP_FOXCONN", "SUPPLIES_TO"),
+            ("COMP_NVIDIA", "COMP_QUANTA", "SUPPLIES_TO"),
+            ("COMP_NVIDIA", "COMP_MICROSOFT", "SUPPLIES_TO"),
+            ("COMP_NVIDIA", "COMP_AMAZON", "SUPPLIES_TO"),
+            ("COMP_NVIDIA", "COMP_GOOGLE", "SUPPLIES_TO"),
+            ("COMP_NVIDIA", "COMP_META", "SUPPLIES_TO"),
+            # Quanta / Ibiden / AMAT / Alphawave
+            ("COMP_QUANTA", "COMP_MICROSOFT", "SUPPLIES_TO"),
+            ("COMP_QUANTA", "COMP_AMAZON", "SUPPLIES_TO"),
+            ("COMP_IBIDEN", "COMP_INTEL", "SUPPLIES_TO"),
+            ("COMP_APPLIED_MATERIALS", "COMP_SAMSUNG_FOUNDRY", "SUPPLIES_TO"),
+            ("COMP_APPLIED_MATERIALS", "COMP_INTEL", "SUPPLIES_TO"),
+            ("COMP_APPLIED_MATERIALS", "COMP_SK_HYNIX", "SUPPLIES_TO"),
+            ("COMP_APPLIED_MATERIALS", "COMP_MICRON", "SUPPLIES_TO"),
+            ("COMP_ALPHAWAVE", "COMP_QUALCOMM", "SUPPLIES_TO"),
+        ]
+        for pair in required_edges:
+            self.assertIn(pair, edge_set, f"缺少關鍵驗證供應鏈依賴邊: {pair}")
 
 
 class TestSimulationEngine(unittest.TestCase):
-    def test_single_edge_transmission_strictly_bounded(self):
-        """驗證單邊傳導係數 tau_ij 與存貨緩衝係數 phi 在極端邊界值下均嚴格有界"""
+    def test_single_edge_transmission_bounded_channels_and_lead_time_sign(self):
+        """驗證五通道物理耗盡傳導係數嚴格有界、無交期符號反轉、無 0.40 人為下限，且時滯逾窗為 0"""
         extreme_cases = [
-            (1.0, 0.0, True, 365, 0.0, 0),
-            (1.0, 0.0, False, 180, 0.0, 1),
-            (0.99, 0.05, True, 90, 68.0, 180),
-            (0.0, 0.5, False, 30, 120.0, 90),
-            (0.8, 1.0, False, 1, 300.0, 360),
+            (1.0, 0.0, True, 365, 0.0, 0, "COMPONENT_BOM", 0.0),
+            (1.0, 0.0, False, 180, 0.0, 1, "CONSUMABLE_OPEX", 0.0),
+            (0.99, 0.05, True, 90, 68.0, 180, "COMPONENT_BOM", 0.0),
+            (0.98, 0.01, True, 90, 73.0, 540, "CAPEX_EQUIPMENT", 0.0),
+            (0.80, 0.12, False, 90, 0.0, 30, "RND_IP_LICENSE", 0.0),
+            (0.82, 0.10, False, 90, 0.0, 90, "CAPEX_INFRA", 15.0),
+            (0.0, 0.5, False, 30, 120.0, 90, "COMPONENT_BOM", 0.0),
+            (0.8, 1.0, False, 1, 300.0, 360, "COMPONENT_BOM", 0.0),
         ]
-        for dep, elas, single, dur, dio, lt in extreme_cases:
-            tau, phi = compute_edge_transmission(dep, elas, single, dur, dio, lt)
-            self.assertGreaterEqual(phi, 0.15)
+        for dep, elas, single, dur, dio, lt, ch, lag in extreme_cases:
+            tau, phi = compute_edge_transmission(dep, elas, single, dur, dio, lt, flow_channel=ch, upstream_lag_days=lag)
+            self.assertGreaterEqual(phi, 0.0)
             self.assertLessEqual(phi, 1.0)
             self.assertGreaterEqual(tau, 0.0)
             self.assertLessEqual(tau, 1.0)
 
-        # 驗證全圖矩陣中每一條非零邊均 <= 1.0
+        # 驗證長交期不再造成符號反轉 (非獨家設備長交期提高切換剛性 -> tau(540d) >= tau(30d))
+        tau_short_lt, _ = compute_edge_transmission(0.80, 0.30, False, 90, 70.0, 30, flow_channel="CAPEX_EQUIPMENT")
+        tau_long_lt, _ = compute_edge_transmission(0.80, 0.30, False, 90, 70.0, 540, flow_channel="CAPEX_EQUIPMENT")
+        self.assertGreater(tau_long_lt, tau_short_lt, "長交期設備不應被當成免費緩衝而產生較低傳導係數")
+
+        # 驗證已移除人為 0.40 剛性下限 (高度可替代商品在短交期下剛性應 < 0.40)
+        tau_comm, phi_comm = compute_edge_transmission(1.0, 0.80, False, 365, 0.0, 10, flow_channel="COMPONENT_BOM")
+        self.assertLess(tau_comm / max(phi_comm, 1e-9), 0.40, "高彈性商品剛性不應被卡在 0.40 人為下限")
+
+        # 驗證累積上游時滯超過衝擊期間時，傳導為 0 (防止深鏈同步爆發)
+        tau_lagged, phi_lagged = compute_edge_transmission(1.0, 0.0, True, 30, 10.0, 30, flow_channel="COMPONENT_BOM", upstream_lag_days=35.0)
+        self.assertEqual(tau_lagged, 0.0)
+        self.assertEqual(phi_lagged, 0.0)
+
+        # 驗證 CAPEX_INFRA 使零存貨雲端商 (DIO=0) 不會獲得瞬時 phi=1.0
+        _, phi_meta = compute_edge_transmission(0.85, 0.10, False, 90, 0.0, 90, flow_channel="CAPEX_INFRA")
+        self.assertLess(phi_meta, 0.40, "CAPEX_INFRA 雲端基建買家 (DIO=0) 於 90d 不應發生瞬時 100% 停擺")
+
+        # 驗證全圖矩陣每條非零邊嚴格 <= 1.0
         graph = load_supply_graph(DB_PATH)
         for dur in (30, 90, 180, 365):
             t_mat, _, rho = build_transmission_matrix(graph, duration_days=dur)
-            self.assertGreaterEqual(rho, 0.0)
+            self.assertEqual(rho, 0.0)
             if t_mat.nnz > 0:
                 self.assertLessEqual(float(t_mat.data.max()), 1.0)
                 self.assertGreater(float(t_mat.data.min()), 0.0)
 
-    def test_tsmc_shock_impacts_fabless_apple_and_isolates_apple_silicon(self):
-        """驗證台積電 50% 衝擊確實波及 NVIDIA/AMD/Apple Silicon/Apple，且 Apple Silicon 附加價值損失為 0"""
+    def test_tsmc_shock_monotonicity_no_cloud_inversion_and_internal_isolation(self):
+        """驗證台積電 50%/90d 衝擊：波及核心客戶、雲端 L8 不得高於一階獨家 NVIDIA、內部部門 VAaR=0 且輸出因果邊"""
         res = simulate_supply_shock("COMP_TSMC", 50.0, max_depth=5, duration_days=90, log_to_db=False)
-        self.assertGreater(res["affected_count"], 10)
+        self.assertGreater(res["affected_count"], 15)
         self.assertEqual(res["duration_days"], 90)
         self.assertGreater(res["total_value_added_loss_bil"], 0.0)
+        self.assertGreater(res["spillover_value_added_loss_bil"], 0.0)
+        self.assertGreater(res["own_value_added_loss_bil"], 0.0)
+        self.assertGreater(res["total_revenue_at_risk_bil"], res["total_value_added_loss_bil"])
         self.assertGreater(res["total_operating_profit_loss_bil"], 0.0)
-
-        trigger = res["trigger_node"]
-        self.assertTrue(bool(trigger["name_zh"]))
-        self.assertTrue(bool(trigger["name_en"]))
+        self.assertGreater(len(res["active_propagation_edge_ids"]), 10)
+        self.assertGreater(res["matrix_l1_norm"], 0.0)
+        self.assertGreater(res["matrix_linf_norm"], 0.0)
 
         by_id = {x["node_id"]: x for x in res["affected_nodes"]}
-        for must_hit in ("COMP_NVIDIA", "COMP_AMD", "COMP_APPLE_SILICON", "COMP_APPLE"):
+        for must_hit in ("COMP_NVIDIA", "COMP_AMD", "COMP_APPLE_SILICON", "COMP_APPLE", "COMP_FOXCONN"):
             self.assertIn(must_hit, by_id, f"台積電 50% 衝擊必須波及 {must_hit}")
             self.assertGreater(by_id[must_hit]["severity_pct"], 0.0)
-            self.assertLessEqual(by_id[must_hit]["severity_pct"], 100.0)
+            self.assertLessEqual(by_id[must_hit]["severity_pct"], 50.0)
 
-        # 範疇隔離核心檢驗：Apple Silicon 不得重複貢獻 Apple 附加價值與營業利益損失
-        self.assertEqual(by_id["COMP_APPLE_SILICON"]["entity_scope"], "INTERNAL_DIVISION")
+        # 核心單調性檢驗：Tier-2/3 雲端軟體/廣告巨頭不得反超 Tier-1 獨家依賴台積電之 NVIDIA
+        nvda_sev = by_id["COMP_NVIDIA"]["severity_pct"]
+        for csp in ("COMP_MICROSOFT", "COMP_META", "COMP_AMAZON", "COMP_GOOGLE"):
+            if csp in by_id:
+                self.assertLess(
+                    by_id[csp]["severity_pct"],
+                    nvda_sev,
+                    f"L8 雲端節點 {csp} 受損 ({by_id[csp]['severity_pct']}%) 不得高於一階獨家 NVIDIA ({nvda_sev}%)",
+                )
+
+        # 決定性最高衝擊路徑驗證：Foxconn/Wistron/Microsoft 須循最高衝擊主幹而非隨機 BFS
+        self.assertEqual(by_id["COMP_FOXCONN"]["path"], ["COMP_TSMC", "COMP_NVIDIA", "COMP_FOXCONN"])
+        self.assertEqual(by_id["COMP_WISTRON"]["path"], ["COMP_TSMC", "COMP_NVIDIA", "COMP_WISTRON"])
+
+        # 範疇隔離核心檢驗：Apple Silicon 不得重複貢獻 Apple 附加價值、營業利益與營收風險
+        self.assertEqual(by_node_scope := by_id["COMP_APPLE_SILICON"]["entity_scope"], "INTERNAL_DIVISION")
         self.assertEqual(by_id["COMP_APPLE_SILICON"]["value_added_loss_bil"], 0.0)
         self.assertEqual(by_id["COMP_APPLE_SILICON"]["operating_profit_loss_bil"], 0.0)
+        self.assertEqual(by_id["COMP_APPLE_SILICON"]["revenue_at_risk_bil"], 0.0)
         self.assertGreater(by_id["COMP_APPLE"]["value_added_loss_bil"], 0.0)
 
-        for aff in res["affected_nodes"]:
-            self.assertTrue(bool(aff["name_zh"]))
-            self.assertTrue(bool(aff.get("name_en")))
-            self.assertTrue(bool(aff.get("short_en")))
-            self.assertGreaterEqual(aff["severity_pct"], 0.0)
-            self.assertLessEqual(aff["severity_pct"], 100.0)
-
     def test_duration_monotonicity(self):
-        """驗證較長斷鏈期間 (180d > 90d > 30d) 單調產生 >= 受損幅度與嚴格 > 附加價值損失"""
+        """驗證較長斷鏈期間 (180d > 90d > 30d) 嚴格單調產生 >= 受損幅度與 > 附加價值損失"""
         res30 = simulate_supply_shock("COMP_TSMC", 50.0, max_depth=5, duration_days=30, log_to_db=False)
         res90 = simulate_supply_shock("COMP_TSMC", 50.0, max_depth=5, duration_days=90, log_to_db=False)
         res180 = simulate_supply_shock("COMP_TSMC", 50.0, max_depth=5, duration_days=180, log_to_db=False)
 
         self.assertLess(res30["total_value_added_loss_bil"], res90["total_value_added_loss_bil"])
         self.assertLess(res90["total_value_added_loss_bil"], res180["total_value_added_loss_bil"])
-        self.assertLess(res30["total_operating_profit_loss_bil"], res90["total_operating_profit_loss_bil"])
-        self.assertLess(res90["total_operating_profit_loss_bil"], res180["total_operating_profit_loss_bil"])
+        self.assertLess(res30["spillover_value_added_loss_bil"], res90["spillover_value_added_loss_bil"])
+        self.assertLess(res90["spillover_value_added_loss_bil"], res180["spillover_value_added_loss_bil"])
 
         map30 = {x["node_id"]: x["severity_pct"] for x in res30["affected_nodes"]}
         map90 = {x["node_id"]: x["severity_pct"] for x in res90["affected_nodes"]}
@@ -345,27 +583,88 @@ class TestSimulationEngine(unittest.TestCase):
             self.assertGreaterEqual(map90[nid], s30, f"{nid} 在 90 天衝擊不可小於 30 天")
             self.assertGreaterEqual(map180[nid], map90[nid], f"{nid} 在 180 天衝擊不可小於 90 天")
 
-    def test_systemic_risk_index_tsmc_top_3_and_bilingual(self):
-        """驗證系統性風險排行涵蓋全 99 節點、純 DAG (rho=0)、具雙語欄位，且台積電位居前 3 名"""
+    def test_systemic_risk_chokepoint_sanity_and_spillover_decomposition(self):
+        """P0 核心回歸：驗證 101 檔外溢 VAaR 排行經濟合理性、自有/外溢拆解守恆與終端匯點 $0 外溢"""
         graph = load_supply_graph(DB_PATH)
-        _, _, rho = build_transmission_matrix(graph, duration_days=90)
-        self.assertEqual(rho, 0.0, f"全供應鏈拓撲應為嚴格有向無環圖 (DAG, rho=0)，但測得 rho={rho}")
+        ctx = build_transmission_context(graph, duration_days=90)
+        self.assertEqual(ctx.spectral_radius, 0.0, "全供應鏈拓撲應為嚴格 DAG (rho=0)")
+        self.assertTrue(ctx.is_dag)
 
         rankings = calculate_systemic_risk_index(shock_magnitude_pct=50.0, duration_days=90, max_depth=5)
-        self.assertEqual(len(rankings), 99)
+        self.assertEqual(len(rankings), 101)
 
-        top3_ids = [r["node_id"] for r in rankings[:3]]
-        self.assertIn("COMP_TSMC", top3_ids, f"台積電必須進入系統性風險前三名，實際前五名: {[r['node_id'] for r in rankings[:5]]}")
+        # 1. 台積電位居全球外溢 VAaR 第 1 名
+        self.assertEqual(rankings[0]["node_id"], "COMP_TSMC", f"台積電須居外溢 VAaR 第一名，實際前五: {[r['node_id'] for r in rankings[:5]]}")
 
-        # 驗證降冪排序與雙語完整性
+        rank_pos = {r["node_id"]: i for i, r in enumerate(rankings, 1)}
+        by_id = {r["node_id"]: r for r in rankings}
+
+        # 2. 核心卡脖子巨頭排行合理性 (無 Zeiss #44 / TRUMPF #42 / Lam > ASML / eMemory > Zeiss 反轉)
+        self.assertLessEqual(rank_pos["COMP_ASML"], 5, f"ASML 應位居前 5，實際 #{rank_pos['COMP_ASML']}")
+        self.assertGreater(
+            by_id["COMP_ASML"]["spillover_value_added_loss_bil"],
+            by_id["COMP_LAM_RESEARCH"]["spillover_value_added_loss_bil"],
+            "ASML 外溢風險必須高於 Lam Research",
+        )
+        self.assertLessEqual(rank_pos["COMP_HOYA"], 10, f"Hoya 應位居前 10，實際 #{rank_pos['COMP_HOYA']}")
+        self.assertLessEqual(rank_pos["COMP_CARL_ZEISS"], 15, f"Carl Zeiss 應位居前 15，實際 #{rank_pos['COMP_CARL_ZEISS']}")
+        self.assertLessEqual(rank_pos["COMP_TRUMPF"], 15, f"TRUMPF 應位居前 15，實際 #{rank_pos['COMP_TRUMPF']}")
+        self.assertLessEqual(rank_pos["COMP_AJINOMOTO"], 15, f"Ajinomoto 應位居前 15，實際 #{rank_pos['COMP_AJINOMOTO']}")
+        self.assertGreater(
+            by_id["COMP_CARL_ZEISS"]["spillover_value_added_loss_bil"],
+            by_id["COMP_EMEMORY"]["spillover_value_added_loss_bil"] * 5.0,
+            "Carl Zeiss 外溢損失應遠高於 eMemory",
+        )
+
+        # 3. NVIDIA 總 VAaR 居前 3 名且具顯著下游外溢
+        tot_sorted = sorted(rankings, key=lambda x: x["systemic_value_added_loss_bil"], reverse=True)
+        self.assertIn("COMP_NVIDIA", [r["node_id"] for r in tot_sorted[:3]])
+        self.assertGreater(by_id["COMP_NVIDIA"]["spillover_value_added_loss_bil"], 10.0)
+
+        # 4. EDA 三巨頭層級排序 (Synopsys >= Cadence >= Siemens EDA)
+        self.assertGreaterEqual(
+            by_id["COMP_SYNOPSYS"]["spillover_value_added_loss_bil"],
+            by_id["COMP_CADENCE"]["spillover_value_added_loss_bil"],
+        )
+        self.assertGreaterEqual(
+            by_id["COMP_CADENCE"]["spillover_value_added_loss_bil"],
+            by_id["COMP_SIEMENS_EDA"]["spillover_value_added_loss_bil"],
+        )
+
+        # 5. L8 終端匯點外溢損失嚴格為 $0.0
+        for sink in ("COMP_MICROSOFT", "COMP_APPLE", "COMP_META", "COMP_AMAZON", "COMP_GOOGLE", "COMP_TESLA", "COMP_HUAWEI_ICT"):
+            self.assertEqual(by_id[sink]["spillover_value_added_loss_bil"], 0.0, f"終端匯點 {sink} 外溢 VAaR 必須為 0")
+            self.assertEqual(by_id[sink]["downstream_affected_count"], 0)
+
+        # 6. INTERNAL_DIVISION 自身 VAaR 嚴格為 $0.0
+        for internal in ("COMP_APPLE_SILICON", "COMP_HUAWEI_HISILICON", "COMP_ALPHAWAVE"):
+            self.assertEqual(by_id[internal]["own_value_added_loss_bil"], 0.0)
+
+        # 7. 驗證降冪排序、Own + Spillover == Total 守恆與 Revenue at Risk >= VAaR
         for i in range(len(rankings) - 1):
             self.assertGreaterEqual(
-                rankings[i]["systemic_value_added_loss_bil"],
-                rankings[i + 1]["systemic_value_added_loss_bil"],
+                rankings[i]["spillover_value_added_loss_bil"],
+                rankings[i + 1]["spillover_value_added_loss_bil"],
             )
-        for r in rankings[:10]:
-            self.assertTrue(bool(r["name_zh"]))
-            self.assertTrue(bool(r["name_en"]))
+        for r in rankings:
+            self.assertAlmostEqual(
+                r["own_value_added_loss_bil"] + r["spillover_value_added_loss_bil"],
+                r["systemic_value_added_loss_bil"],
+                delta=0.03,
+            )
+            self.assertGreaterEqual(r["systemic_revenue_at_risk_bil"] + 0.02, r["systemic_value_added_loss_bil"])
+
+    def test_margin_basis_ttm_vs_through_the_cycle(self):
+        """驗證 margin_basis='through_the_cycle' 正常運作且於景氣高點 (如記憶體/AI) 產出更保守之中週期估值"""
+        res_ttm = simulate_supply_shock("COMP_SK_HYNIX", 50.0, max_depth=5, duration_days=90, margin_basis="ttm", log_to_db=False)
+        res_ttc = simulate_supply_shock("COMP_SK_HYNIX", 50.0, max_depth=5, duration_days=90, margin_basis="through_the_cycle", log_to_db=False)
+        self.assertEqual(res_ttm["margin_basis"], "ttm")
+        self.assertEqual(res_ttc["margin_basis"], "through_the_cycle")
+        self.assertGreater(res_ttm["total_value_added_loss_bil"], res_ttc["total_value_added_loss_bil"])
+        self.assertGreater(res_ttm["total_operating_profit_loss_bil"], res_ttc["total_operating_profit_loss_bil"])
+
+        with self.assertRaises(ValueError):
+            simulate_supply_shock("COMP_TSMC", 50.0, margin_basis="invalid_basis", log_to_db=False)
 
     def test_china_counterfactual_shock_isolation(self):
         """回歸測試：驗證中國去美化對照組 (NAURA -> SMIC/YMTC/CXMT -> JCET -> HiSilicon -> Huawei) 連通且海思 VAaR 為 0"""
@@ -378,31 +677,31 @@ class TestSimulationEngine(unittest.TestCase):
         self.assertGreater(by_id["COMP_HUAWEI_ICT"]["value_added_loss_bil"], 0.0)
 
     def test_cyclic_graph_convergence_and_bounded_severity(self):
-        """邊界測試：建構含強回饋迴圈之有環圖，驗證 O-Ring 不動點收斂與嚴重度嚴格落在 [0, 100]"""
+        """邊界測試：建構含強回饋迴圈之有環圖，驗證共單調波前收斂且嚴重度嚴格落在 [0, s0]"""
         synthetic_nodes = {
             "A": {
-                "node_id": "A", "name_zh": "甲", "name_en": "A", "layer_id": 1,
+                "node_id": "A", "name_zh": "甲", "name_en": "A", "layer_id": 1, "subsector_id": 1,
                 "elasticity_score": 0.05, "inventory_days": 10.0, "annual_revenue_usd_bil": 50.0,
                 "gross_margin_pct": 50.0, "operating_margin_pct": 30.0, "entity_scope": "CONSOLIDATED",
                 "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 100.0, "metadata": {"short_en": "A"},
             },
             "B": {
-                "node_id": "B", "name_zh": "乙", "name_en": "B", "layer_id": 2,
+                "node_id": "B", "name_zh": "乙", "name_en": "B", "layer_id": 2, "subsector_id": 2,
                 "elasticity_score": 0.05, "inventory_days": 10.0, "annual_revenue_usd_bil": 60.0,
                 "gross_margin_pct": 40.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
                 "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 120.0, "metadata": {"short_en": "B"},
             },
             "C": {
-                "node_id": "C", "name_zh": "丙", "name_en": "C", "layer_id": 3,
+                "node_id": "C", "name_zh": "丙", "name_en": "C", "layer_id": 3, "subsector_id": 3,
                 "elasticity_score": 0.05, "inventory_days": 10.0, "annual_revenue_usd_bil": 70.0,
                 "gross_margin_pct": 35.0, "operating_margin_pct": 15.0, "entity_scope": "CONSOLIDATED",
                 "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 140.0, "metadata": {"short_en": "C"},
             },
         }
         synthetic_edges = [
-            {"source_node_id": "A", "target_node_id": "B", "relation_type": "SUPPLIES_TO", "dependency_weight": 0.95, "lead_time_days": 20, "is_single_source": 1},
-            {"source_node_id": "B", "target_node_id": "C", "relation_type": "SUPPLIES_TO", "dependency_weight": 0.95, "lead_time_days": 20, "is_single_source": 1},
-            {"source_node_id": "C", "target_node_id": "A", "relation_type": "SUPPLIES_TO", "dependency_weight": 0.95, "lead_time_days": 20, "is_single_source": 1},
+            {"edge_id": 1, "source_node_id": "A", "target_node_id": "B", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.95, "lead_time_days": 20, "is_single_source": 1},
+            {"edge_id": 2, "source_node_id": "B", "target_node_id": "C", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.95, "lead_time_days": 20, "is_single_source": 1},
+            {"edge_id": 3, "source_node_id": "C", "target_node_id": "A", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.95, "lead_time_days": 20, "is_single_source": 1},
         ]
         synth_graph = SupplyGraphCache(
             node_ids=["A", "B", "C"],
@@ -414,10 +713,7 @@ class TestSimulationEngine(unittest.TestCase):
         self.assertGreater(res["spectral_radius"], 0.0, "有環圖譜半徑應 > 0")
         for aff in res["affected_nodes"]:
             self.assertGreaterEqual(aff["severity_pct"], 0.0)
-            self.assertLessEqual(aff["severity_pct"], 100.0)
-            if not aff["is_trigger"]:
-                # 單一路徑傳導不應高於觸發節點之 60%
-                self.assertLessEqual(aff["severity_pct"], 60.0)
+            self.assertLessEqual(aff["severity_pct"], 60.0)
 
     def test_invalid_node_and_simulation_audit_logging(self):
         """驗證無效節點拋出 ValueError，且正常模擬寫入 shock_simulation_logs"""
@@ -440,26 +736,25 @@ class TestSimulationEngine(unittest.TestCase):
         self.assertEqual(latest["shock_trigger_node"], "COMP_TSMC")
         self.assertEqual(latest["duration_days"], 90)
         self.assertGreater(latest["total_estimated_impact_usd_bil"], 0.0)
-        # 清理測試日誌以保持資料庫潔淨
         conn.execute("DELETE FROM shock_simulation_logs WHERE simulation_id = ?", (latest["simulation_id"],))
         conn.commit()
         conn.close()
 
-    def test_max_depth_exact_hop_truncation(self):
-        """回歸測試：驗證 max_depth 精確截斷路徑長度，杜絕 k+1 階路徑滲漏至 depth<=k 節點"""
+    def test_max_depth_exact_hop_truncation_and_no_diamond_inflation(self):
+        """回歸測試：驗證 max_depth 精確截斷路徑長度，且菱形路徑嚴格遵守共單調 max (消除 1 - prod 重複膨脹)"""
         synth_nodes = {
             k: {
-                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 1,
-                "elasticity_score": 0.0, "inventory_days": 10.0, "annual_revenue_usd_bil": 10.0,
+                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 1, "subsector_id": idx + 1,
+                "elasticity_score": 0.0, "inventory_days": 0.0, "annual_revenue_usd_bil": 10.0,
                 "gross_margin_pct": 50.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
                 "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 20.0, "metadata": {"short_en": k},
             }
-            for k in ("A", "B", "C")
+            for idx, k in enumerate(("A", "B", "C"))
         }
         synth_edges = [
-            {"source_node_id": "A", "target_node_id": "B", "relation_type": "SUPPLIES_TO", "dependency_weight": 0.8, "lead_time_days": 10, "is_single_source": 1},
-            {"source_node_id": "B", "target_node_id": "C", "relation_type": "SUPPLIES_TO", "dependency_weight": 0.8, "lead_time_days": 10, "is_single_source": 1},
-            {"source_node_id": "A", "target_node_id": "C", "relation_type": "SUPPLIES_TO", "dependency_weight": 0.5, "lead_time_days": 10, "is_single_source": 1},
+            {"edge_id": 1, "source_node_id": "A", "target_node_id": "B", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.8, "lead_time_days": 0, "is_single_source": 1},
+            {"edge_id": 2, "source_node_id": "B", "target_node_id": "C", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.8, "lead_time_days": 0, "is_single_source": 1},
+            {"edge_id": 3, "source_node_id": "A", "target_node_id": "C", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.5, "lead_time_days": 0, "is_single_source": 1},
         ]
         g = SupplyGraphCache(["A", "B", "C"], {"A": 0, "B": 1, "C": 2}, synth_nodes, synth_edges)
 
@@ -473,7 +768,37 @@ class TestSimulationEngine(unittest.TestCase):
 
         res2 = simulate_supply_shock("A", 50.0, max_depth=2, duration_days=90, graph=g, log_to_db=False)
         sev2 = {x["node_id"]: x["severity_pct"] for x in res2["affected_nodes"]}
-        self.assertAlmostEqual(sev2["C"], 49.0, places=2, msg="max_depth=2 應納入 A->C 與 A->B->C 並受 s0 上界約束")
+        path2 = {x["node_id"]: x["path"] for x in res2["affected_nodes"]}
+        # 嚴格共單調瓶頸：max(A->C 25%, A->B->C 32%) = 32.0% (絕非舊獨立聯集膨脹之 49.0%)
+        self.assertAlmostEqual(sev2["C"], 32.0, places=2, msg="max_depth=2 應採嚴格共單調瓶頸 max(25%, 32%)=32.0%")
+        self.assertEqual(path2["C"], ["A", "B", "C"], "最高衝擊瓶頸路徑應精確指向 A->B->C")
+
+    def test_within_subsector_share_weighted_ces_substitution(self):
+        """驗證同 MECE 次產業多競爭供應商採份額加權 CES 替代，不產生重複加總膨脹"""
+        synth_nodes = {
+            k: {
+                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 1,
+                "subsector_id": 10 if k in ("S1", "S2") else (1 if k == "ROOT" else 20),
+                "elasticity_score": 0.0, "inventory_days": 0.0, "annual_revenue_usd_bil": 10.0,
+                "gross_margin_pct": 50.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
+                "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 20.0, "metadata": {"short_en": k},
+            }
+            for k in ("ROOT", "S1", "S2", "BUYER")
+        }
+        # S1 與 S2 同屬 subsector 10，均供應 BUYER (各 dep=0.6 -> W_g=1.2 > 1.0，正規化各佔 50%)
+        synth_edges = [
+            {"edge_id": 1, "source_node_id": "ROOT", "target_node_id": "S1", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.8, "lead_time_days": 0, "is_single_source": 1},
+            {"edge_id": 2, "source_node_id": "ROOT", "target_node_id": "S2", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.4, "lead_time_days": 0, "is_single_source": 1},
+            {"edge_id": 3, "source_node_id": "S1", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.6, "lead_time_days": 0, "is_single_source": 0},
+            {"edge_id": 4, "source_node_id": "S2", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.6, "lead_time_days": 0, "is_single_source": 0},
+        ]
+        g = SupplyGraphCache(["ROOT", "S1", "S2", "BUYER"], {"ROOT": 0, "S1": 1, "S2": 2, "BUYER": 3}, synth_nodes, synth_edges)
+        res = simulate_supply_shock("ROOT", 50.0, max_depth=3, duration_days=90, graph=g, log_to_db=False)
+        sev = {x["node_id"]: x["severity_pct"] for x in res["affected_nodes"]}
+        # S1=40%, S2=20%, 份額加權平均 = 0.5*40% + 0.5*20% = 30.0%
+        self.assertAlmostEqual(sev["S1"], 40.0, places=2)
+        self.assertAlmostEqual(sev["S2"], 20.0, places=2)
+        self.assertAlmostEqual(sev["BUYER"], 30.0, places=2)
 
     def test_single_origin_comonotonic_upper_bound(self):
         """回歸測試：驗證單點外生衝擊 s0 在任何天數與菱形路徑下皆滿足 0 <= severity_pct <= s0"""
@@ -486,35 +811,158 @@ class TestSimulationEngine(unittest.TestCase):
                     f"T={dur}d 時 {aff['node_id']} 受損幅度 {aff['severity_pct']}% 超過外生衝擊 50%",
                 )
 
-    def test_eda_systemic_risk_hierarchy(self):
-        """回歸測試：驗證 L3 EDA 三巨頭系統性風險排序符合市佔結構 (Synopsys >= Cadence >= Siemens EDA)"""
-        rankings = calculate_systemic_risk_index(shock_magnitude_pct=50.0, duration_days=90, max_depth=5)
-        va_by_id = {r["node_id"]: r["systemic_value_added_loss_bil"] for r in rankings}
-        self.assertGreaterEqual(va_by_id["COMP_SYNOPSYS"], va_by_id["COMP_CADENCE"])
-        self.assertGreaterEqual(va_by_id["COMP_CADENCE"], va_by_id["COMP_SIEMENS_EDA"])
-
     def test_divergent_cycle_ghosh_convergence_flag(self):
-        """回歸測試：當有環圖譜半徑 rho(T) >= 1 時，誠實標記 is_ghosh_convergent=False 並回傳 None"""
+        """回歸測試：當零緩衝有環圖譜半徑 rho(T) >= 1 時，誠實標記 is_ghosh_convergent=False 並回傳 None"""
         synth_nodes = {
             k: {
-                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 1,
-                "elasticity_score": 0.0, "inventory_days": 5.0, "annual_revenue_usd_bil": 20.0,
+                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 1, "subsector_id": idx + 1,
+                "elasticity_score": 0.0, "inventory_days": 0.0, "annual_revenue_usd_bil": 20.0,
                 "gross_margin_pct": 40.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
                 "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 40.0, "metadata": {"short_en": k},
             }
-            for k in ("X", "Y")
+            for idx, k in enumerate(("X", "Y"))
         }
         synth_edges = [
-            {"source_node_id": "X", "target_node_id": "Y", "relation_type": "SUPPLIES_TO", "dependency_weight": 1.0, "lead_time_days": 10, "is_single_source": 1},
-            {"source_node_id": "Y", "target_node_id": "X", "relation_type": "SUPPLIES_TO", "dependency_weight": 1.0, "lead_time_days": 10, "is_single_source": 1},
+            {"edge_id": 1, "source_node_id": "X", "target_node_id": "Y", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 1.0, "lead_time_days": 0, "is_single_source": 1},
+            {"edge_id": 2, "source_node_id": "Y", "target_node_id": "X", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 1.0, "lead_time_days": 0, "is_single_source": 1},
         ]
         g = SupplyGraphCache(["X", "Y"], {"X": 0, "Y": 1}, synth_nodes, synth_edges)
         res = simulate_supply_shock("X", 50.0, max_depth=5, duration_days=180, graph=g, log_to_db=False)
         self.assertGreaterEqual(res["spectral_radius"], 1.0)
         self.assertFalse(res["is_ghosh_convergent"])
         self.assertIsNone(res["ghosh_linear_multiplier"])
+        # 有環圖之阻尼欄正規化 Ghosh 乘數 (0.999 * T_norm) 須有限收斂且 > 1.0
+        self.assertIsNotNone(res["ghosh_normalized_multiplier"])
+        self.assertGreater(res["ghosh_normalized_multiplier"], 1.0)
         for aff in res["affected_nodes"]:
             self.assertLessEqual(aff["severity_pct"], 50.0)
+
+    def test_lead_time_non_inversion_all_channels_and_no_360d_cliff(self):
+        """回歸測試：驗證所有五通道 (含單源與多源、各彈性水準) 在實體交期 L>=10d 下均無交期符號反轉且 360d 無斷層跳變"""
+        lts = [10, 14, 30, 60, 90, 120, 180, 300, 359, 360, 540, 720]
+        for ch in ("CONSUMABLE_OPEX", "COMPONENT_BOM", "CAPEX_EQUIPMENT", "RND_IP_LICENSE", "CAPEX_INFRA"):
+            for single in (True, False):
+                for elas in (0.05, 0.30, 0.60):
+                    taus = [compute_edge_transmission(0.8, elas, single, 90, 80.0, lt, ch)[0] for lt in lts]
+                    for i in range(len(lts) - 1):
+                        self.assertGreaterEqual(
+                            taus[i + 1],
+                            taus[i] - 1e-9,
+                            f"通道 {ch} (single={single}, elas={elas}) 於交期 {lts[i]}->{lts[i+1]} 發生符號反轉: {taus[i]}->{taus[i+1]}",
+                        )
+        # 單源 COMPONENT_BOM 在 359d -> 360d 應平滑遞增，無階躍斷層 (差距 < 0.01)
+        t359, _ = compute_edge_transmission(1.0, 0.01, True, 90, 140.0, 359, "COMPONENT_BOM")
+        t360, _ = compute_edge_transmission(1.0, 0.01, True, 90, 140.0, 360, "COMPONENT_BOM")
+        self.assertLess(abs(t360 - t359), 0.01, "359d -> 360d 不得存在人為階躍斷層")
+
+    def test_double_buffered_max_depth_invariance_and_active_edges(self):
+        """回歸測試：驗證雙緩衝波前嚴格守住 depth <= max_depth (杜絕同階原地覆寫溢位) 並完整記錄有效因果邊"""
+        nodes = {
+            nid: {
+                "node_id": nid, "name_zh": nid, "name_en": nid, "layer_id": 1, "subsector_id": i + 1,
+                "elasticity_score": 0.05, "inventory_days": 0.0, "annual_revenue_usd_bil": 10.0,
+                "gross_margin_pct": 50.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
+                "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 20.0, "metadata": {"short_en": nid},
+            }
+            for i, nid in enumerate(("T", "X", "A", "B", "Y", "Z"))
+        }
+        base_edges = [
+            {"edge_id": 101, "source_node_id": "T", "target_node_id": "X", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 0.3, "lead_time_days": 5, "is_single_source": 1},
+            {"edge_id": 102, "source_node_id": "X", "target_node_id": "Y", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 0.3, "lead_time_days": 5, "is_single_source": 1},
+            {"edge_id": 103, "source_node_id": "T", "target_node_id": "A", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 1.0, "lead_time_days": 5, "is_single_source": 1},
+            {"edge_id": 104, "source_node_id": "A", "target_node_id": "B", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 1.0, "lead_time_days": 5, "is_single_source": 1},
+            {"edge_id": 105, "source_node_id": "B", "target_node_id": "Y", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 1.0, "lead_time_days": 5, "is_single_source": 1},
+            {"edge_id": 106, "source_node_id": "Y", "target_node_id": "Z", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 0.8, "lead_time_days": 5, "is_single_source": 1},
+        ]
+        g = SupplyGraphCache(list(nodes.keys()), {k: i for i, k in enumerate(nodes.keys())}, nodes, base_edges)
+        res = simulate_supply_shock("T", 100.0, max_depth=3, duration_days=90, graph=g, log_to_db=False)
+        by_id = {x["node_id"]: x for x in res["affected_nodes"]}
+        self.assertLessEqual(res["max_propagation_depth"], 3)
+        self.assertEqual(by_id["Y"]["depth"], 3)
+        self.assertEqual(by_id["Y"]["path"], ["T", "A", "B", "Y"])
+        self.assertEqual(by_id["Z"]["depth"], 3, "Z 必須沿 3-hop 路徑 T->X->Y->Z 抵達，絕不可溢位至 depth=4")
+        self.assertEqual(by_id["Z"]["path"], ["T", "X", "Y", "Z"])
+
+        # 加上更強直連邊 T->Z (107) 時，於 step=3 實際傳導之邊 Y->Z (106) 仍須列於 active_propagation_edge_ids
+        edges_with_direct = base_edges + [
+            {"edge_id": 107, "source_node_id": "T", "target_node_id": "Z", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 0.5, "lead_time_days": 5, "is_single_source": 1},
+        ]
+        g2 = SupplyGraphCache(list(nodes.keys()), {k: i for i, k in enumerate(nodes.keys())}, nodes, edges_with_direct)
+        res2 = simulate_supply_shock("T", 100.0, max_depth=3, duration_days=90, graph=g2, log_to_db=False)
+        self.assertIn(106, res2["active_propagation_edge_ids"])
+
+    def test_zero_weight_shortcut_does_not_contaminate_lag_and_mixed_single_source_continuity(self):
+        """回歸測試：驗證零依賴邊不污染主路徑累積時滯，且同次產業混合獨家/多源邊具連續性不被獨家權重稀釋"""
+        def make_lag_g(with_zero_shortcut: bool):
+            nodes = {
+                nid: {
+                    "node_id": nid, "name_zh": nid, "name_en": nid, "layer_id": 1, "subsector_id": i + 1,
+                    "elasticity_score": 0.01, "inventory_days": 0.0, "annual_revenue_usd_bil": 10.0,
+                    "gross_margin_pct": 50.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
+                    "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 20.0, "metadata": {"short_en": nid},
+                }
+                for i, nid in enumerate(("T", "Y", "U", "V", "X"))
+            }
+            edges = [
+                {"edge_id": 1, "source_node_id": "T", "target_node_id": "Y", "relation_type": "SUPPLIES_TO", "flow_channel": "CAPEX_INFRA", "dependency_weight": 1.0, "lead_time_days": 60, "is_single_source": 1},
+                {"edge_id": 2, "source_node_id": "Y", "target_node_id": "U", "relation_type": "SUPPLIES_TO", "flow_channel": "CAPEX_INFRA", "dependency_weight": 1.0, "lead_time_days": 60, "is_single_source": 1},
+                {"edge_id": 3, "source_node_id": "U", "target_node_id": "V", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 1.0, "lead_time_days": 10, "is_single_source": 1},
+            ]
+            if with_zero_shortcut:
+                edges.extend([
+                    {"edge_id": 4, "source_node_id": "T", "target_node_id": "X", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 0.0, "lead_time_days": 0, "is_single_source": 0},
+                    {"edge_id": 5, "source_node_id": "X", "target_node_id": "U", "relation_type": "SUPPLIES_TO", "flow_channel": "CONSUMABLE_OPEX", "dependency_weight": 0.0, "lead_time_days": 0, "is_single_source": 0},
+                ])
+            return SupplyGraphCache(list(nodes.keys()), {k: i for i, k in enumerate(nodes.keys())}, nodes, edges)
+
+        r_base = simulate_supply_shock("T", 100.0, max_depth=4, duration_days=60, graph=make_lag_g(False), log_to_db=False)
+        r_zero = simulate_supply_shock("T", 100.0, max_depth=4, duration_days=60, graph=make_lag_g(True), log_to_db=False)
+        self.assertEqual(
+            [(x["node_id"], x["severity_pct"]) for x in r_base["affected_nodes"]],
+            [(x["node_id"], x["severity_pct"]) for x in r_zero["affected_nodes"]],
+            "加入 dependency_weight=0.0 之捷徑邊絕不得改變任何下游節點受損幅度",
+        )
+
+        # 驗證同次產業混合獨家 (S_SINGLE dep=0.95) 與多源 (S_MULTI dep=0.40) 之連續性：微小衝擊於 S_SINGLE 不得引起 S_MULTI 跳變
+        m_nodes = {
+            nid: {
+                "node_id": nid, "name_zh": nid, "name_en": nid, "layer_id": 1,
+                "subsector_id": 99 if nid in ("S_SINGLE", "S_MULTI") else (1 if nid == "SRC" else 2),
+                "elasticity_score": 0.0, "inventory_days": 0.0, "annual_revenue_usd_bil": 10.0,
+                "gross_margin_pct": 50.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
+                "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 20.0, "metadata": {"short_en": nid},
+            }
+            for nid in ("SRC", "S_SINGLE", "S_MULTI", "BUYER")
+        }
+        def make_mix(eps_single: float):
+            edges = [
+                {"edge_id": 1, "source_node_id": "SRC", "target_node_id": "S_MULTI", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 1.0, "lead_time_days": 0, "is_single_source": 1},
+                {"edge_id": 2, "source_node_id": "SRC", "target_node_id": "S_SINGLE", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": eps_single, "lead_time_days": 0, "is_single_source": 1},
+                {"edge_id": 3, "source_node_id": "S_SINGLE", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.95, "lead_time_days": 0, "is_single_source": 1},
+                {"edge_id": 4, "source_node_id": "S_MULTI", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.40, "lead_time_days": 0, "is_single_source": 0},
+            ]
+            return SupplyGraphCache(list(m_nodes.keys()), {k: i for i, k in enumerate(m_nodes.keys())}, m_nodes, edges)
+
+        b0 = {x["node_id"]: x["severity_pct"] for x in simulate_supply_shock("SRC", 50.0, max_depth=3, duration_days=90, graph=make_mix(0.0), log_to_db=False)["affected_nodes"]}["BUYER"]
+        be = {x["node_id"]: x["severity_pct"] for x in simulate_supply_shock("SRC", 50.0, max_depth=3, duration_days=90, graph=make_mix(1e-6), log_to_db=False)["affected_nodes"]}["BUYER"]
+        self.assertAlmostEqual(b0, 20.0, places=2)
+        self.assertAlmostEqual(be, 20.0, places=2, msg="對同次產業獨家邊施加微小衝擊絕不得引發不連續跳變")
+
+    def test_hoya_through_the_cycle_non_inflation_and_180d_tsmc_top_chokepoint(self):
+        """回歸測試：驗證 Hoya 跨週期估值不因 IFRS 性質別毛利虛增，且 180d 下台積電仍穩居全球第一大外溢瓶頸"""
+        res_ttm = simulate_supply_shock("COMP_HOYA", 50.0, duration_days=90, margin_basis="ttm", log_to_db=False)
+        res_ttc = simulate_supply_shock("COMP_HOYA", 50.0, duration_days=90, margin_basis="through_the_cycle", log_to_db=False)
+        h_ttm = next(x for x in res_ttm["affected_nodes"] if x["node_id"] == "COMP_HOYA")
+        h_ttc = next(x for x in res_ttc["affected_nodes"] if x["node_id"] == "COMP_HOYA")
+        self.assertLessEqual(h_ttc["gross_margin_pct"], h_ttm["gross_margin_pct"] + 0.5)
+        self.assertLessEqual(res_ttc["own_value_added_loss_bil"], res_ttm["own_value_added_loss_bil"])
+
+        ranks_180 = calculate_systemic_risk_index(50.0, duration_days=180, max_depth=5, margin_basis="ttm")
+        self.assertEqual(ranks_180[0]["node_id"], "COMP_TSMC", "180 天長期斷鏈下 TSMC 仍須穩居全球 #1 外溢瓶頸")
+        top5_180 = [r["node_id"] for r in ranks_180[:5]]
+        self.assertIn("COMP_ASML", top5_180)
+        self.assertIn("COMP_HOYA", top5_180)
+        self.assertIn("COMP_CARL_ZEISS", top5_180)
 
 
 class TestETLAndDatabaseRobustness(unittest.TestCase):
@@ -539,13 +987,13 @@ class TestETLAndDatabaseRobustness(unittest.TestCase):
             node=tsmc_node,
             raw={"ok": False, "error": "simulated network outage"},
             fx_per_usd=FALLBACK_FX_PER_USD,
-            fetched_at_iso="2026-12-01T17:00:00Z",
+            fetched_at_iso="2026-12-09T14:30:00Z",
             previous_record=snap_companies["COMP_TSMC"],
         )
         self.assertEqual(retained["annual_revenue_usd_bil"], snap_companies["COMP_TSMC"]["annual_revenue_usd_bil"])
         self.assertIn("Retained verified snapshot", retained["source_note"])
 
-        # 未知節點缺少 R&D 且無年報策展或先前快照時必須拋出 ValueError，禁止捏造 5.0
+        # 未知節點缺少 R&D 且無年報策展或先前快照時必須拋出 ValueError，禁止捏造預設值
         unknown_node = {
             "node_id": "COMP_SYNTH_UNKNOWN",
             "name_zh": "測試企業",
@@ -568,7 +1016,7 @@ class TestETLAndDatabaseRobustness(unittest.TestCase):
             "cashflow": None,
         }
         with self.assertRaises(ValueError):
-            build_company_record(unknown_node, mock_raw, FALLBACK_FX_PER_USD, "2026-12-01T17:00:00Z")
+            build_company_record(unknown_node, mock_raw, FALLBACK_FX_PER_USD, "2026-12-09T14:30:00Z")
 
     def test_init_db_reinitializes_cleanly_while_connection_open(self):
         """回歸測試：驗證當 atlas.db 遭其他讀取連線佔用無法 unlink 時，init_db.py 仍可安全重置重建而不拋出 FK 錯誤"""
@@ -576,10 +1024,10 @@ class TestETLAndDatabaseRobustness(unittest.TestCase):
 
         holder = get_db_connection(DB_PATH)
         try:
-            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 99)
+            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 101)
             init_database()
-            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 99)
-            self.assertEqual(holder.execute("SELECT count(*) FROM companies").fetchone()[0], 99)
+            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 101)
+            self.assertEqual(holder.execute("SELECT count(*) FROM companies").fetchone()[0], 101)
             self.assertEqual(holder.execute("PRAGMA foreign_key_check;").fetchall(), [])
         finally:
             holder.close()
@@ -626,17 +1074,17 @@ class TestFastAPIEndpoints(unittest.TestCase):
                 self.assertIn("avg_margin_pct", sub)
                 self.assertIn("chokepoints", sub)
                 self.assertGreater(sub["node_count"], 0, f"次產業 {sub['code']} 不應為空")
-        self.assertEqual(total_sub_nested, 32)
-        self.assertEqual(total_node_nested, 99)
+        self.assertEqual(total_sub_nested, 48)
+        self.assertEqual(total_node_nested, 101)
 
         sub_res = get_subsectors(layer_id=None)
-        self.assertEqual(sub_res["summary"]["total_subsectors"], 32)
-        self.assertEqual(len(sub_res["data"]), 32)
-        self.assertGreater(sub_res["summary"]["highly_concentrated_count"], 15)
+        self.assertEqual(sub_res["summary"]["total_subsectors"], 48)
+        self.assertEqual(len(sub_res["data"]), 48)
+        self.assertGreater(sub_res["summary"]["highly_concentrated_count"], 20)
 
-        l2_subs = get_subsectors(layer_id=2)["data"]
-        self.assertEqual(len(l2_subs), 6)
-        self.assertTrue(all(s["layer_id"] == 2 for s in l2_subs))
+        l1_subs = get_subsectors(layer_id=1)["data"]
+        self.assertEqual(len(l1_subs), 6)
+        self.assertTrue(all(s["layer_id"] == 1 for s in l1_subs))
 
     def test_api_graph_single_source_of_truth_financials(self):
         from main import get_full_graph
@@ -646,10 +1094,14 @@ class TestFastAPIEndpoints(unittest.TestCase):
         edges = res["edges"]
         summary = res["summary"]
 
-        self.assertEqual(len(nodes), 99)
-        self.assertEqual(summary["financials_coverage_count"], 99)
-        self.assertEqual(summary["total_subsectors"], 32)
-        self.assertGreaterEqual(len(edges), 280)
+        self.assertEqual(len(nodes), 101)
+        self.assertEqual(summary["financials_coverage_count"], 101)
+        self.assertEqual(summary["total_subsectors"], 48)
+        self.assertGreaterEqual(len(edges), 350)
+
+        for e in edges:
+            self.assertIn("flow_channel", e)
+            self.assertIn("supplier_revenue_share_pct", e)
 
         for n in nodes:
             self.assertTrue(bool(n["name_zh"]))
@@ -669,11 +1121,13 @@ class TestFastAPIEndpoints(unittest.TestCase):
             self.assertIsNotNone(fp["annual_revenue_usd_bil"])
             self.assertIsNotNone(fp["gross_margin_pct"])
             self.assertIsNotNone(fp["operating_margin_pct"])
+            self.assertIsNotNone(fp["through_the_cycle_gm_pct"])
+            self.assertIsNotNone(fp["through_the_cycle_om_pct"])
             self.assertIsNotNone(fp["rd_intensity_pct"])
             self.assertIsNotNone(fp["inventory_days"])
             self.assertIn(fp["data_source"], ("yfinance_live", "annual_report_curated"))
 
-    def test_api_node_detail_and_404(self):
+    def test_api_node_detail_history_and_404(self):
         from fastapi import HTTPException
         from main import get_node_detail
 
@@ -681,6 +1135,17 @@ class TestFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(res["node_id"], "COMP_TSMC")
         self.assertIsNotNone(res["financial_profile"])
         self.assertIsNotNone(res["subsector"])
+        self.assertGreaterEqual(len(res["financial_profile"].get("history", [])), 3)
+
+        ajino = get_node_detail("COMP_AJINOMOTO")["data"]
+        self.assertEqual(ajino["financial_profile"]["entity_scope"], "BUSINESS_UNIT")
+        self.assertEqual(ajino["financial_profile"]["segment_revenue_ratio"], 0.06)
+        self.assertAlmostEqual(ajino["financial_profile"]["segment_operating_margin_pct"], 53.9, places=1)
+
+        hoya = get_node_detail("COMP_HOYA")["data"]
+        self.assertEqual(hoya["financial_profile"]["entity_scope"], "BUSINESS_UNIT")
+        self.assertEqual(hoya["financial_profile"]["segment_revenue_ratio"], 0.38)
+        self.assertAlmostEqual(hoya["financial_profile"]["segment_operating_margin_pct"], 54.2, places=1)
 
         qnity = get_node_detail("COMP_DUPONT")["data"]
         self.assertEqual(qnity["financial_profile"]["ticker"], "Q")
@@ -691,27 +1156,33 @@ class TestFastAPIEndpoints(unittest.TestCase):
             get_node_detail("COMP_DOES_NOT_EXIST")
         self.assertEqual(ctx.exception.status_code, 404)
 
-    def test_api_simulate_shock_with_duration_and_systemic_risk(self):
+    def test_api_simulate_shock_with_duration_margin_basis_and_systemic_risk(self):
         from main import ShockRequest, get_systemic_risk_rankings, run_shock_simulation
 
-        req_short = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=30)
-        req_long = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=180)
+        req_short = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=30, margin_basis="ttm")
+        req_long = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=180, margin_basis="ttm")
+        req_ttc = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=90, margin_basis="through_the_cycle")
         res_short = run_shock_simulation(req_short)["data"]
         res_long = run_shock_simulation(req_long)["data"]
+        res_ttc = run_shock_simulation(req_ttc)["data"]
 
         self.assertEqual(res_short["duration_days"], 30)
         self.assertEqual(res_long["duration_days"], 180)
+        self.assertEqual(res_ttc["margin_basis"], "through_the_cycle")
         self.assertGreater(res_long["total_value_added_loss_bil"], res_short["total_value_added_loss_bil"])
+        self.assertIn("active_propagation_edge_ids", res_long)
+        self.assertIn("spillover_value_added_loss_bil", res_long)
+        self.assertIn("total_revenue_at_risk_bil", res_long)
 
-        # 清理 API 測試產生的 2 筆模擬日誌
+        # 清理 API 測試產生的 3 筆模擬日誌
         conn = get_db_connection(DB_PATH)
         conn.execute("DELETE FROM shock_simulation_logs WHERE shock_trigger_node = 'COMP_TSMC' AND shock_magnitude_pct = 40.0")
         conn.commit()
         conn.close()
 
-        rankings = get_systemic_risk_rankings(shock_pct=50.0, duration_days=90, max_depth=5)["data"]
-        self.assertEqual(len(rankings), 99)
-        self.assertIn("COMP_TSMC", [r["node_id"] for r in rankings[:3]])
+        rankings = get_systemic_risk_rankings(shock_pct=50.0, duration_days=90, max_depth=5, margin_basis="ttm")["data"]
+        self.assertEqual(len(rankings), 101)
+        self.assertEqual(rankings[0]["node_id"], "COMP_TSMC")
 
     def test_api_version_consistency_and_negative_margin_loss_floor(self):
         """回歸測試：驗證 FastAPI OpenAPI 版本與健康檢查一致，且負毛利企業 (Wolfspeed) 衝擊損失不為負值"""

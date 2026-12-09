@@ -56,6 +56,7 @@ interface AtlasGraphProps {
   selectedNode: AtlasNode | null;
   onSelectNode: (node: AtlasNode | null) => void;
   shockMap?: Record<string, AffectedNode>;
+  activePropagationEdgeIds?: number[];
   isCareerMode?: boolean;
   selectedMajor?: MajorCategory | 'ALL';
   isInvestorMode?: boolean;
@@ -491,6 +492,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
   selectedNode,
   onSelectNode,
   shockMap = {},
+  activePropagationEdgeIds,
   isCareerMode = false,
   selectedMajor = 'ALL',
   isInvestorMode = false,
@@ -730,11 +732,19 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     isBeginnerTour,
   ]);
 
-  // 組裝 React Flow 邊陣列 (智慧反毛線球透明度控制 + 依方向分流連接點 + 衝擊動畫)
+  const activePropagationEdgeSet = useMemo(() => {
+    if (!activePropagationEdgeIds) return null;
+    return new Set(activePropagationEdgeIds.map((id) => String(id)));
+  }, [activePropagationEdgeIds]);
+
+  // 組裝 React Flow 邊陣列 (智慧反毛線球透明度控制 + 依方向分流連接點 + 因果衝擊動畫)
   const rfEdges: Edge[] = useMemo(() => {
     const out: Edge[] = [];
     for (const edge of visibleEdges) {
-      const isShockEdge = Boolean(shockMap[edge.source] && shockMap[edge.target]);
+      const isShockEdge =
+        activePropagationEdgeSet !== null
+          ? activePropagationEdgeSet.has(String(edge.id))
+          : Boolean(shockMap[edge.source] && shockMap[edge.target]);
       const isOutgoingFromFocus = activeFocusId !== null && edge.source === activeFocusId;
       const isIncomingToFocus = activeFocusId !== null && edge.target === activeFocusId;
       const isRelatedToFocus = isOutgoingFromFocus || isIncomingToFocus;
@@ -834,6 +844,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     visibleEdges,
     visibleNodeMap,
     shockMap,
+    activePropagationEdgeSet,
     activeFocusId,
     isSubsectorFilterActive,
     selectedSubsector,

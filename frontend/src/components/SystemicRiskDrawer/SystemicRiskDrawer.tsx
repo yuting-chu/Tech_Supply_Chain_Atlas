@@ -87,9 +87,12 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
     return () => controller.abort();
   }, [isOpen, durationDays, shockPct]);
 
-  const maxVaar = useMemo(() => {
+  const maxSpillover = useMemo(() => {
     if (rankings.length === 0) return 1;
-    return Math.max(...rankings.map((r) => r.systemic_value_added_loss_bil || 0), 1);
+    return Math.max(
+      ...rankings.map((r) => r.spillover_value_added_loss_bil ?? r.systemic_value_added_loss_bil ?? 0),
+      1
+    );
   }, [rankings]);
 
   // 保留全域排名索引，篩選層級或關鍵字時仍顯示真實全網名次
@@ -145,7 +148,7 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
                 </span>
               </h2>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                遍歷全網 {rankings.length || '—'} 家企業執行 Ghosh + DIO 緩衝 + O-Ring 瓶頸斷鏈傳導，按無偏附加價值風險 (VAaR) 排序
+                遍歷全網 {rankings.length || '—'} 家企業執行共單調瓶頸 + 分通道 DIO 斷鏈傳導，按<strong className="text-amber-300">下游外溢附加價值風險 (Spillover VAaR)</strong> 排序
               </p>
             </div>
           </div>
@@ -282,9 +285,12 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
           ) : (
             filteredRankings.map(({ entry, globalRank }) => {
               const names = formatNodeNames(entry);
+              const spilloverVa = entry.spillover_value_added_loss_bil ?? entry.systemic_value_added_loss_bil;
+              const ownVa = entry.own_value_added_loss_bil ?? 0;
+              const revAtRisk = entry.systemic_revenue_at_risk_bil;
               const barPct = Math.max(
-                (entry.systemic_value_added_loss_bil / maxVaar) * 100,
-                entry.systemic_value_added_loss_bil > 0 ? 2 : 0
+                (spilloverVa / maxSpillover) * 100,
+                spilloverVa > 0 ? 2 : 0
               );
               const rankBadge =
                 globalRank === 1
@@ -345,13 +351,17 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
                       </div>
                     </div>
 
-                    {/* VAaR / OPaR 數值 */}
+                    {/* 外溢 VAaR / 自有 VAaR / 營收風險數值 */}
                     <div className="text-right font-mono shrink-0">
-                      <div className="text-sm font-black text-amber-400 leading-tight">
-                        ${entry.systemic_value_added_loss_bil.toFixed(2)}B
+                      <div className="text-sm font-black text-amber-400 leading-tight" title="下游外溢附加價值損失 (Spillover VAaR)">
+                        外溢 ${spilloverVa.toFixed(2)}B
                       </div>
-                      <div className="text-[10px] text-rose-300">
+                      <div className="text-[10px] text-slate-400">
+                        自有 ${ownVa.toFixed(2)}B · 總計 ${entry.systemic_value_added_loss_bil.toFixed(2)}B
+                      </div>
+                      <div className="text-[9px] text-rose-300">
                         OPaR ${entry.systemic_operating_profit_loss_bil.toFixed(2)}B
+                        {revAtRisk !== undefined && ` · RevRisk $${revAtRisk.toFixed(1)}B`}
                       </div>
                     </div>
                   </div>
@@ -403,7 +413,7 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
         <div className="p-3 border-t border-slate-800 bg-slate-950/80 text-[10px] text-slate-400 flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <BarChart3 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span>VAaR = 無偏附加價值損失 (毛利口徑，已隔離內部部門與集團非半導體營收)</span>
+            <span>預設按外溢 VAaR 排序 (終端匯點外溢=$0B)，已隔離內部部門與集團非半導體營收</span>
           </span>
           <span className="font-mono text-slate-500 shrink-0">
             顯示 {filteredRankings.length}/{rankings.length}
