@@ -1,13 +1,16 @@
 """
-Tech Supply Chain Atlas - 後端、資料庫、拓撲與計量經濟衝擊引擎單元驗證測試套件 (Phase 1 / P0 強化版)
-遵循真實性與可檢驗性 (Reproducibility) 核心原則
+Tech Supply Chain Atlas - 後端、資料庫、拓撲、FastAPI ASGI HTTP 與計量經濟衝擊引擎單元驗證測試套件 (Phase 2 / P1 強化版)
+遵循真實性與可檢驗性 (Reproducibility) 與測試資料庫嚴格隔離核心原則
 """
 
 import json
+import shutil
 import sqlite3
+import tempfile
 import unittest
 from collections import defaultdict
 from pathlib import Path
+from unittest.mock import patch
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent
@@ -716,29 +719,34 @@ class TestSimulationEngine(unittest.TestCase):
             self.assertLessEqual(aff["severity_pct"], 60.0)
 
     def test_invalid_node_and_simulation_audit_logging(self):
-        """驗證無效節點拋出 ValueError，且正常模擬寫入 shock_simulation_logs"""
+        """驗證無效節點拋出 ValueError，且正常模擬寫入隔離暫存庫 shock_simulation_logs (絕不污染線上 atlas.db)"""
         with self.assertRaises(ValueError):
             simulate_supply_shock("COMP_NON_EXISTENT", 50.0, log_to_db=False)
 
-        conn = get_db_connection(DB_PATH)
-        before_cnt = conn.execute("SELECT count(*) FROM shock_simulation_logs").fetchone()[0]
-        conn.close()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            temp_db = Path(tmpdir) / "atlas_audit_test.db"
+            shutil.copy2(DB_PATH, temp_db)
 
-        simulate_supply_shock("COMP_TSMC", 35.0, max_depth=3, duration_days=90, log_to_db=True)
+            conn = get_db_connection(temp_db)
+            before_cnt = conn.execute("SELECT count(*) FROM shock_simulation_logs").fetchone()[0]
+            conn.close()
 
-        conn = get_db_connection(DB_PATH)
-        after_cnt = conn.execute("SELECT count(*) FROM shock_simulation_logs").fetchone()[0]
-        latest = conn.execute(
-            "SELECT simulation_id, shock_trigger_node, duration_days, total_estimated_impact_usd_bil "
-            "FROM shock_simulation_logs ORDER BY simulation_id DESC LIMIT 1"
-        ).fetchone()
-        self.assertEqual(after_cnt, before_cnt + 1)
-        self.assertEqual(latest["shock_trigger_node"], "COMP_TSMC")
-        self.assertEqual(latest["duration_days"], 90)
-        self.assertGreater(latest["total_estimated_impact_usd_bil"], 0.0)
-        conn.execute("DELETE FROM shock_simulation_logs WHERE simulation_id = ?", (latest["simulation_id"],))
-        conn.commit()
-        conn.close()
+            simulate_supply_shock(
+                "COMP_TSMC", 35.0, max_depth=3, duration_days=90, log_to_db=True, db_path=temp_db
+            )
+
+            conn = get_db_connection(temp_db)
+            after_cnt = conn.execute("SELECT count(*) FROM shock_simulation_logs").fetchone()[0]
+            latest = conn.execute(
+                "SELECT simulation_id, shock_trigger_node, duration_days, total_estimated_impact_usd_bil "
+                "FROM shock_simulation_logs ORDER BY simulation_id DESC LIMIT 1"
+            ).fetchone()
+            conn.close()
+
+            self.assertEqual(after_cnt, before_cnt + 1)
+            self.assertEqual(latest["shock_trigger_node"], "COMP_TSMC")
+            self.assertEqual(latest["duration_days"], 90)
+            self.assertGreater(latest["total_estimated_impact_usd_bil"], 0.0)
 
     def test_max_depth_exact_hop_truncation_and_no_diamond_inflation(self):
         """回歸測試：驗證 max_depth 精確截斷路徑長度，且菱形路徑嚴格遵守共單調 max (消除 1 - prod 重複膨脹)"""
@@ -891,6 +899,34 @@ class TestSimulationEngine(unittest.TestCase):
         res2 = simulate_supply_shock("T", 100.0, max_depth=3, duration_days=90, graph=g2, log_to_db=False)
         self.assertIn(106, res2["active_propagation_edge_ids"])
 
+    def test_competitive_ces_sub_threshold_edge_excluded_from_active_edges(self):
+        """回歸測試：驗證同次產業競爭 CES 邊若正規化後貢獻 < 0.5% (即使 raw_imp >= 0.5%)，不得誤列於 active_propagation_edge_ids"""
+        synth_nodes = {
+            k: {
+                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 1,
+                "subsector_id": 10 if k in ("S1", "S2") else (1 if k == "ROOT" else 2),
+                "elasticity_score": 0.0, "inventory_days": 0.0, "annual_revenue_usd_bil": 10.0,
+                "gross_margin_pct": 50.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
+                "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 20.0, "metadata": {"short_en": k},
+            }
+            for k in ("ROOT", "S1", "S2", "BUYER")
+        }
+        # S1 -> BUYER: raw_imp = 0.008 * 0.9 = 0.0072 (>= 0.005), 但 W_comp = 1.8 => contrib = 0.004 (< 0.005)
+        synth_edges = [
+            {"edge_id": 1, "source_node_id": "ROOT", "target_node_id": "S1", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.01, "lead_time_days": 0, "is_single_source": 1},
+            {"edge_id": 2, "source_node_id": "ROOT", "target_node_id": "S2", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 1.0, "lead_time_days": 0, "is_single_source": 1},
+            {"edge_id": 3, "source_node_id": "S1", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.9, "lead_time_days": 0, "is_single_source": 0},
+            {"edge_id": 4, "source_node_id": "S2", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.9, "lead_time_days": 0, "is_single_source": 0},
+        ]
+        g = SupplyGraphCache(["ROOT", "S1", "S2", "BUYER"], {"ROOT": 0, "S1": 1, "S2": 2, "BUYER": 3}, synth_nodes, synth_edges)
+        res = simulate_supply_shock("ROOT", 80.0, max_depth=3, duration_days=90, graph=g, log_to_db=False)
+        self.assertIn(4, res["active_propagation_edge_ids"])
+        self.assertNotIn(
+            3,
+            res["active_propagation_edge_ids"],
+            "同次產業競爭 CES 邊正規化貢獻 < 0.5% 時不得誤標為活躍因果邊",
+        )
+
     def test_zero_weight_shortcut_does_not_contaminate_lag_and_mixed_single_source_continuity(self):
         """回歸測試：驗證零依賴邊不污染主路徑累積時滯，且同次產業混合獨家/多源邊具連續性不被獨家權重稀釋"""
         def make_lag_g(with_zero_shortcut: bool):
@@ -1019,45 +1055,96 @@ class TestETLAndDatabaseRobustness(unittest.TestCase):
             build_company_record(unknown_node, mock_raw, FALLBACK_FX_PER_USD, "2026-12-09T14:30:00Z")
 
     def test_init_db_reinitializes_cleanly_while_connection_open(self):
-        """回歸測試：驗證當 atlas.db 遭其他讀取連線佔用無法 unlink 時，init_db.py 仍可安全重置重建而不拋出 FK 錯誤"""
+        """回歸測試：驗證當暫存資料庫遭其他讀取連線佔用無法 unlink 時，init_db.py 仍可安全重置重建而不污染線上 atlas.db"""
         from init_db import init_database
 
-        holder = get_db_connection(DB_PATH)
-        try:
-            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 101)
-            init_database()
-            self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 101)
-            self.assertEqual(holder.execute("SELECT count(*) FROM companies").fetchone()[0], 101)
-            self.assertEqual(holder.execute("PRAGMA foreign_key_check;").fetchall(), [])
-        finally:
-            holder.close()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            temp_db = Path(tmpdir) / "atlas_reinit_test.db"
+            init_database(db_path=temp_db)
+
+            holder = get_db_connection(temp_db)
+            try:
+                self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 101)
+                init_database(db_path=temp_db)
+                self.assertEqual(holder.execute("SELECT count(*) FROM nodes").fetchone()[0], 101)
+                self.assertEqual(holder.execute("SELECT count(*) FROM companies").fetchone()[0], 101)
+                self.assertEqual(holder.execute("PRAGMA foreign_key_check;").fetchall(), [])
+            finally:
+                holder.close()
 
 
 try:
     import fastapi  # noqa: F401
-    HAS_FASTAPI = True
+    from fastapi.testclient import TestClient  # noqa: F401
+    HAS_FASTAPI_TESTCLIENT = True
 except ImportError:
-    HAS_FASTAPI = False
+    HAS_FASTAPI_TESTCLIENT = False
 
 
-@unittest.skipIf(not HAS_FASTAPI, "fastapi 未安裝於當前環境，略過 API 端點測試")
+@unittest.skipIf(not HAS_FASTAPI_TESTCLIENT, "fastapi/httpx 未安裝於當前環境，略過 ASGI HTTP API 端點測試")
 class TestFastAPIEndpoints(unittest.TestCase):
-    def test_api_health_and_db_pragmas(self):
-        from main import get_db, health_check
+    @classmethod
+    def setUpClass(cls):
+        import main
+        from fastapi.testclient import TestClient
 
-        res = health_check()
-        self.assertEqual(res["status"], "healthy")
+        cls.main = main
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        cls.temp_db = Path(cls._tmpdir.name) / "atlas_api_test.db"
+        shutil.copy2(DB_PATH, cls.temp_db)
 
-        conn = get_db()
+        cls._orig_db_path = main.DB_PATH
+        main.DB_PATH = cls.temp_db
+        main.clear_api_caches()
+        cls.client = TestClient(main.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.close()
+        cls.main.DB_PATH = cls._orig_db_path
+        cls.main.clear_api_caches()
+        cls._tmpdir.cleanup()
+
+    def setUp(self):
+        self.main.clear_api_caches()
+
+    def test_api_health_live_probe_and_db_pragmas(self):
+        """驗證 /api/v1/health 主動探測 SQLite 並回傳即時節點/邊數，且資料庫遺失時回傳 503"""
+        resp = self.client.get("/api/v1/health")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["status"], "healthy")
+        self.assertEqual(body["version"], self.main.app.version)
+        self.assertEqual(body["version"], "2.0.0")
+        self.assertEqual(body["database"]["status"], "ok")
+        self.assertEqual(body["database"]["nodes"], 101)
+        self.assertGreaterEqual(body["database"]["edges"], 350)
+
+        conn = self.main.get_db()
         self.assertEqual(conn.execute("PRAGMA foreign_keys;").fetchone()[0], 1)
         self.assertEqual(str(conn.execute("PRAGMA journal_mode;").fetchone()[0]).lower(), "wal")
         conn.close()
 
-    def test_api_layers_and_subsectors(self):
-        from main import get_layers, get_subsectors
+        # 資料庫遺失時主動探測須回傳 HTTP 503 (且不得靜默新建空殼檔案)
+        missing_path = Path(self._tmpdir.name) / "does_not_exist.db"
+        with patch.object(self.main, "DB_PATH", missing_path), self.assertLogs("main", level="ERROR"):
+            bad_resp = self.client.get("/api/v1/health")
+            self.assertEqual(bad_resp.status_code, 503)
+            self.assertFalse(missing_path.exists(), "健康檢查不應在遺失路徑自動建立空白 .db 檔")
 
-        res = get_layers()
-        layers = res["data"]
+    def test_api_layers_subsectors_etag_validation_and_null_subsector_safety(self):
+        """驗證 /layers 與 /subsectors 經 ASGI HTTP 路由、ETag 304 快取、422 邊界驗證與 subsector_id IS NULL 安全性"""
+        resp = self.client.get("/api/v1/layers")
+        self.assertEqual(resp.status_code, 200)
+        etag = resp.headers.get("etag")
+        self.assertTrue(bool(etag), "/api/v1/layers 應回傳 ETag 標頭")
+        self.assertIn("max-age=", resp.headers.get("cache-control", ""))
+
+        # If-None-Match 命中應回傳 304 Not Modified
+        resp_304 = self.client.get("/api/v1/layers", headers={"If-None-Match": etag})
+        self.assertEqual(resp_304.status_code, 304)
+
+        layers = resp.json()["data"]
         self.assertEqual(len(layers), 8)
         total_sub_nested = 0
         total_node_nested = 0
@@ -1077,19 +1164,64 @@ class TestFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(total_sub_nested, 48)
         self.assertEqual(total_node_nested, 101)
 
-        sub_res = get_subsectors(layer_id=None)
+        # 驗證 /subsectors 全量與單層篩選及 422 邊界拒絕
+        sub_resp = self.client.get("/api/v1/subsectors")
+        self.assertEqual(sub_resp.status_code, 200)
+        self.assertTrue(bool(sub_resp.headers.get("etag")))
+        sub_res = sub_resp.json()
         self.assertEqual(sub_res["summary"]["total_subsectors"], 48)
         self.assertEqual(len(sub_res["data"]), 48)
         self.assertGreater(sub_res["summary"]["highly_concentrated_count"], 20)
 
-        l1_subs = get_subsectors(layer_id=1)["data"]
+        l1_resp = self.client.get("/api/v1/subsectors", params={"layer_id": 1})
+        self.assertEqual(l1_resp.status_code, 200)
+        l1_subs = l1_resp.json()["data"]
         self.assertEqual(len(l1_subs), 6)
         self.assertTrue(all(s["layer_id"] == 1 for s in l1_subs))
 
-    def test_api_graph_single_source_of_truth_financials(self):
-        from main import get_full_graph
+        # 超過 1~8 範圍之 layer_id 須由 FastAPI 攔截回傳 422
+        self.assertEqual(self.client.get("/api/v1/subsectors", params={"layer_id": 0}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/subsectors", params={"layer_id": 9}).status_code, 422)
 
-        res = get_full_graph()
+        # 驗證 subsector_id IS NULL 之節點仍會被 /api/v1/layers 正確計入該層級 node_count
+        null_sub_db = Path(self._tmpdir.name) / "atlas_null_sub.db"
+        shutil.copy2(DB_PATH, null_sub_db)
+        conn = get_db_connection(null_sub_db)
+        conn.execute(
+            """
+            INSERT INTO nodes (node_id, node_type, name_zh, name_en, layer_id, subsector_id, elasticity_score, global_market_share_pct)
+            VALUES ('TEST_NULL_SUB', 'COMPANY', '測試無次產業節點', 'Null Subsector Node', 1, NULL, 0.5, 0.0)
+            """
+        )
+        conn.commit()
+        conn.close()
+
+        with patch.object(self.main, "DB_PATH", null_sub_db):
+            self.main.clear_api_caches()
+            l_null = self.client.get("/api/v1/layers").json()["data"]
+            l1_orig = next(l["node_count"] for l in layers if l["layer_id"] == 1)
+            l1_new = next(l["node_count"] for l in l_null if l["layer_id"] == 1)
+            self.assertEqual(l1_new, l1_orig + 1, "subsector_id IS NULL 節點必須正確計入層級 node_count")
+
+    def test_api_graph_single_source_of_truth_financials_and_caching(self):
+        """驗證 /api/v1/graph 完整財務畫像、ETag/304 與記憶體快取命中"""
+        with patch.object(self.main, "_query_graph_payload", wraps=self.main._query_graph_payload) as spy:
+            resp1 = self.client.get("/api/v1/graph")
+            self.assertEqual(resp1.status_code, 200)
+            etag = resp1.headers.get("etag")
+            self.assertTrue(bool(etag))
+
+            # 第二次請求命中記憶體快取，不得重複查詢 SQLite
+            resp2 = self.client.get("/api/v1/graph")
+            self.assertEqual(resp2.status_code, 200)
+            self.assertEqual(resp2.headers.get("etag"), etag)
+
+            # 帶 If-None-Match 應回傳 304 且仍不重查 SQLite
+            resp3 = self.client.get("/api/v1/graph", headers={"If-None-Match": etag})
+            self.assertEqual(resp3.status_code, 304)
+            self.assertEqual(spy.call_count, 1, "/api/v1/graph 快取命中時應僅執行 1 次資料庫查詢")
+
+        res = resp1.json()
         nodes = res["nodes"]
         edges = res["edges"]
         summary = res["summary"]
@@ -1102,6 +1234,7 @@ class TestFastAPIEndpoints(unittest.TestCase):
         for e in edges:
             self.assertIn("flow_channel", e)
             self.assertIn("supplier_revenue_share_pct", e)
+            self.assertIn("qualitative_notes", e)
 
         for n in nodes:
             self.assertTrue(bool(n["name_zh"]))
@@ -1125,78 +1258,267 @@ class TestFastAPIEndpoints(unittest.TestCase):
             self.assertIsNotNone(fp["through_the_cycle_om_pct"])
             self.assertIsNotNone(fp["rd_intensity_pct"])
             self.assertIsNotNone(fp["inventory_days"])
+            self.assertIn("headquarters_country", fp)
+            self.assertIn("is_idm", fp)
+            self.assertIn("fetched_at", fp)
+            self.assertIn("da_intensity_pct", fp)
             self.assertIn(fp["data_source"], ("yfinance_live", "annual_report_curated"))
 
     def test_api_node_detail_history_and_404(self):
-        from fastapi import HTTPException
-        from main import get_node_detail
+        """驗證 /api/v1/nodes/{node_id} 多年期歷史面板與不存在節點回傳 404"""
+        res = self.client.get("/api/v1/nodes/COMP_TSMC")
+        self.assertEqual(res.status_code, 200)
+        tsmc = res.json()["data"]
+        self.assertEqual(tsmc["node_id"], "COMP_TSMC")
+        self.assertIsNotNone(tsmc["financial_profile"])
+        self.assertIsNotNone(tsmc["subsector"])
+        self.assertGreaterEqual(len(tsmc["financial_profile"].get("history", [])), 3)
 
-        res = get_node_detail("COMP_TSMC")["data"]
-        self.assertEqual(res["node_id"], "COMP_TSMC")
-        self.assertIsNotNone(res["financial_profile"])
-        self.assertIsNotNone(res["subsector"])
-        self.assertGreaterEqual(len(res["financial_profile"].get("history", [])), 3)
-
-        ajino = get_node_detail("COMP_AJINOMOTO")["data"]
+        ajino = self.client.get("/api/v1/nodes/COMP_AJINOMOTO").json()["data"]
         self.assertEqual(ajino["financial_profile"]["entity_scope"], "BUSINESS_UNIT")
         self.assertEqual(ajino["financial_profile"]["segment_revenue_ratio"], 0.06)
         self.assertAlmostEqual(ajino["financial_profile"]["segment_operating_margin_pct"], 53.9, places=1)
 
-        hoya = get_node_detail("COMP_HOYA")["data"]
+        hoya = self.client.get("/api/v1/nodes/COMP_HOYA").json()["data"]
         self.assertEqual(hoya["financial_profile"]["entity_scope"], "BUSINESS_UNIT")
         self.assertEqual(hoya["financial_profile"]["segment_revenue_ratio"], 0.38)
         self.assertAlmostEqual(hoya["financial_profile"]["segment_operating_margin_pct"], 54.2, places=1)
 
-        qnity = get_node_detail("COMP_DUPONT")["data"]
+        qnity = self.client.get("/api/v1/nodes/COMP_DUPONT").json()["data"]
         self.assertEqual(qnity["financial_profile"]["ticker"], "Q")
         self.assertEqual(qnity["financial_profile"]["entity_scope"], "CONSOLIDATED")
         self.assertEqual(qnity["financial_profile"]["segment_revenue_ratio"], 1.0)
 
-        with self.assertRaises(HTTPException) as ctx:
-            get_node_detail("COMP_DOES_NOT_EXIST")
-        self.assertEqual(ctx.exception.status_code, 404)
+        missing = self.client.get("/api/v1/nodes/COMP_DOES_NOT_EXIST")
+        self.assertEqual(missing.status_code, 404)
 
-    def test_api_simulate_shock_with_duration_margin_basis_and_systemic_risk(self):
-        from main import ShockRequest, get_systemic_risk_rankings, run_shock_simulation
+    def test_api_simulate_shock_margin_basis_clean_schema_and_422_validation(self):
+        """驗證 POST /api/v1/simulate/shock 參數驗證 (422/404)、margin_basis、精簡 layer_summary 與正規化 trigger_node"""
+        r_short = self.client.post(
+            "/api/v1/simulate/shock",
+            json={"node_id": "COMP_TSMC", "shock_pct": 40.0, "max_depth": 5, "duration_days": 30, "margin_basis": "ttm"},
+        )
+        r_long = self.client.post(
+            "/api/v1/simulate/shock",
+            json={"node_id": "COMP_TSMC", "shock_pct": 40.0, "max_depth": 5, "duration_days": 180, "margin_basis": "ttm"},
+        )
+        r_ttc = self.client.post(
+            "/api/v1/simulate/shock",
+            json={"node_id": "COMP_SK_HYNIX", "shock_pct": 50.0, "max_depth": 5, "duration_days": 90, "margin_basis": "through_the_cycle"},
+        )
+        r_ttm_hynix = self.client.post(
+            "/api/v1/simulate/shock",
+            json={"node_id": "COMP_SK_HYNIX", "shock_pct": 50.0, "max_depth": 5, "duration_days": 90, "margin_basis": "ttm"},
+        )
+        self.assertEqual(r_short.status_code, 200)
+        self.assertEqual(r_long.status_code, 200)
+        self.assertEqual(r_ttc.status_code, 200)
+        self.assertEqual(r_ttm_hynix.status_code, 200)
 
-        req_short = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=30, margin_basis="ttm")
-        req_long = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=180, margin_basis="ttm")
-        req_ttc = ShockRequest(node_id="COMP_TSMC", shock_pct=40.0, max_depth=5, duration_days=90, margin_basis="through_the_cycle")
-        res_short = run_shock_simulation(req_short)["data"]
-        res_long = run_shock_simulation(req_long)["data"]
-        res_ttc = run_shock_simulation(req_ttc)["data"]
+        res_short = r_short.json()["data"]
+        res_long = r_long.json()["data"]
+        res_ttc = r_ttc.json()["data"]
+        res_ttm_hynix = r_ttm_hynix.json()["data"]
 
         self.assertEqual(res_short["duration_days"], 30)
         self.assertEqual(res_long["duration_days"], 180)
         self.assertEqual(res_ttc["margin_basis"], "through_the_cycle")
         self.assertGreater(res_long["total_value_added_loss_bil"], res_short["total_value_added_loss_bil"])
+        self.assertGreater(res_ttm_hynix["total_value_added_loss_bil"], res_ttc["total_value_added_loss_bil"])
         self.assertIn("active_propagation_edge_ids", res_long)
         self.assertIn("spillover_value_added_loss_bil", res_long)
         self.assertIn("total_revenue_at_risk_bil", res_long)
+        self.assertIsNotNone(res_long["ghosh_linear_multiplier"])
 
-        # 清理 API 測試產生的 3 筆模擬日誌
-        conn = get_db_connection(DB_PATH)
-        conn.execute("DELETE FROM shock_simulation_logs WHERE shock_trigger_node = 'COMP_TSMC' AND shock_magnitude_pct = 40.0")
-        conn.commit()
-        conn.close()
+        # 驗證 layer_summary 已移除內部累加鍵 total_severity
+        self.assertGreater(len(res_long["layer_summary"]), 0)
+        for ls in res_long["layer_summary"]:
+            self.assertNotIn("total_severity", ls, "layer_summary 不應洩漏內部累加欄位 total_severity")
+            self.assertEqual(
+                set(ls.keys()),
+                {"layer_id", "count", "avg_severity_pct", "revenue_at_risk_bil", "value_added_loss_bil"},
+            )
 
-        rankings = get_systemic_risk_rankings(shock_pct=50.0, duration_days=90, max_depth=5, margin_basis="ttm")["data"]
-        self.assertEqual(len(rankings), 101)
-        self.assertEqual(rankings[0]["node_id"], "COMP_TSMC")
+        # 驗證 trigger_node 已正規化且不含內部 *_json 原始欄位
+        trig = res_long["trigger_node"]
+        self.assertEqual(trig["node_id"], "COMP_TSMC")
+        self.assertIn("short_en", trig)
+        self.assertIn("entity_scope", trig)
+        self.assertNotIn("high_concentration_customer_json", trig)
+
+        # 不存在節點應回傳 404
+        r_404 = self.client.post("/api/v1/simulate/shock", json={"node_id": "COMP_NO_SUCH_NODE", "shock_pct": 50.0})
+        self.assertEqual(r_404.status_code, 404)
+
+        # 非法參數範圍與無效 margin_basis 應由 Pydantic 回傳 422
+        invalid_payloads = [
+            {"node_id": "COMP_TSMC", "shock_pct": 0.0},
+            {"node_id": "COMP_TSMC", "shock_pct": 120.0},
+            {"node_id": "COMP_TSMC", "duration_days": 0},
+            {"node_id": "COMP_TSMC", "duration_days": 400},
+            {"node_id": "COMP_TSMC", "max_depth": 0},
+            {"node_id": "COMP_TSMC", "max_depth": 11},
+            {"node_id": "COMP_TSMC", "margin_basis": "invalid_mode"},
+        ]
+        for payload in invalid_payloads:
+            bad = self.client.post("/api/v1/simulate/shock", json=payload)
+            self.assertEqual(bad.status_code, 422, f"非法請求 {payload} 應回傳 422")
+
+    def test_api_systemic_risk_caching_margin_basis_and_422_validation(self):
+        """驗證 /api/v1/simulate/systemic-risk 快取命中、ETag/304、TTM vs TTC 切換與查詢邊界 422"""
+        with patch.object(
+            self.main, "calculate_systemic_risk_index", wraps=self.main.calculate_systemic_risk_index
+        ) as spy:
+            r1 = self.client.get(
+                "/api/v1/simulate/systemic-risk",
+                params={"shock_pct": 50.0, "duration_days": 90, "max_depth": 5, "margin_basis": "ttm"},
+            )
+            self.assertEqual(r1.status_code, 200)
+            etag = r1.headers.get("etag")
+            self.assertTrue(bool(etag))
+
+            # 同參數第二次請求命中快取 (spy 不再呼叫)
+            r2 = self.client.get(
+                "/api/v1/simulate/systemic-risk",
+                params={"shock_pct": 50.0, "duration_days": 90, "max_depth": 5, "margin_basis": "ttm"},
+            )
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(r2.headers.get("etag"), etag)
+
+            # 304 驗證
+            r3 = self.client.get(
+                "/api/v1/simulate/systemic-risk",
+                params={"shock_pct": 50.0, "duration_days": 90, "max_depth": 5, "margin_basis": "ttm"},
+                headers={"If-None-Match": etag},
+            )
+            self.assertEqual(r3.status_code, 304)
+            self.assertEqual(spy.call_count, 1)
+
+            # 切換至 through_the_cycle 觸發新快取鍵
+            r_ttc = self.client.get(
+                "/api/v1/simulate/systemic-risk",
+                params={"shock_pct": 50.0, "duration_days": 90, "max_depth": 5, "margin_basis": "through_the_cycle"},
+            )
+            self.assertEqual(r_ttc.status_code, 200)
+            self.assertEqual(spy.call_count, 2)
+
+        ttm_rankings = r1.json()["data"]
+        ttc_rankings = r_ttc.json()["data"]
+        self.assertEqual(len(ttm_rankings), 101)
+        self.assertEqual(len(ttc_rankings), 101)
+        self.assertEqual(ttm_rankings[0]["node_id"], "COMP_TSMC")
+        self.assertEqual(ttc_rankings[0]["margin_basis"], "through_the_cycle")
+
+        # 查詢參數邊界 422 檢查
+        self.assertEqual(self.client.get("/api/v1/simulate/systemic-risk", params={"shock_pct": 150}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/simulate/systemic-risk", params={"duration_days": 500}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/simulate/systemic-risk", params={"margin_basis": "bad"}).status_code, 422)
+
+    def test_api_500_internal_error_masking_and_cors_policy(self):
+        """驗證 HTTP 500 不洩漏內部異常堆疊與字串，且 CORS 遵循白名單與憑證規範"""
+        secret_msg = "INTERNAL_SECRET_SQLITE_PATH_12345"
+
+        with patch.object(self.main, "simulate_supply_shock", side_effect=RuntimeError(secret_msg)):
+            with self.assertLogs("main", level="ERROR") as log_ctx:
+                r500_shock = self.client.post(
+                    "/api/v1/simulate/shock",
+                    json={"node_id": "COMP_TSMC", "shock_pct": 50.0},
+                )
+            self.assertEqual(r500_shock.status_code, 500)
+            self.assertNotIn(secret_msg, r500_shock.text, "HTTP 500 回應絕不得洩漏內部異常訊息")
+            self.assertTrue(any(secret_msg in line for line in log_ctx.output))
+
+        with patch.object(self.main, "calculate_systemic_risk_index", side_effect=RuntimeError(secret_msg)):
+            with self.assertLogs("main", level="ERROR") as log_ctx2:
+                r500_sys = self.client.get(
+                    "/api/v1/simulate/systemic-risk",
+                    params={"shock_pct": 55.0, "duration_days": 90},
+                )
+            self.assertEqual(r500_sys.status_code, 500)
+            self.assertNotIn(secret_msg, r500_sys.text, "HTTP 500 回應絕不得洩漏內部異常訊息")
+            self.assertTrue(any(secret_msg in line for line in log_ctx2.output))
+
+        # 驗證 CORS 解析規範 (萬用字元 '*' 時強制關閉 allow_credentials)
+        origins_default, creds_default = self.main.parse_cors_config("")
+        self.assertIn("http://localhost:3000", origins_default)
+        self.assertNotIn("*", origins_default)
+        self.assertTrue(creds_default)
+
+        origins_wild, creds_wild = self.main.parse_cors_config("*")
+        self.assertEqual(origins_wild, ["*"])
+        self.assertFalse(creds_wild, "allow_origins=['*'] 時依法規必須將 allow_credentials 設為 False")
+
+        origins_custom, creds_custom = self.main.parse_cors_config("https://atlas.example.com, http://localhost:3000")
+        self.assertEqual(origins_custom, ["https://atlas.example.com", "http://localhost:3000"])
+        self.assertTrue(creds_custom)
+
+        # 驗證實際 HTTP CORS 標頭行為
+        allowed = self.client.get("/api/v1/health", headers={"Origin": "http://localhost:3000"})
+        self.assertEqual(allowed.headers.get("access-control-allow-origin"), "http://localhost:3000")
+        self.assertEqual(allowed.headers.get("access-control-allow-credentials"), "true")
+
+        blocked = self.client.get("/api/v1/health", headers={"Origin": "https://evil.example.com"})
+        self.assertIsNone(blocked.headers.get("access-control-allow-origin"))
 
     def test_api_version_consistency_and_negative_margin_loss_floor(self):
         """回歸測試：驗證 FastAPI OpenAPI 版本與健康檢查一致，且負毛利企業 (Wolfspeed) 衝擊損失不為負值"""
-        from main import app, health_check
+        health = self.client.get("/api/v1/health").json()
+        self.assertEqual(self.main.app.version, health["version"])
+        self.assertEqual(self.main.app.version, "2.0.0")
 
-        self.assertEqual(app.version, health_check()["version"])
-        self.assertEqual(app.version, "2.0.0")
-
-        res = simulate_supply_shock("COMP_WOLFSPEED", 50.0, max_depth=5, duration_days=90, log_to_db=False)
+        res = simulate_supply_shock("COMP_WOLFSPEED", 50.0, max_depth=5, duration_days=90, log_to_db=False, db_path=self.temp_db)
         self.assertGreaterEqual(res["total_value_added_loss_bil"], 0.0)
         self.assertGreaterEqual(res["total_operating_profit_loss_bil"], 0.0)
         for item in res["affected_nodes"]:
             self.assertGreaterEqual(item["value_added_loss_bil"], 0.0)
             self.assertGreaterEqual(item["operating_profit_loss_bil"], 0.0)
+
+    def test_api_shock_logging_preserves_read_cache_and_catalog_mutation_invalidates(self):
+        """回歸測試：驗證 POST /simulate/shock 寫入稽核日誌不擊穿唯讀快取，但實體主檔變更會即時失效快取"""
+        cache_db = Path(self._tmpdir.name) / "atlas_cache_invalidation.db"
+        shutil.copy2(DB_PATH, cache_db)
+
+        with patch.object(self.main, "DB_PATH", cache_db):
+            self.main.clear_api_caches()
+            with (
+                patch.object(self.main, "_query_graph_payload", wraps=self.main._query_graph_payload) as graph_spy,
+                patch.object(
+                    self.main, "calculate_systemic_risk_index", wraps=self.main.calculate_systemic_risk_index
+                ) as sys_spy,
+            ):
+                g1 = self.client.get("/api/v1/graph")
+                s1 = self.client.get("/api/v1/simulate/systemic-risk", params={"shock_pct": 50.0, "duration_days": 90})
+                self.assertEqual(g1.status_code, 200)
+                self.assertEqual(s1.status_code, 200)
+                self.assertEqual(graph_spy.call_count, 1)
+                self.assertEqual(sys_spy.call_count, 1)
+
+                # 執行衝擊模擬 (寫入 shock_simulation_logs)
+                shock_resp = self.client.post(
+                    "/api/v1/simulate/shock",
+                    json={"node_id": "COMP_TSMC", "shock_pct": 40.0, "duration_days": 90, "max_depth": 5},
+                )
+                self.assertEqual(shock_resp.status_code, 200)
+
+                # 稽核日誌寫入不應擊穿 /graph 與 /simulate/systemic-risk 快取
+                g2 = self.client.get("/api/v1/graph")
+                s2 = self.client.get("/api/v1/simulate/systemic-risk", params={"shock_pct": 50.0, "duration_days": 90})
+                self.assertEqual(g2.status_code, 200)
+                self.assertEqual(s2.status_code, 200)
+                self.assertEqual(graph_spy.call_count, 1, "POST /simulate/shock 寫入日誌不應擊穿 /graph 快取")
+                self.assertEqual(sys_spy.call_count, 1, "POST /simulate/shock 寫入日誌不應擊穿 /systemic-risk 快取")
+
+                # 直接修改主檔資料表 (companies) 必須即時失效快取並反映新值
+                conn = get_db_connection(cache_db)
+                conn.execute("UPDATE companies SET gross_margin_pct = 91.25 WHERE node_id = 'COMP_TSMC'")
+                conn.commit()
+                conn.close()
+
+                g3 = self.client.get("/api/v1/graph")
+                self.assertEqual(g3.status_code, 200)
+                self.assertEqual(graph_spy.call_count, 2, "實體主檔 companies 異動必須即時失效 /graph 快取")
+                tsmc_node = next(n for n in g3.json()["nodes"] if n["node_id"] == "COMP_TSMC")
+                self.assertAlmostEqual(tsmc_node["financial_profile"]["gross_margin_pct"], 91.25, places=2)
 
 
 if __name__ == "__main__":

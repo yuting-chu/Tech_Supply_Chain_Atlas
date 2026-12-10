@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { SystemicRiskEntry } from '../../types/atlas';
+import { MarginBasis, SystemicRiskEntry } from '../../types/atlas';
 import { formatNodeNames } from '../../utils/formatters';
 import {
   X,
@@ -11,13 +11,19 @@ import {
   Search,
   AlertTriangle,
   BarChart3,
+  Activity,
 } from 'lucide-react';
 
 interface SystemicRiskDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onFocusNode: (nodeId: string) => void;
-  onSimulateNode: (nodeId: string, shockPct: number, durationDays: number) => Promise<void>;
+  onSimulateNode: (
+    nodeId: string,
+    shockPct: number,
+    durationDays: number,
+    marginBasis: MarginBasis
+  ) => Promise<boolean>;
 }
 
 const LAYER_BADGE_COLORS: Record<number, string> = {
@@ -39,6 +45,9 @@ const DURATION_OPTIONS = [
 
 const SHOCK_OPTIONS = [25, 50, 75, 100];
 
+// 模組級用戶端回應快取 (以 shockPct|durationDays|marginBasis 為鍵，重開抽屜零重複請求)
+const systemicRiskClientCache = new Map<string, SystemicRiskEntry[]>();
+
 export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
   isOpen,
   onClose,
@@ -47,36 +56,73 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
 }) => {
   const [durationDays, setDurationDays] = useState<number>(90);
   const [shockPct, setShockPct] = useState<number>(50);
+  const [marginBasis, setMarginBasis] = useState<MarginBasis>('ttm');
   const [layerFilter, setLayerFilter] = useState<number | 'ALL'>('ALL');
   const [query, setQuery] = useState<string>('');
   const [rankings, setRankings] = useState<SystemicRiskEntry[]>([]);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [simError, setSimError] = useState<string | null>(null);
   const [simulatingId, setSimulatingId] = useState<string | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState<number>(0);
+
+  const currentCacheKey = `${shockPct}|${durationDays}|${marginBasis}`;
+  const cachedRankings =
+    refreshNonce === 0 ? systemicRiskClientCache.get(currentCacheKey) : undefined;
+  const activeRankings =
+    cachedRankings ?? (loadedKey === currentCacheKey ? rankings : []);
+  const isDisplayLoading =
+    loading || (!fetchError && !cachedRankings && loadedKey !== currentCacheKey);
+
+  // Escape 鍵關閉抽屜
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
+    if (refreshNonce === 0 && systemicRiskClientCache.has(currentCacheKey)) {
+      setRankings(systemicRiskClientCache.get(currentCacheKey)!);
+      setLoadedKey(currentCacheKey);
+      setFetchError(null);
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     async function loadRankings() {
       setLoading(true);
-      setError(null);
+      setFetchError(null);
       try {
         const res = await fetch(
-          `/api/v1/simulate/systemic-risk?shock_pct=${shockPct}&duration_days=${durationDays}&max_depth=5`,
-          { signal: controller.signal }
+          `/api/v1/simulate/systemic-risk?shock_pct=${shockPct}&duration_days=${durationDays}&max_depth=5&margin_basis=${marginBasis}`,
+          {
+            signal: controller.signal,
+            cache: refreshNonce > 0 ? 'no-cache' : 'default',
+          }
         );
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
         const json = await res.json();
         if (Array.isArray(json?.data)) {
+          systemicRiskClientCache.set(currentCacheKey, json.data);
           setRankings(json.data);
+          setLoadedKey(currentCacheKey);
         } else {
           throw new Error('回傳格式異常');
         }
       } catch (err: any) {
         if (err?.name === 'AbortError') return;
-        setError(`無法載入全網系統性風險排行 (${err?.message || '網路錯誤'})`);
+        setFetchError(`無法載入全網系統性風險排行 (${err?.message || '網路錯誤'})`);
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -85,20 +131,20 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
     }
     loadRankings();
     return () => controller.abort();
-  }, [isOpen, durationDays, shockPct]);
+  }, [isOpen, currentCacheKey, durationDays, shockPct, marginBasis, refreshNonce]);
 
   const maxSpillover = useMemo(() => {
-    if (rankings.length === 0) return 1;
+    if (activeRankings.length === 0) return 1;
     return Math.max(
-      ...rankings.map((r) => r.spillover_value_added_loss_bil ?? r.systemic_value_added_loss_bil ?? 0),
+      ...activeRankings.map((r) => r.spillover_value_added_loss_bil ?? r.systemic_value_added_loss_bil ?? 0),
       1
     );
-  }, [rankings]);
+  }, [activeRankings]);
 
   // 保留全域排名索引，篩選層級或關鍵字時仍顯示真實全網名次
   const indexedRankings = useMemo(
-    () => rankings.map((entry, idx) => ({ entry, globalRank: idx + 1 })),
-    [rankings]
+    () => activeRankings.map((entry, idx) => ({ entry, globalRank: idx + 1 })),
+    [activeRankings]
   );
 
   const filteredRankings = useMemo(() => {
@@ -118,13 +164,28 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
   if (!isOpen) return null;
 
   const handleSimulateClick = async (nodeId: string) => {
+    if (simulatingId !== null) return;
     setSimulatingId(nodeId);
+    setSimError(null);
     try {
-      await onSimulateNode(nodeId, shockPct, durationDays);
-      onClose();
+      const ok = await onSimulateNode(nodeId, shockPct, durationDays, marginBasis);
+      if (ok) {
+        onClose();
+      } else {
+        setSimError('衝擊模擬請求失敗，請確認後端服務運作正常後再試。');
+      }
+    } catch {
+      setSimError('衝擊模擬發生連線異常，請稍後再試。');
     } finally {
       setSimulatingId(null);
     }
+  };
+
+  const handleForceRefresh = () => {
+    const cacheKey = `${shockPct}|${durationDays}|${marginBasis}`;
+    systemicRiskClientCache.delete(cacheKey);
+    setSimError(null);
+    setRefreshNonce((n) => n + 1);
   };
 
   return (
@@ -133,7 +194,14 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
       <div className="flex-1" onClick={onClose} />
 
       {/* 右側滑出式排行榜抽屜 */}
-      <div className="w-full max-w-xl bg-slate-900 border-l border-slate-700/90 h-full flex flex-col shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="systemic-risk-drawer-title"
+        data-testid="systemic-risk-drawer"
+        data-loaded-key={cachedRankings ? currentCacheKey : loadedKey || ''}
+        className="w-full max-w-xl bg-slate-900 border-l border-slate-700/90 h-full flex flex-col shadow-2xl"
+      >
         {/* 頂部 Header */}
         <div className="p-4 border-b border-slate-800 bg-slate-950/90 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
@@ -141,27 +209,44 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
               <Flame className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
+              <h2
+                id="systemic-risk-drawer-title"
+                className="text-base font-bold text-slate-100 flex items-center gap-2"
+              >
                 全網系統性風險排行榜
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800">
                   VAaR / OPaR Live
                 </span>
               </h2>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                遍歷全網 {rankings.length || '—'} 家企業執行共單調瓶頸 + 分通道 DIO 斷鏈傳導，按<strong className="text-amber-300">下游外溢附加價值風險 (Spillover VAaR)</strong> 排序
+                遍歷全網 {activeRankings.length || '—'} 家企業執行共單調瓶頸 + 分通道 DIO 斷鏈傳導，按<strong className="text-amber-300">下游外溢附加價值風險 (Spillover VAaR)</strong> 排序
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-100"
-            title="關閉排行榜"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={handleForceRefresh}
+              disabled={loading}
+              className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-100 disabled:opacity-40"
+              title="重新計算並更新快取"
+              aria-label="重新整理排行榜"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-100"
+              title="關閉排行榜 (Esc)"
+              aria-label="關閉排行榜"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* 參數控制區 (持續天數 + 衝擊幅度 + 層級與搜尋篩選) */}
+        {/* 參數控制區 (持續天數 + 衝擊幅度 + 利潤率口徑 + 層級與搜尋篩選) */}
         <div className="p-3.5 border-b border-slate-800 bg-slate-900/90 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* 斷鏈持續天數 T_shock */}
@@ -177,7 +262,11 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
                     <button
                       key={opt.days}
                       type="button"
-                      onClick={() => setDurationDays(opt.days)}
+                      onClick={() => {
+                        setSimError(null);
+                        setRefreshNonce(0);
+                        setDurationDays(opt.days);
+                      }}
                       className={`px-2 py-1.5 rounded-lg border text-center transition-all ${
                         active
                           ? 'bg-sky-950/80 border-sky-500 text-sky-200 shadow-sm'
@@ -208,7 +297,11 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
                     <button
                       key={pct}
                       type="button"
-                      onClick={() => setShockPct(pct)}
+                      onClick={() => {
+                        setSimError(null);
+                        setRefreshNonce(0);
+                        setShockPct(pct);
+                      }}
                       className={`py-2 rounded-lg border text-xs font-mono font-bold transition-all ${
                         active
                           ? 'bg-rose-950/80 border-rose-500 text-rose-200 shadow-sm'
@@ -220,6 +313,48 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
                   );
                 })}
               </div>
+            </div>
+          </div>
+
+          {/* 利潤率評估口徑切換 (TTM vs Through-the-Cycle) */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5 text-emerald-400" />
+              利潤率基準:
+            </span>
+            <div className="grid grid-cols-2 gap-1.5 flex-1 max-w-sm">
+              <button
+                type="button"
+                data-testid="drawer-margin-ttm"
+                onClick={() => {
+                  setSimError(null);
+                  setRefreshNonce(0);
+                  setMarginBasis('ttm');
+                }}
+                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-all ${
+                  marginBasis === 'ttm'
+                    ? 'bg-emerald-950/80 border-emerald-500 text-emerald-200'
+                    : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                TTM (最新四季)
+              </button>
+              <button
+                type="button"
+                data-testid="drawer-margin-ttc"
+                onClick={() => {
+                  setSimError(null);
+                  setRefreshNonce(0);
+                  setMarginBasis('through_the_cycle');
+                }}
+                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-all ${
+                  marginBasis === 'through_the_cycle'
+                    ? 'bg-amber-950/80 border-amber-500 text-amber-200'
+                    : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Through-the-Cycle (跨景氣均值)
+              </button>
             </div>
           </div>
 
@@ -268,15 +403,50 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
 
         {/* 排行清單主體 */}
         <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
-          {loading ? (
+          {simError && (
+            <div
+              data-testid="systemic-sim-error-banner"
+              className="p-3 rounded-xl bg-rose-950/60 border border-rose-700/80 text-xs text-rose-200 flex items-center justify-between gap-2"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{simError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSimError(null)}
+                aria-label="關閉錯誤提示"
+                className="p-1 rounded hover:bg-rose-900/60 text-rose-300 hover:text-white shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {isDisplayLoading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-2.5 text-slate-400 text-xs">
               <RefreshCw className="w-6 h-6 text-indigo-400 animate-spin" />
-              <span>正在即時求解全供應鏈 {durationDays} 天 / -{shockPct}% 系統性衝擊矩陣...</span>
+              <span>
+                正在即時求解全供應鏈 {durationDays} 天 / -{shockPct}% (
+                {marginBasis === 'ttm' ? 'TTM' : 'Through-the-Cycle'}) 系統性衝擊矩陣...
+              </span>
             </div>
-          ) : error ? (
-            <div className="p-4 rounded-xl bg-rose-950/50 border border-rose-800 text-xs text-rose-300 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+          ) : fetchError ? (
+            <div
+              data-testid="systemic-fetch-error"
+              className="p-4 rounded-xl bg-rose-950/50 border border-rose-800 text-xs text-rose-300 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{fetchError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleForceRefresh}
+                className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-[11px] font-semibold shrink-0 transition-colors"
+              >
+                重試載入
+              </button>
             </div>
           ) : filteredRankings.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-500">
@@ -304,6 +474,7 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
               return (
                 <div
                   key={entry.node_id}
+                  data-testid={`systemic-rank-row-${globalRank}`}
                   className="p-3 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-slate-700 transition-all space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -395,7 +566,7 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
                     </button>
                     <button
                       type="button"
-                      disabled={simulatingId === entry.node_id}
+                      disabled={simulatingId !== null}
                       onClick={() => handleSimulateClick(entry.node_id)}
                       className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-950/80 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-700/80 text-[11px] font-semibold transition-colors disabled:opacity-50"
                     >
@@ -413,10 +584,12 @@ export const SystemicRiskDrawer: React.FC<SystemicRiskDrawerProps> = ({
         <div className="p-3 border-t border-slate-800 bg-slate-950/80 text-[10px] text-slate-400 flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <BarChart3 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span>預設按外溢 VAaR 排序 (終端匯點外溢=$0B)，已隔離內部部門與集團非半導體營收</span>
+            <span>
+              預設按外溢 VAaR 排序 ({marginBasis === 'ttm' ? '4Q TTM' : '3Y-4Y 跨景氣均值'})，已隔離內部部門與非半導體營收
+            </span>
           </span>
           <span className="font-mono text-slate-500 shrink-0">
-            顯示 {filteredRankings.length}/{rankings.length}
+            顯示 {filteredRankings.length}/{activeRankings.length}
           </span>
         </div>
       </div>

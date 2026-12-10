@@ -1,65 +1,125 @@
-# 全球半導體與科技硬體供應鏈全景圖譜 (Tech Supply Chain Atlas)
+# Tech Supply Chain Atlas 系統架構設計文件
 
-## 1. 專案願景與客群定位
-專案旨在為**初學者**、**求職者**與**投資人**建立一個具備計量經濟學深度與嚴格產業邏輯的「全球科技硬體與半導體供應鏈全景互動圖譜」。
+## 1. 系統總覽與設計原則
 
-- **初學者**：透過視覺化力導向圖（Force-directed Graph）與 8 大層級橫切面，直觀理解一顆晶片如何從沙子（SiO2）演變為終端 AI 伺服器與智慧手機。
-- **求職者**：掌握全球半導體分工拓撲圖、各環節代表性企業（Tier 1/2）、關鍵技術壁壘與核心職缺分布。
-- **投資人**：透視供應鏈上下游營收曝險（Revenue Exposure）、單一供貨脆弱度（Single-source Bottlenecks）、地緣政治管制衝擊（Export Controls & Sanctions）與替代彈性指標。
+**Tech Supply Chain Atlas** 是一套以**單一真相財報庫 (Single Source of Truth)** 與 **共單調 Ghosh 計量衝擊引擎**為核心的全球半導體與科技硬體供應鏈互動分析平台，服務三類核心使用者：
 
----
-
-## 2. 系統架構設計
-
-```
-+-----------------------------------------------------------+
-|               前端互動層 (Frontend - React + Vite)         |
-|  - 3D/2D 力導向圖形視圖 (GraphView: @antv/g6 或 React Flow)|
-|  - 八大層級導航過濾器 (LayerNav: L1 到 L8)                  |
-|  - 節點深度洞察側邊欄 (DetailPanel: 財務/計量/依賴指標)   |
-|  - 斷鏈衝擊模擬器 (Shock Propagation Simulator)           |
-+-----------------------------------------------------------+
-                             |
-                    REST / JSON-RPC
-                             v
-+-----------------------------------------------------------+
-|              後端分析引擎 (Backend - FastAPI / Python)     |
-|  - 圖形拓撲分析 (NetworkX / Centrality / PageRank)        |
-|  - 投入產出衝擊傳導 (Leontief Inverse Shock Model)        |
-|  - 地緣政治篩選引擎 (Sanctions & Export Control Filter)   |
-|  - 資料快取與面板資料彙總                                 |
-+-----------------------------------------------------------+
-                             |
-                    SQLAlchemy / asyncpg
-                             v
-+-----------------------------------------------------------+
-|           資料持久層 (Database - PostgreSQL / SQLite)     |
-|  - Layers / Subsectors: 產業分類學主檔                    |
-|  - Companies: 財務與基本面數據                             |
-|  - Nodes: 圖譜實體節點 (公司/產品/原料/技術)             |
-|  - Edges: 有向加權依賴邊 (權重/交期/替代彈性/營收曝險)    |
-|  - Geopolitical_Restrictions: 制裁與技術清單標籤          |
-+-----------------------------------------------------------+
-```
+- **初學者**：透過 8 站互動式故事導覽 (`BeginnerTour`) 與可切換之物理供給拓撲視角，理解晶片從矽砂、EUV 光罩基板、ABF 膜到 AI 資料中心機櫃的完整鏈路。
+- **求職者**：橫跨 4 大理工科系與 4 大經濟/商管/外語/法律學門的招募對照 (`CareerBar`)、層級職缺天梯與企業專屬職務方向。
+- **投資人與研究員**：透過 HHI 市場集中度、3Y–4Y 年度財報趨勢圖、分離式地緣政治濾鏡（實體清單 / 出口管制 / CHIPS 法案受惠）、359 條邊質化產業註記，以及 TTM / 跨景氣雙口徑斷鏈模擬器 (`ShockModal`) 與全網系統性風險榜 (`SystemicRiskDrawer`) 進行量化研究。
 
 ---
 
-## 3. 目錄結構綱要
+## 2. 系統分層架構
 
-- `backend/`
-  - `app/api/v1/`: API 路由與端點
-  - `app/core/`: 系統設定與資料庫連線
-  - `app/models/`: SQLAlchemy ORM 模型
-  - `app/schemas/`: Pydantic 輸入輸出資料校驗
-  - `migrations/`: 資料庫 DDL 與升級遷移腳本 (`schema.sql`)
-- `frontend/`
-  - `src/components/GraphView/`: 圖譜視覺化畫布
-  - `src/components/LayerNav/`: 8 大層級階梯式導航器
-  - `src/components/DetailPanel/`: 節點詳細資訊、上游依賴者與下游客戶名單
-  - `src/types/`: TypeScript 型別定義
-- `data/`
-  - `taxonomy/8_layers_definition.json`: 八大層級與次產業標準規範（正交無遺漏 MECE 原則）
-  - `seed/`: 初始節點與依賴關係種子資料集
-- `docs/`
-  - `ARCHITECTURE.md`: 技術與系統設計架構
-  - `ECONOMETRIC_FRAMEWORK.md`: 計量分析與衝擊傳導數學模型規範
+```
++-----------------------------------------------------------------------------+
+|            前端互動層 (Frontend - React 18 + TypeScript + Vite 5)           |
+|  - React Flow v12 (@xyflow/react) 動態分層拓撲畫布 (AtlasGraph)              |
+|    * 雙向 Sugiyama 重心法 (3 趟 L→R / R→L 跨欄掃描, graphLayout.ts)          |
+|    * 產業分類序 (L1→L8) ↔ 物理供給拓撲序 (L1→L2→L3→L5→L4→L6→L7→L8) 切換     |
+|    * 4 向分流 Handle + 同欄繞弧 AtlasFlowEdge + O(deg) 零重建 HoverStore    |
+|  - 可收合 8 層 / 48 MECE 次產業手風琴側邊欄 (LayerNav: w-80 ↔ w-12 窄條)     |
+|  - 節點深度洞察抽屜 (DetailPanel: 3Y-4Y SVG 趨勢圖 + 邊 qualitative_notes)   |
+|  - React.lazy 延遲載入：ShockModal + SystemicRiskDrawer (含用戶端參數快取)   |
+|  - 全域 Ctrl+K 鍵盤搜尋列 + 投資人/求職/初學者零衝突模式控制 (App.tsx)       |
++-----------------------------------------------------------------------------+
+                                      |
+              HTTP REST / JSON + ETag / If-None-Match (304)
+                                      v
++-----------------------------------------------------------------------------+
+|            後端分析引擎 (Backend - FastAPI + Uvicorn + Python 3.11)          |
+|  - main.py: REST API 路由、CORS 白名單 (ALLOWED_ORIGINS)、500 異常遮罩、     |
+|             執行緒安全 LRU 回應快取 (兩層主檔指紋，排除稽核日誌) 與 ETag     |
+|  - app/core/simulation.py: 稀疏傳導矩陣 (scipy.sparse / numpy)、             |
+|             O(V+E) Kahn DAG Ghosh 乘數預計算、活躍波前修剪之雙緩衝 Pareto    |
+|             共單調傳導引擎、5 通道 DIO 耗盡與 Own/Spillover VAaR/OPaR        |
+|  - scripts/fetch_financials.py: yfinance 4Q GAAP TTM + 3Y-4Y 面板 ETL        |
+|  - init_db.py: 離線確定性資料庫重建器 (讀取 PG 相容 schema.sql 轉匯 SQLite)  |
++-----------------------------------------------------------------------------+
+                                      |
+          Python stdlib sqlite3 (PRAGMA foreign_keys=ON, journal_mode=WAL)
+                                      v
++-----------------------------------------------------------------------------+
+|          資料持久層 (backend/atlas.db — PostgreSQL 相容 DDL 結構)            |
+|  - layers (8) / subsectors (48): 8 大正交層級與 MECE 次產業 HHI / 動態營益率 |
+|  - companies (101): 4Q GAAP TTM、部門覆寫、跨週期均值、範疇隔離與地緣標籤    |
+|  - company_financial_history (393): 3Y-4Y 年度歷史財報面板                   |
+|  - nodes (101): 圖譜實體節點 (1-to-1 外鍵連結至 companies 與 subsectors)     |
+|  - edges (359): 正規化有向依賴邊 (5 大 flow_channel、曝險守恆、質化註記)     |
+|  - geopolitical_restrictions / shock_simulation_logs: 管制與模擬稽核日誌     |
++-----------------------------------------------------------------------------+
+```
+
+---
+
+## 3. 實際程式碼目錄結構
+
+```text
+Tech_Supply_Chain_Atlas/
+├── .github/workflows/ci.yml        # GitHub Actions CI (Python 3.11 後端 + Node 20 前端)
+├── run_dev.bat / run_dev.ps1       # Windows 一鍵本地雙服務啟動腳本 (backend/.venv + Vite)
+├── data/
+│   ├── taxonomy/
+│   │   └── 8_layers_definition.json   # 8 大層級與 48 個 MECE 次產業定義與卡脖子瓶頸
+│   └── seed/
+│       ├── sample_nodes.json          # 101 家企業節點 (雙語名稱、替代彈性、市佔、招募科系)
+│       ├── sample_edges.json          # 359 條正規化有向邊 (flow_channel、權重、交期、質化註記)
+│       └── financials_snapshot.json   # 101 家 4Q GAAP TTM + 393 筆多年期歷史面板確定性快照
+├── backend/
+│   ├── main.py                        # FastAPI 應用程式入口、快取/ETag、CORS 與 REST 端點
+│   ├── init_db.py                     # 離線確定性 SQLite 建庫與外鍵/守恆自我驗證腳本
+│   ├── test_atlas.py                  # 後端單元、計量回歸與 ASGI TestClient 暫存庫隔離測試
+│   ├── requirements.txt               # 精簡後端依賴清單 (fastapi, scipy, numpy, yfinance, httpx 等)
+│   ├── migrations/schema.sql          # PostgreSQL / SQLite 相容 DDL 結構定義
+│   ├── app/core/simulation.py         # 共單調 Ghosh 衝擊模擬與系統性風險排行引擎
+│   └── scripts/fetch_financials.py    # 自動化 yfinance 4Q GAAP TTM 與 3Y-4Y 面板擷取 ETL
+├── frontend/
+│   ├── package.json / vite.config.ts  # Vite 5 + React 18 + Tailwind + Vitest 2 設定
+│   └── src/
+│       ├── App.tsx                    # 全域狀態、Ctrl+K 搜尋、模式防衝突與 React.lazy 掛載
+│       ├── types/atlas.ts             # TypeScript API/領域強型別契約
+│       ├── utils/
+│       │   ├── formatters.ts          # 雙語名稱解析與 DOJ/FTC HHI 視覺分級
+│       │   └── graphLayout.ts         # 雙向 Sugiyama 重心法與分類序/拓撲序排版引擎
+│       ├── data/
+│       │   ├── investorData.ts        # SSOT 財務解析器與分離式投資人濾鏡邏輯
+│       │   ├── careerData.ts          # 8 跨領域學門與 8 層級求職天梯資料
+│       │   └── beginnerSteps.ts       # 8 站初學者導覽劇本與代表瓶頸節點
+│       ├── components/
+│       │   ├── GraphView/AtlasGraph.tsx
+│       │   ├── LayerNav/LayerNav.tsx
+│       │   ├── DetailPanel/DetailPanel.tsx
+│       │   ├── ShockModal/ShockModal.tsx
+│       │   ├── SystemicRiskDrawer/SystemicRiskDrawer.tsx
+│       │   ├── InvestorNav/InvestorBar.tsx
+│       │   ├── CareerNav/CareerBar.tsx
+│       │   └── BeginnerTour/BeginnerTour.tsx
+│       └── __tests__/                 # Vitest 前端純函式、種子節點一致性與排版單元測試
+└── docs/
+    ├── ARCHITECTURE.md
+    └── ECONOMETRIC_FRAMEWORK.md
+```
+
+---
+
+## 4. 核心 REST API 端點規格
+
+| Method & Path | 快取 / ETag | 說明 |
+| :--- | :---: | :--- |
+| `GET /api/v1/health` | 無 | 主動探測 SQLite (`SELECT 1` + 即時節點/邊計數)，資料庫異常回傳 `503` |
+| `GET /api/v1/layers` | 記憶體快取 + `ETag` (`304`) | 8 大層級與巢狀 48 次產業（安全處理 `subsector_id IS NULL`） |
+| `GET /api/v1/subsectors?layer_id=1..8` | 記憶體快取 + `ETag` (`304`) | MECE 次產業 HHI、動態同業平均營益率與瓶頸清單（PG 相容 `GROUP BY s.subsector_id, l.layer_id`） |
+| `GET /api/v1/graph` | 記憶體快取 + `ETag` (`304`) | 全圖 101 節點（含 SSOT 財務畫像）+ 359 依賴邊（含 `flow_channel` 與 `qualitative_notes`） |
+| `GET /api/v1/nodes/{node_id}` | `Cache-Control` | 單一節點完整資料 + `company_financial_history` 3Y–4Y 歷史面板（不存在回傳 `404`） |
+| `POST /api/v1/simulate/shock` | 無（寫入稽核日誌） | 單點斷鏈衝擊模擬（支援 `shock_pct`, `duration_days`, `max_depth`, `margin_basis`） |
+| `GET /api/v1/simulate/systemic-risk` | 記憶體快取 + `ETag` (`304`) | 101 家企業全網系統性外溢 VAaR 排行榜（支援 `shock_pct`, `duration_days`, `max_depth`, `margin_basis`） |
+
+---
+
+## 5. 效能、安全與測試隔離設計
+
+1. **後端計算與快取最佳化**：`build_transmission_context` 單次預計算稀疏矩陣 $T$、Ghosh 乘數向量與同次產業競爭群組；`simulate_supply_shock` 採活躍波前修剪；所有讀取密集型端點透過兩層主檔指紋（快路徑零查詢 `DB+WAL stat`，異動時重算不含 `shock_simulation_logs` 之主檔雜湊，避免單次斷鏈模擬擊穿快取）執行執行緒安全 LRU 快取並支援 HTTP `If-None-Match` → `304 Not Modified`。
+2. **前端零重建懸停與延遲載入**：滑鼠懸停採 `GraphHoverStore` + `useSyncExternalStore` 與 CSS 容器屬性控制，僅更新懸停節點與直接鄰居/關聯邊；`ShockModal` 與 `SystemicRiskDrawer` 採 `React.lazy` 獨立分塊載入。
+3. **安全防護**：CORS 遵循 `ALLOWED_ORIGINS` 白名單（絕不對 `*` 開啟 `allow_credentials=True`）；所有 HTTP 500 異常均於伺服器端以 `logger.exception` 記錄並對外遮罩內部堆疊。
+4. **測試資料庫嚴格隔離**：`backend/test_atlas.py` 透過 `fastapi.testclient.TestClient` 與 `tempfile` 暫存庫副本執行全套 ASGI HTTP 與重建測試，絕不改寫或污染線上 `backend/atlas.db`。

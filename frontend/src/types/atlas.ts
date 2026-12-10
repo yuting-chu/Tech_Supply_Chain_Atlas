@@ -2,7 +2,15 @@ export type LayerCode = 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'L6' | 'L7' | 'L8';
 
 export type ViewMode = 'EXPLORE' | 'BEGINNER_TOUR' | 'CAREER_NAVIGATOR' | 'INVESTOR';
 
-export type InvestorFilter = 'ALL' | 'HIGH_MARGIN' | 'CUSTOMER_CONCENTRATION' | 'GEOPOLITICAL_RISK';
+export type InvestorFilter =
+  | 'ALL'
+  | 'HIGH_MARGIN'
+  | 'CUSTOMER_CONCENTRATION'
+  | 'ENTITY_LIST'
+  | 'EXPORT_CONTROLLED'
+  | 'CHIPS_ACT_BENEFICIARY';
+
+export type LayoutOrder = 'INDUSTRY' | 'TOPOLOGY';
 
 export type MoatTier = 'WIDE_MOAT' | 'NARROW_MOAT' | 'NO_MOAT';
 export type GeopoliticalStatus = 'CLEAN' | 'EXPORT_CONTROLLED' | 'ENTITY_LIST' | 'CHIPS_ACT_BENEFICIARY';
@@ -164,8 +172,31 @@ export interface AffectedNode {
   metadata?: Record<string, any>;
 }
 
+export interface TriggerNodeSummary {
+  node_id: string;
+  node_type?: NodeType;
+  name_zh: string;
+  name_en: string;
+  short_en?: string;
+  layer_id: number;
+  subsector_id?: number | null;
+  ticker?: string | null;
+  headquarters_country?: string | null;
+  entity_scope?: EntityScope;
+  segment_revenue_ratio?: number;
+  elasticity_score?: number | null;
+  global_market_share_pct?: number | null;
+  annual_revenue_usd_bil?: number | null;
+  market_cap_usd_bil?: number | null;
+  gross_margin_pct?: number;
+  operating_margin_pct?: number;
+  inventory_days?: number | null;
+  is_idm?: boolean;
+  metadata?: Record<string, any>;
+}
+
 export interface ShockSimulationResponse {
-  trigger_node: Record<string, any>;
+  trigger_node: TriggerNodeSummary;
   shock_magnitude_pct: number;
   duration_days: number;
   margin_basis?: MarginBasis;

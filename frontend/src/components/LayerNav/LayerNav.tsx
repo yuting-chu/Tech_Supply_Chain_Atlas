@@ -11,6 +11,8 @@ import {
   Filter,
   X,
   ChevronsUpDown,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 
 export { getHHIBadgeStyle };
@@ -22,6 +24,8 @@ interface LayerNavProps {
   onToggleLayer: (layerId: number) => void;
   onSelectAll: () => void;
   onSelectSubsector: (subsector: Subsector | null) => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 const LAYER_COLORS: Record<string, string> = {
@@ -42,8 +46,20 @@ export const LayerNav: React.FC<LayerNavProps> = ({
   onToggleLayer,
   onSelectAll,
   onSelectSubsector,
+  isCollapsed: controlledCollapsed,
+  onToggleCollapse,
 }) => {
+  const [internalCollapsed, setInternalCollapsed] = useState(false);
   const [expandedLayers, setExpandedLayers] = useState<number[]>([2, 5]);
+
+  const isCollapsed = controlledCollapsed ?? internalCollapsed;
+  const handleToggleCollapse = () => {
+    if (onToggleCollapse) {
+      onToggleCollapse();
+    } else {
+      setInternalCollapsed((prev) => !prev);
+    }
+  };
 
   const totalSubsectors = useMemo(
     () => layers.reduce((acc, l) => acc + (l.subsectors?.length || 0), 0),
@@ -76,11 +92,77 @@ export const LayerNav: React.FC<LayerNavProps> = ({
     }
   };
 
+  // 收合態：極簡垂直快速導覽條，釋放約 272px~320px 畫布寬度
+  if (isCollapsed) {
+    return (
+      <aside
+        data-testid="layer-nav"
+        data-collapsed="true"
+        className="w-12 bg-slate-900 border-r border-slate-800 flex flex-col items-center py-2.5 gap-2 h-full select-none shrink-0 z-20 transition-all"
+      >
+        <button
+          type="button"
+          data-testid="layer-nav-toggle"
+          onClick={handleToggleCollapse}
+          title="展開 8 大層級與 MECE 次產業側邊欄"
+          aria-label="展開層級側邊欄"
+          className="p-2 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white border border-slate-700 transition-colors"
+        >
+          <PanelLeftOpen className="w-4 h-4" />
+        </button>
+
+        <div className="w-6 h-px bg-slate-800 my-0.5" />
+
+        <div className="flex-1 flex flex-col items-center gap-1.5 overflow-y-auto py-1">
+          {layers.map((layer) => {
+            const isSelected = selectedLayers.includes(layer.layer_id);
+            const color = LAYER_COLORS[layer.code] || '#94A3B8';
+            return (
+              <button
+                key={layer.layer_id}
+                type="button"
+                onClick={() => onToggleLayer(layer.layer_id)}
+                title={`${layer.code} ${layer.name_zh} (${layer.node_count ?? 0}家) — 點擊切換顯示`}
+                className={`w-8 h-8 rounded-lg font-mono text-[10px] font-bold border flex flex-col items-center justify-center transition-all ${
+                  isSelected
+                    ? 'bg-slate-800 text-slate-100 shadow-sm'
+                    : 'bg-slate-950/60 text-slate-500 border-slate-800 opacity-50 hover:opacity-85'
+                }`}
+                style={{
+                  borderColor: isSelected ? `${color}99` : undefined,
+                }}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full mb-0.5"
+                  style={{ backgroundColor: color }}
+                />
+                <span>{layer.code}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={onSelectAll}
+          title={selectedLayers.length === layers.length ? '清空所有層級' : '全選 8 大層級'}
+          className="text-[9px] font-mono px-1.5 py-1 rounded bg-indigo-950/70 text-indigo-300 border border-indigo-800/70 hover:bg-indigo-900/70"
+        >
+          {selectedLayers.length === layers.length ? '清' : '全'}
+        </button>
+      </aside>
+    );
+  }
+
   return (
-    <aside className="w-80 bg-slate-900 border-r border-slate-800 flex flex-col h-full select-none shrink-0 z-20">
-      {/* 標題與全部切換 */}
+    <aside
+      data-testid="layer-nav"
+      data-collapsed="false"
+      className="w-80 bg-slate-900 border-r border-slate-800 flex flex-col h-full select-none shrink-0 z-20 transition-all"
+    >
+      {/* 標題與全部切換 + 收合按鈕 */}
       <div className="p-3.5 border-b border-slate-800 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-2 min-w-0">
             <Layers className="w-4 h-4 text-indigo-400 shrink-0" />
             <div className="min-w-0">
@@ -92,6 +174,7 @@ export const LayerNav: React.FC<LayerNavProps> = ({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
+              type="button"
               onClick={toggleExpandAll}
               title={allExpanded ? '收合所有次產業' : '展開所有次產業'}
               className="text-[10px] text-slate-300 hover:text-white px-1.5 py-1 rounded bg-slate-800 border border-slate-700 flex items-center gap-0.5"
@@ -100,10 +183,21 @@ export const LayerNav: React.FC<LayerNavProps> = ({
               {allExpanded ? '收合' : '展開'}
             </button>
             <button
+              type="button"
               onClick={onSelectAll}
               className="text-[10px] text-indigo-300 hover:text-indigo-200 font-medium px-2 py-1 rounded bg-indigo-950/60 border border-indigo-800/60"
             >
               {selectedLayers.length === layers.length ? '清空' : '全選'}
+            </button>
+            <button
+              type="button"
+              data-testid="layer-nav-toggle"
+              onClick={handleToggleCollapse}
+              title="收合側邊欄以釋放更多畫布空間"
+              aria-label="收合層級側邊欄"
+              className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-100 border border-slate-700 transition-colors"
+            >
+              <PanelLeftClose className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -125,6 +219,7 @@ export const LayerNav: React.FC<LayerNavProps> = ({
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => onSelectSubsector(null)}
                 className="p-1 rounded hover:bg-cyan-900/60 text-cyan-300"
                 title="清除次產業篩選"

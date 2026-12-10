@@ -1,6 +1,6 @@
 """
 資料庫初始化與種子資料匯入腳本 (Database Initializer & Seed Loader)
-支援 SQLite 本地零配置運行與 PostgreSQL 生產環境
+支援 SQLite 本地零配置運行 (由 PostgreSQL 相容 DDL schema.sql 自動轉換匯入)
 確保離線可重現匯入 data/seed/financials_snapshot.json (含 4Q GAAP TTM、部門利潤率隔離、3Y-4Y 歷史面板與動態次產業平均營益率)，
 並啟用外鍵與 WAL 保護。
 """
@@ -9,6 +9,7 @@ import json
 import re
 import sqlite3
 from pathlib import Path
+from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "backend" / "atlas.db"
@@ -27,13 +28,14 @@ def _connect_sqlite(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
-def init_database():
-    print(f"[+] Initializing database at: {DB_PATH}")
+def init_database(db_path: Optional[Path] = None):
+    target_db = Path(db_path) if db_path is not None else DB_PATH
+    print(f"[+] Initializing database at: {target_db}")
 
     # 確保資料庫全新重構，杜絕歷史殘留髒資料 (Clean Re-initialization)
     reusing_existing_file = False
     for suffix in ("", "-wal", "-shm"):
-        p = Path(str(DB_PATH) + suffix)
+        p = Path(str(target_db) + suffix)
         if p.exists():
             try:
                 p.unlink()
@@ -53,7 +55,7 @@ def init_database():
     ).replace("JSONB", "TEXT")
     schema_sql_sqlite = re.sub(r"NUMERIC\(\d+,\s*\d+\)", "REAL", schema_sql_sqlite)
 
-    conn = _connect_sqlite(DB_PATH)
+    conn = _connect_sqlite(target_db)
     try:
         cursor = conn.cursor()
         # 若檔案遭外部連線占用且存在舊版表結構，先依外鍵安全順序重建表結構以確保新欄位生效
@@ -154,6 +156,7 @@ def init_database():
             nodes = json.load(f)
 
         history_rows_inserted = 0
+        companies_linked = 0
         for n in nodes:
             nid = n["node_id"]
             cursor.execute("SELECT subsector_id FROM subsectors WHERE code = ?", (n["subsector_code"],))
@@ -243,6 +246,7 @@ def init_database():
                     ),
                 )
                 company_id = cursor.lastrowid
+                companies_linked += 1
 
                 # 寫入 3Y-4Y 年度財報歷史面板 (company_financial_history)
                 for h in fin.get("history") or []:
@@ -305,7 +309,7 @@ def init_database():
 
         conn.commit()
         print(
-            f"[+] Imported {len(nodes)} nodes, linked {len(nodes)} scope-isolated company records, "
+            f"[+] Imported {len(nodes)} nodes, linked {companies_linked} scope-isolated company records, "
             f"and inserted {history_rows_inserted} multi-year history panel rows."
         )
 

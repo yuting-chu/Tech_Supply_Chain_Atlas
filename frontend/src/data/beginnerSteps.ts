@@ -14,23 +14,23 @@ export const BEGINNER_STEPS: BeginnerStep[] = [
   {
     step: 1,
     layerId: 1,
-    title: "第一步：材料篇 —— 沙子到極致純淨的畫布",
+    title: "第一步：材料篇 —— 沙子到極致純淨的畫布與隱形壟斷膜",
     subtitle: "L1 上游基礎材料與特種化學品",
-    analogy: "如果晶片是一幅精密油畫，矽晶圓就是世界最頂級的空白畫布；光阻劑則是對光極端敏感的神奇感光底片。",
-    description: "半導體的起點是隨處可見的石英砂（二氧化矽），但要將其精煉到 99.999999999% (11個9) 的純度，拉製成單晶矽晶棒並切磨拋光成 12 吋晶圓。稍有幾奈米的雜質或翹曲，整張畫布就宣告報廢。",
-    whyItMatters: "日本少數企業（如信越、勝高、JSR、Stella）控制了全球絕大部分的高純矽晶圓與高階光阻劑，是整個數位世界最源頭的物理基石。",
-    featuredNodeIds: ["COMP_SHIN_ETSU", "COMP_SUMCO", "COMP_JSR", "COMP_STELLA_CHEMIFA"],
+    analogy: "如果晶片是一幅精密油畫，矽晶圓就是世界最頂級的空白畫布；光阻劑與 EUV 光罩基板是對光極端敏感的底片母版；ABF 增層膜則是撐起高階載板的絕緣骨架。",
+    description: "半導體的起點是隨處可見的石英砂（二氧化矽），精煉到 99.999999999% (11個9) 純度並切磨為 12 吋晶圓。除了矽晶圓與光阻外，日本豪雅 (Hoya) 壟斷了全球 EUV 極紫外光罩基板 (Mask Blanks)，而原本做調味料起家的味之素 (Ajinomoto) 則靠 ABF 絕緣增層膜掌握了全球 95% 以上高階 CPU/GPU 載板命脈。",
+    whyItMatters: "日本少數隱形冠軍（信越、勝高、豪雅 Hoya、味之素 Ajinomoto、JSR、Stella）在極小單價材料上握有接近 100% 的剛性壟斷，任何一項斷供都會讓整座先進晶圓廠或封裝線全面停擺。",
+    featuredNodeIds: ["COMP_SHIN_ETSU", "COMP_HOYA", "COMP_AJINOMOTO", "COMP_JSR", "COMP_STELLA_CHEMIFA"],
     iconName: "Mountain"
   },
   {
     step: 2,
     layerId: 2,
-    title: "第二步：設備篇 —— 人類製造極限的微觀雕刻刀",
+    title: "第二步：設備篇 —— 人類製造極限的微觀雕刻刀與量測眼",
     subtitle: "L2 製造設備、光學次系統與量測",
-    analogy: "如同在月球上用高能量雷射筆瞄準地球上一枚硬幣，以光速在數公分見方的矽晶圓上刻出數百億條只有頭髮萬分之一細的電路。",
-    description: "為了在晶圓上畫出只有幾奈米寬的電路，必須仰賴 EUV（極紫外線微影機）。全球只有荷蘭 ASML 能造出這種機器，每台重達 180 噸、由數十萬個零件組成，內部搭載德國蔡司（Zeiss）最極致的反射鏡片與日本 Lasertec 的光罩缺陷檢查機。",
-    whyItMatters: "這是物理學與工程學的極致，沒有這把「物理母機」，全世界任何頂尖晶圓廠都無法推進摩爾定律。",
-    featuredNodeIds: ["COMP_ASML", "COMP_CARL_ZEISS", "COMP_LASERTEC", "COMP_APPLIED_MATERIALS"],
+    analogy: "如同在月球上用高能量雷射筆瞄準地球上一枚硬幣，以光速在數公分見方的矽晶圓上刻出數百億條只有頭髮萬分之一細的電路，再由極速測試機逐顆驗收。",
+    description: "為了在晶圓上畫出幾奈米寬的電路，必須仰賴荷蘭 ASML 獨家製造的 EUV 極紫外微影機，內部搭載德國蔡司 (Zeiss) 的超精密反射鏡與通快 (TRUMPF) 的高功率驅動雷射，搭配日本 Lasertec 光罩缺陷檢測機，最後由愛德萬測試 (Advantest) 等 ATE 機台把關每顆 AI 晶片出廠良率。",
+    whyItMatters: "這是物理學與精密工程的極限，ASML、Zeiss、TRUMPF、Lasertec 與 Advantest 構成了先進製程不可逾越的硬體母機護城河。",
+    featuredNodeIds: ["COMP_ASML", "COMP_CARL_ZEISS", "COMP_LASERTEC", "COMP_ADVANTEST", "COMP_APPLIED_MATERIALS"],
     iconName: "Wrench"
   },
   {
@@ -62,7 +62,7 @@ export const BEGINNER_STEPS: BeginnerStep[] = [
     subtitle: "L5 晶圓代工與製造 (Foundry & IDM)",
     analogy: "把前一步的數位藍圖轉化為矽基實體，在比手術室乾淨百萬倍的無塵室中，數千道繁複工序日夜不停層層堆疊微觀奇蹟。",
     description: "以台積電（TSMC）為首的代工巨頭，投入數百億美元資本支出建造超大型晶圓廠（GigaFab），將第一步的晶圓、第二步的設備與第四步的設計結合，在 12 吋矽片上進行數千道光刻、蝕刻、離子植入與拋光，良率高達 80%~90%。",
-    whyItMatters: "台積電在全球先進製程市佔高達 85%~90%，是全球科技產業鏈最核心的樞紐單點。",
+    whyItMatters: "台積電在全球先進製程市佔高達 85%~90%，在系統性外溢 VAaR 排行中穩居全球第 1 名，是科技產業鏈最核心的樞紐單點。",
     featuredNodeIds: ["COMP_TSMC", "COMP_SAMSUNG_FOUNDRY", "COMP_INTEL", "COMP_UMC"],
     iconName: "Factory"
   },
@@ -83,9 +83,9 @@ export const BEGINNER_STEPS: BeginnerStep[] = [
     title: "第七步：次系統篇 —— 讓巨獸呼吸的記憶體、散熱與電源",
     subtitle: "L7 關鍵零組件、被動元件與散熱次系統",
     analogy: "晶片大腦再強，也需要超高帶寬的記憶體做「即時記憶庫」、超大功率電源做「心臟」，以及精密液冷系統給它「退燒散熱」。",
-    description: "AI 伺服器運算時發熱量極大，單櫃功耗高達 100kW 以上，需要 SK海力士的 HBM 高頻寬記憶體、台達電的鈦金級大功率電源、奇鋐與雙鴻的水冷板，以及川湖製造的專利重載滑軌將伺服器抽屜精準滑入機櫃中。",
-    whyItMatters: "這些隱形冠軍掌控了讓 AI 晶片能真正通電運行的物理子系統，缺任何一個零件整台機器都無法開機。",
-    featuredNodeIds: ["COMP_SK_HYNIX", "COMP_DELTA_ELEC", "COMP_CCI", "COMP_KING_SLIDE"],
+    description: "AI 伺服器運算時發熱量極大，單櫃功耗高達 100kW 以上，需要 SK 海力士與三星記憶體 (Samsung Memory) 的 HBM/DRAM 高頻寬記憶體、台達電的鈦金級大功率電源、奇鋐與雙鴻的水冷板，以及川湖製造的專利重載滑軌將伺服器抽屜精準滑入機櫃中。",
+    whyItMatters: "記憶體三巨頭與散熱、電源隱形冠軍掌控了讓 AI 晶片能真正通電運行的物理子系統，缺任何一個零件整台機器都無法開機。",
+    featuredNodeIds: ["COMP_SK_HYNIX", "COMP_SAMSUNG_MEMORY", "COMP_DELTA_ELEC", "COMP_CCI", "COMP_KING_SLIDE"],
     iconName: "Thermometer"
   },
   {

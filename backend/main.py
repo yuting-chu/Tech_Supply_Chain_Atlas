@@ -3,19 +3,53 @@ FastAPI 主應用程式入口 (Backend Main Entrypoint)
 全球科技硬體與半導體供應鏈全景圖譜分析 API (Single Source of Truth + Channel-Aware Comonotonic Ghosh Engine)
 """
 
+from collections import OrderedDict
+import hashlib
 import json
+import logging
+import os
 import sqlite3
+import threading
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.core.simulation import calculate_systemic_risk_index, simulate_supply_shock
 
+logger = logging.getLogger(__name__)
+
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "atlas.db"
+
+DEFAULT_ALLOWED_ORIGINS: List[str] = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+
+def parse_cors_config(raw_origins: Optional[str] = None) -> Tuple[List[str], bool]:
+    """
+    解析 CORS 允許來源清單：
+    - 預設僅開放本地開發來源 (3000 / 4173 / 5173) 並啟用 allow_credentials=True
+    - 若環境變數 ALLOWED_ORIGINS 顯式指定 '*'，依法規強制將 allow_credentials 設為 False，絕不違反 Fetch/CORS 規範
+    """
+    raw = os.getenv("ALLOWED_ORIGINS", "") if raw_origins is None else raw_origins
+    origins = [item.strip() for item in raw.split(",") if item.strip()]
+    if not origins:
+        return list(DEFAULT_ALLOWED_ORIGINS), True
+    if "*" in origins:
+        return ["*"], False
+    return origins, True
+
+
+ALLOWED_ORIGINS, ALLOW_CREDENTIALS = parse_cors_config()
 
 app = FastAPI(
     title="Tech Supply Chain Atlas API",
@@ -25,11 +59,181 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=ALLOW_CREDENTIALS,
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["ETag"],
 )
+
+# ==============================================================================
+# Thread-Safe Bounded In-Memory Response Cache (Keyed by Catalog Signature + Params)
+# ==============================================================================
+MAX_CACHE_ENTRIES = 64
+_cache_lock = threading.Lock()
+_response_cache: "OrderedDict[Tuple[Any, ...], Tuple[bytes, str]]" = OrderedDict()
+_last_stat_sig: Optional[Tuple[str, int, int, int, int]] = None
+_last_catalog_sig: Optional[Tuple[Any, ...]] = None
+
+# 參與唯讀端點快取指紋之主檔資料表（刻意排除寫入密集之 shock_simulation_logs，
+# 避免單次 POST /simulate/shock 稽核寫入不必要地擊穿 /graph 與 /systemic-risk 快取）
+_CATALOG_FINGERPRINT_QUERIES: Tuple[Tuple[str, str], ...] = (
+    ("layers", "SELECT * FROM layers ORDER BY layer_id ASC"),
+    ("subsectors", "SELECT * FROM subsectors ORDER BY subsector_id ASC"),
+    ("companies", "SELECT * FROM companies ORDER BY company_id ASC"),
+    ("company_financial_history", "SELECT * FROM company_financial_history ORDER BY history_id ASC"),
+    ("nodes", "SELECT * FROM nodes ORDER BY node_id ASC"),
+    ("edges", "SELECT * FROM edges ORDER BY edge_id ASC"),
+)
+
+
+def clear_api_caches() -> None:
+    """清空 API 記憶體回應快取與主檔指紋狀態（供測試或維護腳本呼叫）"""
+    global _last_stat_sig, _last_catalog_sig
+    with _cache_lock:
+        _response_cache.clear()
+        _last_stat_sig = None
+        _last_catalog_sig = None
+
+
+def _get_db_file_signature() -> Tuple[str, int, int, int, int]:
+    """
+    計算目前 SQLite 資料庫檔案與 WAL 檔案之快速 stat 簽章（零資料庫查詢）。
+    """
+    resolved = str(DB_PATH.resolve())
+    try:
+        st = DB_PATH.stat()
+        db_mtime_ns = st.st_mtime_ns
+        db_size = st.st_size
+    except OSError:
+        db_mtime_ns = 0
+        db_size = 0
+
+    wal_path = Path(f"{DB_PATH}-wal")
+    try:
+        wst = wal_path.stat()
+        wal_mtime_ns = wst.st_mtime_ns
+        wal_size = wst.st_size
+    except OSError:
+        wal_mtime_ns = 0
+        wal_size = 0
+
+    return (resolved, db_mtime_ns, db_size, wal_mtime_ns, wal_size)
+
+
+def _compute_catalog_fingerprint() -> Optional[str]:
+    """
+    計算唯讀主檔表（排除 shock_simulation_logs）之內容 SHA-256 指紋。
+    僅在 DB/WAL stat 簽章變更時觸發，一般快取命中零查詢成本。
+    """
+    if not DB_PATH.exists():
+        return None
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        hasher = hashlib.sha256()
+        for table_name, sql in _CATALOG_FINGERPRINT_QUERIES:
+            hasher.update(table_name.encode("utf-8"))
+            hasher.update(b"\x00")
+            for row in cursor.execute(sql):
+                hasher.update(repr(tuple(row)).encode("utf-8"))
+                hasher.update(b"\n")
+        return hasher.hexdigest()[:24]
+    except Exception:
+        logger.debug("Falling back to file stat cache signature", exc_info=True)
+        return None
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def _get_db_cache_signature() -> Tuple[Any, ...]:
+    """
+    兩層式主檔版本簽章：
+    1. 快速路徑：若 DB/WAL 檔案 stat 未變動，直接回傳記憶體快取之主檔指紋（0 SQLite 查詢）。
+    2. 變更路徑：僅於檔案變動時重算主檔指紋（排除 shock_simulation_logs），使衝擊模擬寫入稽核日誌
+       不會擊穿 /layers、/subsectors、/graph 與 /simulate/systemic-risk 快取，但任何實體資料表異動
+       仍即時失效。
+    """
+    global _last_stat_sig, _last_catalog_sig
+
+    stat_sig = _get_db_file_signature()
+    with _cache_lock:
+        if _last_stat_sig == stat_sig and _last_catalog_sig is not None:
+            return _last_catalog_sig
+
+    catalog_digest = _compute_catalog_fingerprint()
+    if catalog_digest is None:
+        return stat_sig
+
+    catalog_sig: Tuple[Any, ...] = (stat_sig[0], catalog_digest)
+    with _cache_lock:
+        # 避免查詢期間外部併發修改導致 TOCTOU
+        if _get_db_file_signature() == stat_sig:
+            _last_stat_sig = stat_sig
+            _last_catalog_sig = catalog_sig
+    return catalog_sig
+
+
+def _etag_matches(if_none_match: Optional[str], etag: str) -> bool:
+    if not if_none_match:
+        return False
+    target = etag.strip()
+    if target.startswith("W/"):
+        target = target[2:].strip()
+    for candidate in if_none_match.split(","):
+        token = candidate.strip()
+        if token == "*":
+            return True
+        if token.startswith("W/"):
+            token = token[2:].strip()
+        if token == target:
+            return True
+    return False
+
+
+def _cached_json_response(
+    request: Request,
+    namespace: str,
+    params_key: Tuple[Any, ...],
+    producer: Callable[[], Dict[str, Any]],
+    cache_control: str = "public, max-age=60, must-revalidate",
+) -> Response:
+    db_sig = _get_db_cache_signature()
+    full_key = (namespace, db_sig, params_key)
+
+    cached: Optional[Tuple[bytes, str]] = None
+    with _cache_lock:
+        if full_key in _response_cache:
+            _response_cache.move_to_end(full_key)
+            cached = _response_cache[full_key]
+
+    if cached is None:
+        payload = producer()
+        body_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        etag = f'"{hashlib.sha256(body_bytes).hexdigest()[:16]}"'
+        with _cache_lock:
+            _response_cache[full_key] = (body_bytes, etag)
+            _response_cache.move_to_end(full_key)
+            while len(_response_cache) > MAX_CACHE_ENTRIES:
+                _response_cache.popitem(last=False)
+        cached = (body_bytes, etag)
+
+    body_bytes, etag = cached
+    headers = {
+        "ETag": etag,
+        "Cache-Control": cache_control,
+    }
+    if _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+
+    return Response(
+        content=body_bytes,
+        media_type="application/json; charset=utf-8",
+        headers=headers,
+    )
+
 
 # 動態計算次產業平均營業利益率 SQL 子查詢 (優先採非內部隔離實體之部門/合併有效營益率)
 LIVE_SUBSECTOR_MARGIN_SQL = """
@@ -184,17 +388,55 @@ def _build_node_payload(
 
 @app.get("/api/v1/health")
 def health_check():
-    return {"status": "healthy", "service": "Tech Supply Chain Atlas API", "version": "2.0.0"}
+    """主動探測 SQLite 資料庫可用性與即時節點/依賴邊計數"""
+    if not DB_PATH.exists():
+        logger.error("Health check failed: database file not found at %s", DB_PATH)
+        raise HTTPException(status_code=503, detail="資料庫健康探測失敗")
+
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        probe = cursor.execute("SELECT 1").fetchone()
+        if not probe or probe[0] != 1:
+            raise RuntimeError("SELECT 1 probe returned unexpected result")
+        node_count = int(cursor.execute("SELECT count(*) FROM nodes").fetchone()[0])
+        edge_count = int(cursor.execute("SELECT count(*) FROM edges").fetchone()[0])
+    except Exception:
+        logger.exception("Database health probe failed")
+        raise HTTPException(status_code=503, detail="資料庫健康探測失敗")
+    finally:
+        if conn is not None:
+            conn.close()
+
+    return {
+        "status": "healthy",
+        "service": "Tech Supply Chain Atlas API",
+        "version": app.version,
+        "database": {
+            "status": "ok",
+            "nodes": node_count,
+            "edges": edge_count,
+        },
+    }
 
 
-@app.get("/api/v1/layers")
-def get_layers():
-    """取得 8 大正交層級及其巢狀 MECE 次產業 (含 HHI 集中度、動態同業平均營益率、卡脖子瓶頸與節點數)"""
+def _query_layers_payload() -> Dict[str, Any]:
     conn = get_db()
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM layers ORDER BY layer_id ASC")
         layers = [dict(row) for row in cursor.fetchall()]
+
+        cursor.execute(
+            """
+            SELECT layer_id, COUNT(node_id) AS node_count
+            FROM nodes
+            WHERE layer_id IS NOT NULL
+            GROUP BY layer_id
+            """
+        )
+        layer_node_counts = {int(row["layer_id"]): int(row["node_count"]) for row in cursor.fetchall()}
 
         cursor.execute(
             f"""
@@ -221,17 +463,29 @@ def get_layers():
             subs_by_layer.setdefault(sd["layer_id"], []).append(sd)
 
         for layer in layers:
-            layer_subs = subs_by_layer.get(layer["layer_id"], [])
+            lid = int(layer["layer_id"])
+            layer_subs = subs_by_layer.get(lid, [])
             layer["subsectors"] = layer_subs
-            layer["node_count"] = sum(int(s["node_count"]) for s in layer_subs)
+            # 直接由 nodes.layer_id 計數，確保即使有 subsector_id IS NULL 之節點亦不遺漏
+            layer["node_count"] = layer_node_counts.get(lid, 0)
     finally:
         conn.close()
     return {"data": layers}
 
 
-@app.get("/api/v1/subsectors")
-def get_subsectors(layer_id: Optional[int] = Query(None, ge=1, le=8, description="篩選特定層級 (1~8)")):
-    """取得全供應鏈 MECE 次產業 HHI 市場集中度、動態同業平均利潤率與核心卡脖子瓶頸清單"""
+@app.get("/api/v1/layers")
+def get_layers(request: Request):
+    """取得 8 大正交層級及其巢狀 MECE 次產業 (含 HHI 集中度、動態同業平均營益率、卡脖子瓶頸與節點數)"""
+    return _cached_json_response(
+        request=request,
+        namespace="layers",
+        params_key=(),
+        producer=_query_layers_payload,
+        cache_control="public, max-age=60, must-revalidate",
+    )
+
+
+def _query_subsectors_payload(layer_id: Optional[int]) -> Dict[str, Any]:
     conn = get_db()
     try:
         cursor = conn.cursor()
@@ -248,12 +502,14 @@ def get_subsectors(layer_id: Optional[int] = Query(None, ge=1, le=8, description
         """
         if layer_id is not None:
             cursor.execute(
-                base_sql + " WHERE s.layer_id = ? GROUP BY s.subsector_id ORDER BY s.hhi_index DESC, s.subsector_id ASC",
+                base_sql
+                + " WHERE s.layer_id = ? GROUP BY s.subsector_id, l.layer_id ORDER BY s.hhi_index DESC, s.subsector_id ASC",
                 (layer_id,),
             )
         else:
             cursor.execute(
-                base_sql + " GROUP BY s.subsector_id ORDER BY s.layer_id ASC, s.hhi_index DESC, s.subsector_id ASC"
+                base_sql
+                + " GROUP BY s.subsector_id, l.layer_id ORDER BY s.layer_id ASC, s.hhi_index DESC, s.subsector_id ASC"
             )
         subsectors = []
         for row in cursor.fetchall():
@@ -279,9 +535,22 @@ def get_subsectors(layer_id: Optional[int] = Query(None, ge=1, le=8, description
     }
 
 
-@app.get("/api/v1/graph")
-def get_full_graph():
-    """取得圖譜全貌 (全節點含次產業 HHI、動態同業平均營益率與單一真相財務畫像 + 通道分類之正規化依賴邊)"""
+@app.get("/api/v1/subsectors")
+def get_subsectors(
+    request: Request,
+    layer_id: Optional[int] = Query(None, ge=1, le=8, description="篩選特定層級 (1~8)"),
+):
+    """取得全供應鏈 MECE 次產業 HHI 市場集中度、動態同業平均利潤率與核心卡脖子瓶頸清單"""
+    return _cached_json_response(
+        request=request,
+        namespace="subsectors",
+        params_key=(layer_id,),
+        producer=lambda: _query_subsectors_payload(layer_id),
+        cache_control="public, max-age=60, must-revalidate",
+    )
+
+
+def _query_graph_payload() -> Dict[str, Any]:
     conn = get_db()
     try:
         cursor = conn.cursor()
@@ -343,8 +612,20 @@ def get_full_graph():
     }
 
 
+@app.get("/api/v1/graph")
+def get_full_graph(request: Request):
+    """取得圖譜全貌 (全節點含次產業 HHI、動態同業平均營益率與單一真相財務畫像 + 通道分類之正規化依賴邊)"""
+    return _cached_json_response(
+        request=request,
+        namespace="graph",
+        params_key=(),
+        producer=_query_graph_payload,
+        cache_control="public, max-age=60, must-revalidate",
+    )
+
+
 @app.get("/api/v1/nodes/{node_id}")
-def get_node_detail(node_id: str):
+def get_node_detail(node_id: str, response: Response):
     """取得單一節點完整財務畫像 (含 3Y-4Y 歷史面板)、次產業 HHI 與上下游關聯"""
     conn = get_db()
     try:
@@ -395,6 +676,8 @@ def get_node_detail(node_id: str):
             history = [dict(h) for h in cursor.fetchall()]
     finally:
         conn.close()
+
+    response.headers["Cache-Control"] = "public, max-age=60, must-revalidate"
     return {"data": _build_node_payload(row, financial_history=history)}
 
 
@@ -421,16 +704,19 @@ def run_shock_simulation(req: ShockRequest):
             max_depth=req.max_depth,
             duration_days=req.duration_days,
             margin_basis=req.margin_basis,
+            db_path=DB_PATH,
         )
         return {"status": "success", "data": result}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"衝擊模擬運算失敗: {str(e)}")
+    except Exception:
+        logger.exception("Shock simulation failed for trigger_node=%s", req.node_id)
+        raise HTTPException(status_code=500, detail="衝擊模擬運算發生內部錯誤，請稍後再試")
 
 
 @app.get("/api/v1/simulate/systemic-risk")
 def get_systemic_risk_rankings(
+    request: Request,
     shock_pct: float = Query(50.0, ge=1.0, le=100.0, description="基準斷鏈衝擊幅度 (%)"),
     duration_days: int = Query(90, ge=1, le=365, description="斷鏈持續天數 T_shock"),
     max_depth: int = Query(5, ge=1, le=10, description="最大傳導階數"),
@@ -442,15 +728,31 @@ def get_systemic_risk_rankings(
     取得全供應鏈節點之系統性風險脆弱度排行 (預設依外溢附加價值損失 Spillover VAaR 排序)
     """
     try:
-        rankings = calculate_systemic_risk_index(
-            shock_magnitude_pct=shock_pct,
-            duration_days=duration_days,
-            max_depth=max_depth,
-            margin_basis=margin_basis,
+        return _cached_json_response(
+            request=request,
+            namespace="systemic_risk",
+            params_key=(round(float(shock_pct), 4), int(duration_days), int(max_depth), margin_basis),
+            producer=lambda: {
+                "status": "success",
+                "data": calculate_systemic_risk_index(
+                    shock_magnitude_pct=shock_pct,
+                    duration_days=duration_days,
+                    max_depth=max_depth,
+                    margin_basis=margin_basis,
+                    db_path=DB_PATH,
+                ),
+            },
+            cache_control="public, max-age=30, must-revalidate",
         )
-        return {"status": "success", "data": rankings}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"系統性風險評估失敗: {str(e)}")
+    except Exception:
+        logger.exception(
+            "Systemic risk ranking failed (shock_pct=%s, duration_days=%s, max_depth=%s, margin_basis=%s)",
+            shock_pct,
+            duration_days,
+            max_depth,
+            margin_basis,
+        )
+        raise HTTPException(status_code=500, detail="系統性風險評估發生內部錯誤，請稍後再試")
 
 
 if __name__ == "__main__":

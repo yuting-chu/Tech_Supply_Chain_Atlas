@@ -2,8 +2,10 @@ import {
   AtlasNode,
   CapexCyclicality,
   EntityScope,
+  FinancialHistoryRow,
   GeopoliticalStatus,
   HighConcentrationCustomer,
+  InvestorFilter,
   MoatTier,
 } from '../types/atlas';
 
@@ -11,6 +13,8 @@ export interface CompanyFinancialProfile {
   nodeId: string;
   ticker: string;
   exchange?: string | null;
+  headquartersCountry?: string | null;
+  isIdm: boolean;
   annualRevenueUsdBil?: number | null;
   marketCapUsdBil?: number | null;
   grossMarginPct: number;                   // 有效毛利率 (BUSINESS_UNIT 優先採部門毛利率，否則為 4Q GAAP TTM)
@@ -36,13 +40,15 @@ export interface CompanyFinancialProfile {
   dataSource?: string;
   ttmBasis?: string | null;
   fiscalPeriod?: string | null;
+  fetchedAt?: string | null;
   sourceNote?: string | null;
+  history?: FinancialHistoryRow[];
 }
 
 /**
  * 單一真相財務畫像解析器 (Single Source of Truth Resolver)
  * 嚴格由後端 SQLite companies 表 API 回傳之真實財報 (node.financial_profile) 解析，
- * 徹底移除過時前端硬編碼假設，確保全站財務口徑 100% 單一真相與可溯源。
+ * 完整保留 headquarters_country / is_idm / fetched_at / through_the_cycle_* / da_intensity_pct 等所有 SSOT 欄位。
  */
 export function resolveNodeFinancialProfile(node?: AtlasNode | null): CompanyFinancialProfile | null {
   if (!node || !node.financial_profile) return null;
@@ -54,21 +60,23 @@ export function resolveNodeFinancialProfile(node?: AtlasNode | null): CompanyFin
   return {
     nodeId: node.id,
     ticker: fp.ticker || node.metadata?.ticker || 'PRIVATE',
-    exchange: fp.exchange,
-    annualRevenueUsdBil: fp.annual_revenue_usd_bil,
-    marketCapUsdBil: fp.market_cap_usd_bil,
+    exchange: fp.exchange ?? null,
+    headquartersCountry: fp.headquarters_country ?? node.metadata?.country ?? null,
+    isIdm: Boolean(fp.is_idm),
+    annualRevenueUsdBil: fp.annual_revenue_usd_bil ?? null,
+    marketCapUsdBil: fp.market_cap_usd_bil ?? null,
     grossMarginPct: effGm,
     operatingMarginPct: effOm,
     consolidatedGrossMarginPct: fp.gross_margin_pct,
     consolidatedOperatingMarginPct: fp.operating_margin_pct,
-    segmentGrossMarginPct: fp.segment_gross_margin_pct,
-    segmentOperatingMarginPct: fp.segment_operating_margin_pct,
-    throughTheCycleGmPct: fp.through_the_cycle_gm_pct,
-    throughTheCycleOmPct: fp.through_the_cycle_om_pct,
+    segmentGrossMarginPct: fp.segment_gross_margin_pct ?? null,
+    segmentOperatingMarginPct: fp.segment_operating_margin_pct ?? null,
+    throughTheCycleGmPct: fp.through_the_cycle_gm_pct ?? null,
+    throughTheCycleOmPct: fp.through_the_cycle_om_pct ?? null,
     rdIntensityPct: fp.rd_intensity_pct,
-    inventoryDays: fp.inventory_days,
-    capexIntensityPct: fp.capex_intensity_pct,
-    daIntensityPct: fp.da_intensity_pct,
+    inventoryDays: fp.inventory_days ?? null,
+    capexIntensityPct: fp.capex_intensity_pct ?? null,
+    daIntensityPct: fp.da_intensity_pct ?? null,
     moatTier: fp.moat_tier || 'NARROW_MOAT',
     moatType: fp.moat_type || '半導體供應鏈關鍵技術壁壘',
     highConcentrationCustomer: fp.high_concentration_customer || undefined,
@@ -78,8 +86,36 @@ export function resolveNodeFinancialProfile(node?: AtlasNode | null): CompanyFin
     entityScope: fp.entity_scope || 'CONSOLIDATED',
     segmentRevenueRatio: fp.segment_revenue_ratio ?? 1.0,
     dataSource: fp.data_source,
-    ttmBasis: fp.ttm_basis,
-    fiscalPeriod: fp.fiscal_period,
-    sourceNote: fp.source_note,
+    ttmBasis: fp.ttm_basis ?? null,
+    fiscalPeriod: fp.fiscal_period ?? null,
+    fetchedAt: fp.fetched_at ?? null,
+    sourceNote: fp.source_note ?? null,
+    history: fp.history,
   };
+}
+
+/**
+ * 投資人篩選單一判斷邏輯：
+ * 嚴格分離 ENTITY_LIST (實體清單制裁)、EXPORT_CONTROLLED (出口管制) 與 CHIPS_ACT_BENEFICIARY (美國晶片法案受惠)，
+ * 絕不將補貼受惠企業混同為地緣制裁風險。
+ */
+export function matchesInvestorFilter(node: AtlasNode, filter: InvestorFilter): boolean {
+  if (filter === 'ALL') return true;
+  const inv = resolveNodeFinancialProfile(node);
+  if (!inv) return false;
+
+  switch (filter) {
+    case 'HIGH_MARGIN':
+      return inv.grossMarginPct >= 50;
+    case 'CUSTOMER_CONCENTRATION':
+      return Boolean(inv.highConcentrationCustomer);
+    case 'ENTITY_LIST':
+      return inv.geopoliticalStatus === 'ENTITY_LIST';
+    case 'EXPORT_CONTROLLED':
+      return inv.geopoliticalStatus === 'EXPORT_CONTROLLED';
+    case 'CHIPS_ACT_BENEFICIARY':
+      return inv.geopoliticalStatus === 'CHIPS_ACT_BENEFICIARY';
+    default:
+      return true;
+  }
 }

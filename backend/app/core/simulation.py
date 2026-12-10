@@ -88,6 +88,7 @@ class TransmissionContext:
     adj_out: Dict[int, List[Tuple[int, float, int]]]
     incoming_by_target: Dict[int, List[ParsedEdge]]
     outgoing_parsed: Dict[int, List[ParsedEdge]]
+    target_comp_meta: Dict[int, Dict[str, Tuple[float, int]]]
     spectral_radius: float
     matrix_l1_norm: float
     matrix_linf_norm: float
@@ -491,11 +492,28 @@ def build_transmission_context(
             res_norm = _compute_ghosh_column_sums(t_norm_damped, None, True)
         ghosh_norm = res_norm if res_norm is not None else np.ones(n, dtype=np.float64)
 
+    # 預分組每個目標節點於各 MECE 次產業之「非單一獨家競爭供應商」總權重 W_comp 與成員數：
+    # 單次預計算於 TransmissionContext 內，消除 calculate_systemic_risk_index 101 次重複建表
+    target_comp_meta: Dict[int, Dict[str, Tuple[float, int]]] = {}
+    for tgt_idx, in_edges in incoming_by_target.items():
+        sub_comp_dep: Dict[str, Dict[int, float]] = {}
+        for pe in in_edges:
+            if pe.is_single_source or pe.dependency_weight <= 0.0:
+                continue
+            dmap = sub_comp_dep.setdefault(pe.subsector_key, {})
+            if pe.dependency_weight > dmap.get(pe.src_idx, -1.0):
+                dmap[pe.src_idx] = pe.dependency_weight
+        target_comp_meta[tgt_idx] = {
+            sub_k: (sum(dmap.values()), len(dmap))
+            for sub_k, dmap in sub_comp_dep.items()
+        }
+
     return TransmissionContext(
         t_mat=t_mat,
         adj_out=adj_out,
         incoming_by_target=incoming_by_target,
         outgoing_parsed=outgoing_parsed,
+        target_comp_meta=target_comp_meta,
         spectral_radius=round(spectral_radius, 6),
         matrix_l1_norm=round(matrix_l1_norm, 4),
         matrix_linf_norm=round(matrix_linf_norm, 4),
@@ -658,6 +676,42 @@ def _frontiers_close(a: List[WaveState], b: List[WaveState]) -> bool:
     return True
 
 
+def _build_trigger_node_summary(
+    nd: Dict[str, Any],
+    eff_gm_pct: float,
+    eff_om_pct: float,
+) -> Dict[str, Any]:
+    """正規化衝擊源節點摘要結構，避免將內部 SQLite 原始欄位 (如 *_json) 洩漏至 API 回應。"""
+    meta = nd.get("metadata") or {}
+    mcap = nd.get("market_cap_usd_bil")
+    if mcap is None:
+        mcap = meta.get("market_cap_bil")
+    return {
+        "node_id": nd["node_id"],
+        "node_type": nd.get("node_type", "COMPANY"),
+        "name_zh": nd["name_zh"],
+        "name_en": nd["name_en"],
+        "short_en": meta.get("short_en", ""),
+        "layer_id": nd["layer_id"],
+        "subsector_id": nd.get("subsector_id"),
+        "ticker": nd.get("ticker") or meta.get("ticker"),
+        "headquarters_country": nd.get("headquarters_country") or meta.get("country"),
+        "entity_scope": nd.get("entity_scope") or "CONSOLIDATED",
+        "segment_revenue_ratio": float(
+            nd["segment_revenue_ratio"] if nd.get("segment_revenue_ratio") is not None else 1.0
+        ),
+        "elasticity_score": nd.get("elasticity_score"),
+        "global_market_share_pct": nd.get("global_market_share_pct"),
+        "annual_revenue_usd_bil": nd.get("annual_revenue_usd_bil"),
+        "market_cap_usd_bil": mcap,
+        "gross_margin_pct": round(eff_gm_pct, 2),
+        "operating_margin_pct": round(eff_om_pct, 2),
+        "inventory_days": nd.get("inventory_days"),
+        "is_idm": bool(nd.get("is_idm")),
+        "metadata": meta,
+    }
+
+
 def simulate_supply_shock(
     trigger_node_id: str,
     shock_magnitude_pct: float,
@@ -704,30 +758,19 @@ def simulate_supply_shock(
     n = len(graph.node_ids)
     trigger_idx = graph.id_to_idx[trigger_node_id]
 
-    # 1. 預分組每個目標節點於各 MECE 次產業之「非單一獨家競爭供應商」總權重 W_comp 與成員數：
-    #    嚴格分離 is_single_source (不可替代獨家瓶頸) 與多源競爭供應商 (同次產業份額加權 CES)，
-    #    杜絕 ASML EUV 獨家權重稀釋 Nikon DUV 或造成微小衝擊之不連續跳變。
-    target_comp_meta: Dict[int, Dict[str, Tuple[float, int]]] = {}
-    for tgt_idx, in_edges in ctx.incoming_by_target.items():
-        sub_comp_dep: Dict[str, Dict[int, float]] = {}
-        for pe in in_edges:
-            if pe.is_single_source or pe.dependency_weight <= 0.0:
-                continue
-            dmap = sub_comp_dep.setdefault(pe.subsector_key, {})
-            if pe.dependency_weight > dmap.get(pe.src_idx, -1.0):
-                dmap[pe.src_idx] = pe.dependency_weight
-        target_comp_meta[tgt_idx] = {
-            sub_k: (sum(dmap.values()), len(dmap))
-            for sub_k, dmap in sub_comp_dep.items()
-        }
+    # 1. 使用 TransmissionContext 預分組之同次產業競爭供應商總權重 W_comp 與成員數
+    #    (嚴格分離 is_single_source 獨家瓶頸與多源競爭供應商之份額加權 CES)
+    target_comp_meta = ctx.target_comp_meta
 
     # 2. 嚴格雙緩衝 (Double-Buffered) Pareto 時滯-受損波前傳導 (精確遵守 max_depth)：
     #    - 每一階 step 僅讀取 step-1 之 frontier，絕不原地覆寫造成 depth > max_depth 溢位
+    #    - 僅鬆弛前一步實際更新之活躍上游節點所連出之候選目標 (active-frontier pruning)，結果 100% 數學等價
     #    - 以 (lag, sev) Pareto 前緣傳導：零權重邊與極弱捷徑絕不污染主瓶頸路徑之物理時滯，
     #      同時對任意圖拓撲與斷鏈天數 T_shock 嚴格保證單調性 (T1 < T2 => sev(T1) <= sev(T2))
     #    - 跨次產業：嚴格 Fréchet-Hoeffding 單源共單調瓶頸 max_g(s_{j,g})
     #    - 同 MECE 次產業多競爭供應商：於每一抵達時滯 L 進行份額加權 CES 合成
     frontier: List[List[WaveState]] = [[] for _ in range(n)]
+    changed_sources = set()
     if s0 > 0.0:
         frontier[trigger_idx] = [
             WaveState(
@@ -739,19 +782,31 @@ def simulate_supply_shock(
                 bottleneck_edge_id=None,
             )
         ]
+        changed_sources.add(trigger_idx)
 
     # 紀錄在 <= max_depth 傳導波前中實際傳導有效衝擊 (>= 0.5%) 之邊
     active_edge_records: List[Tuple[int, int, int]] = []
     dur_f = float(duration_days)
 
     for _step in range(1, max_depth + 1):
-        if s0 <= 0.0:
+        if s0 <= 0.0 or not changed_sources:
             break
-        next_frontier: List[List[WaveState]] = [list(f) for f in frontier]
-        any_changed = False
 
-        for tgt_idx, in_edges in ctx.incoming_by_target.items():
-            if tgt_idx == trigger_idx:
+        candidate_targets_set = set()
+        for src_u in changed_sources:
+            for pe_out in ctx.outgoing_parsed.get(src_u, ()):
+                if pe_out.dependency_weight > 0.0 and pe_out.tgt_idx != trigger_idx:
+                    candidate_targets_set.add(pe_out.tgt_idx)
+
+        if not candidate_targets_set:
+            break
+
+        next_frontier: List[List[WaveState]] = list(frontier)
+        next_changed_sources = set()
+
+        for tgt_idx in sorted(candidate_targets_set):
+            in_edges = ctx.incoming_by_target.get(tgt_idx)
+            if not in_edges:
                 continue
 
             tgt_id = graph.node_ids[tgt_idx]
@@ -795,8 +850,9 @@ def simulate_supply_shock(
 
                     raw_imp = min(st.sev * tau_e, st.sev, s0)
                     out_lag = st.lag + pe.hop_lag_days
+                    effective_imp = raw_imp / denom if is_competitive_ces else raw_imp
 
-                    if pe.edge_id is not None and raw_imp >= 0.005:
+                    if pe.edge_id is not None and effective_imp >= 0.005:
                         active_edge_records.append((pe.edge_id, pe.src_idx, tgt_idx))
 
                     if not is_competitive_ces:
@@ -862,11 +918,12 @@ def simulate_supply_shock(
 
             pruned = _prune_pareto_frontier(candidates)
             if not _frontiers_close(pruned, frontier[tgt_idx]):
-                any_changed = True
+                next_changed_sources.add(tgt_idx)
             next_frontier[tgt_idx] = pruned
 
         frontier = next_frontier
-        if not any_changed:
+        changed_sources = next_changed_sources
+        if not changed_sources:
             break
 
     # 自各節點 Pareto 前緣讀出決定性最高衝擊狀態 (sev MAX > depth MIN > lag MIN > path ASC)
@@ -1030,12 +1087,16 @@ def simulate_supply_shock(
         layer_summary[lid]["value_added_loss_bil"] += item["value_added_loss_bil"]
 
     for s_obj in layer_summary.values():
-        s_obj["avg_severity_pct"] = round(s_obj["total_severity"] / s_obj["count"], 2)
+        total_sev = s_obj.pop("total_severity", 0.0)
+        s_obj["avg_severity_pct"] = round(total_sev / s_obj["count"], 2)
         s_obj["revenue_at_risk_bil"] = round(s_obj["revenue_at_risk_bil"], 3)
         s_obj["value_added_loss_bil"] = round(s_obj["value_added_loss_bil"], 3)
 
+    trigger_nd = graph.nodes_data[trigger_node_id]
+    trig_eff_gm, trig_eff_om = _resolve_effective_margins(trigger_nd, margin_basis=margin_basis)
+
     result = {
-        "trigger_node": graph.nodes_data[trigger_node_id],
+        "trigger_node": _build_trigger_node_summary(trigger_nd, trig_eff_gm, trig_eff_om),
         "shock_magnitude_pct": shock_pct_clamped,
         "duration_days": duration_days,
         "margin_basis": margin_basis,

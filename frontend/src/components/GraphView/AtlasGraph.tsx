@@ -1,4 +1,14 @@
-import React, { useState, useMemo, useEffect, useCallback, memo } from 'react';
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useCallback,
+  useRef,
+  useContext,
+  useSyncExternalStore,
+  createContext,
+  memo,
+} from 'react';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -26,11 +36,16 @@ import {
   AffectedNode,
   InvestorFilter,
   Layer,
+  LayoutOrder,
   Subsector,
 } from '../../types/atlas';
-import { resolveNodeFinancialProfile } from '../../data/investorData';
+import {
+  resolveNodeFinancialProfile,
+  matchesInvestorFilter as checkInvestorMatch,
+} from '../../data/investorData';
 import { MajorCategory, getMajorRoleLabel } from '../../data/careerData';
 import { formatNodeNames } from '../../utils/formatters';
+import { computeAtlasLayout } from '../../utils/graphLayout';
 import {
   Maximize2,
   AlertTriangle,
@@ -39,6 +54,7 @@ import {
   Zap,
   Filter,
   X,
+  ArrowRightLeft,
 } from 'lucide-react';
 
 export interface FocusRequest {
@@ -64,9 +80,12 @@ interface AtlasGraphProps {
   isBeginnerTour?: boolean;
   tourFeaturedNodeIds?: string[];
   focusRequest?: FocusRequest | null;
+  onRestoreAllLayers?: () => void;
 }
 
 type EdgeDensityMode = 'SMART' | 'SINGLE_SOURCE' | 'ALL';
+type NodeHoverRole = 'self' | 'neighbor' | 'none';
+type EdgeHoverRole = 'incoming' | 'outgoing' | 'none';
 
 const LAYER_COLORS: Record<number, string> = {
   1: '#3B82F6',
@@ -85,6 +104,55 @@ const COL_SPACING = 340;
 const ROW_GAP = 14;
 const SUBSECTOR_GAP = 26;
 const HEADER_OFFSET_Y = 104;
+
+// ============================================================================
+// Decoupled O(deg) Transient Hover Store (Eliminates rfNodes/rfEdges rebuild)
+// ============================================================================
+
+class GraphHoverStore {
+  private hoveredId: string | null = null;
+  private neighborsByNode = new Map<string, Set<string>>();
+  private listeners = new Set<() => void>();
+  private onActiveChange: ((active: boolean) => void) | null = null;
+
+  setActiveCallback(cb: ((active: boolean) => void) | null): void {
+    this.onActiveChange = cb;
+  }
+
+  setNeighbors(map: Map<string, Set<string>>): void {
+    this.neighborsByNode = map;
+  }
+
+  setHovered(id: string | null): void {
+    if (this.hoveredId === id) return;
+    this.hoveredId = id;
+    this.onActiveChange?.(id !== null);
+    this.listeners.forEach((fn) => fn());
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  getNodeRole(nodeId: string): NodeHoverRole {
+    if (!this.hoveredId) return 'none';
+    if (this.hoveredId === nodeId) return 'self';
+    return this.neighborsByNode.get(this.hoveredId)?.has(nodeId) ? 'neighbor' : 'none';
+  }
+
+  getEdgeRole(sourceId: string, targetId: string): EdgeHoverRole {
+    if (!this.hoveredId) return 'none';
+    if (targetId === this.hoveredId) return 'incoming';
+    if (sourceId === this.hoveredId) return 'outgoing';
+    return 'none';
+  }
+}
+
+const HoverStoreContext = createContext<GraphHoverStore | null>(null);
+const NOOP_SUBSCRIBE = () => () => {};
 
 // ============================================================================
 // Custom Node Types
@@ -117,13 +185,22 @@ interface LayerHeaderData extends Record<string, unknown> {
   laneHeight: number;
 }
 
+interface AtlasEdgeData extends Record<string, unknown> {
+  isSameColumn: boolean;
+  isSingleSource: boolean;
+  isShockEdge: boolean;
+  dependencyWeight: number;
+}
+
 type CompanyRFNode = Node<CompanyNodeData, 'companyNode'>;
 type LayerHeaderRFNode = Node<LayerHeaderData, 'layerHeader'>;
 type AtlasRFNode = CompanyRFNode | LayerHeaderRFNode;
+type AtlasRFEdge = Edge<AtlasEdgeData, 'atlasEdge'>;
 
 const LayerHeaderNode = memo(({ data }: NodeProps<LayerHeaderRFNode>) => {
   return (
     <div
+      data-testid={`layer-header-${data.code}`}
       className="pointer-events-none select-none relative"
       style={{ width: CARD_WIDTH }}
     >
@@ -190,6 +267,12 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
     matchesInvestorFilter,
   } = data;
 
+  const hoverStore = useContext(HoverStoreContext);
+  const hoverRole: NodeHoverRole = useSyncExternalStore(
+    hoverStore ? hoverStore.subscribe : NOOP_SUBSCRIBE,
+    () => (hoverStore ? hoverStore.getNodeRole(node.id) : 'none')
+  );
+
   const names = formatNodeNames(node);
   const invProfile = resolveNodeFinancialProfile(node);
   const isShocked = Boolean(shockInfo);
@@ -208,6 +291,8 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
       : 'ring-1 ring-orange-500/70 shadow-md shadow-orange-950/50';
   } else if (isSelected) {
     ringClass = 'ring-2 ring-sky-400 shadow-lg shadow-sky-950/70';
+  } else if (hoverRole === 'self') {
+    ringClass = 'ring-2 ring-sky-400/90 shadow-lg shadow-sky-950/60';
   } else if (isTourFeatured) {
     accentColor = '#818CF8';
     ringClass = 'ring-2 ring-indigo-400/90 shadow-lg shadow-indigo-950/60';
@@ -242,7 +327,7 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
       : invProfile?.geopoliticalStatus === 'EXPORT_CONTROLLED'
       ? { text: '出口管制', cls: 'bg-purple-950 text-purple-300 border-purple-700' }
       : invProfile?.geopoliticalStatus === 'CHIPS_ACT_BENEFICIARY'
-      ? { text: '晶片法案', cls: 'bg-sky-950 text-sky-300 border-sky-700' }
+      ? { text: 'CHIPS受惠', cls: 'bg-sky-950 text-sky-300 border-sky-700' }
       : null;
 
   const subsectorShort = node.subsector?.name_zh
@@ -251,13 +336,16 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
 
   return (
     <div
+      data-testid={`company-node-${node.id}`}
+      data-hover-role={hoverRole}
+      data-selected={isSelected ? 'true' : 'false'}
       style={{
         width: CARD_WIDTH,
         minHeight: CARD_HEIGHT,
-        borderColor: isSelected ? '#38BDF8' : `${accentColor}99`,
+        borderColor: isSelected || hoverRole === 'self' ? '#38BDF8' : `${accentColor}99`,
         opacity: isDimmed ? 0.2 : 1,
       }}
-      className={`relative rounded-xl border ${cardBg} ${ringClass} px-2.5 py-2 transition-all duration-150 cursor-pointer hover:brightness-110 select-none overflow-visible`}
+      className={`atlas-node-card relative rounded-xl border ${cardBg} ${ringClass} px-2.5 py-2 transition-all duration-150 cursor-pointer hover:brightness-110 select-none overflow-visible`}
     >
       {/* 左側層級/狀態強調條 */}
       <div
@@ -265,7 +353,7 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
         style={{ backgroundColor: accentColor }}
       />
 
-      {/* React Flow 四向分流連接點：正向左入右出 (42%)、同層右出右入弧線 / 逆向左出右入 (66%) */}
+      {/* React Flow 四向分流連接點：正向左入右出 (42%)、同欄右出右入弧線 / 逆欄左出右入 (66%) */}
       <Handle
         id="in-left"
         type="target"
@@ -344,7 +432,7 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
           {subsectorShort || node.name_en}
         </span>
         <span className="font-mono text-slate-400 bg-slate-950/80 px-1 py-0.2 rounded border border-slate-800 shrink-0">
-          {node.metadata?.country || ''} {invProfile?.ticker || node.metadata?.ticker || ''}
+          {invProfile?.headquartersCountry || node.metadata?.country || ''} {invProfile?.ticker || node.metadata?.ticker || ''}
         </span>
       </div>
 
@@ -428,12 +516,14 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
 CompanyNode.displayName = 'CompanyNode';
 
 // ============================================================================
-// Custom Edge Type: Lateral Arc for same-layer connections (prevents card overlap)
+// Unified Custom Edge: Handles Lateral Arc + Normal Bezier + O(deg) Hover Glow
 // ============================================================================
 
-const LateralArcEdge = memo((props: EdgeProps) => {
+const AtlasFlowEdge = memo((props: EdgeProps<AtlasRFEdge>) => {
   const {
     id,
+    source,
+    target,
     sourceX,
     sourceY,
     targetX,
@@ -442,14 +532,21 @@ const LateralArcEdge = memo((props: EdgeProps) => {
     targetPosition,
     style,
     markerEnd,
+    data,
   } = props;
+
+  const hoverStore = useContext(HoverStoreContext);
+  const hoverEdgeRole: EdgeHoverRole = useSyncExternalStore(
+    hoverStore ? hoverStore.subscribe : NOOP_SUBSCRIBE,
+    () => (hoverStore ? hoverStore.getEdgeRole(source, target) : 'none')
+  );
 
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
 
   let edgePath: string;
-  if (Math.abs(dx) < 24) {
-    // 同層級節點連線 (out-right -> in-right)：完全在右側 120px 通道內繞出弧線，絕不穿透任何卡片
+  if (data?.isSameColumn || Math.abs(dx) < 24) {
+    // 同欄位連線 (out-right -> in-right)：完全在右側通道繞出弧線，絕不穿透任何卡片
     const arcBulge = Math.min(Math.max(Math.abs(dy) * 0.18, 36), 96);
     const cpX = Math.max(sourceX, targetX) + arcBulge;
     edgePath = `M ${sourceX} ${sourceY} C ${cpX} ${sourceY}, ${cpX} ${targetY}, ${targetX} ${targetY}`;
@@ -465,9 +562,55 @@ const LateralArcEdge = memo((props: EdgeProps) => {
     });
   }
 
-  return <BaseEdge id={id} path={edgePath} style={style} markerEnd={markerEnd} />;
+  const isHoverRelated = hoverEdgeRole !== 'none';
+  const isShockEdge = Boolean(data?.isShockEdge);
+
+  let effectiveStyle = style;
+  let effectiveMarkerEnd = markerEnd;
+  let extraClass = '';
+
+  if (isHoverRelated && !isShockEdge) {
+    const hoverStroke = data?.isSingleSource
+      ? '#F43F5E'
+      : hoverEdgeRole === 'incoming'
+      ? '#34D399'
+      : '#38BDF8';
+    const hoverMarkerId = data?.isSingleSource
+      ? 'url(#atlas-hover-arrow-rose)'
+      : hoverEdgeRole === 'incoming'
+      ? 'url(#atlas-hover-arrow-emerald)'
+      : 'url(#atlas-hover-arrow-sky)';
+
+    effectiveStyle = {
+      ...style,
+      stroke: hoverStroke,
+      opacity: 0.96,
+      strokeWidth: Math.max((data?.dependencyWeight ?? 0.5) * 3.0, 2.1),
+      strokeDasharray: undefined,
+    };
+    effectiveMarkerEnd = hoverMarkerId;
+    if (data?.isSingleSource || hoverEdgeRole === 'outgoing') {
+      extraClass = 'atlas-edge-hover-animated';
+    }
+  }
+
+  return (
+    <g
+      className="atlas-edge-group"
+      data-hover-edge={isHoverRelated ? 'related' : 'none'}
+      data-shock-edge={isShockEdge ? 'true' : 'false'}
+    >
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        style={effectiveStyle}
+        markerEnd={effectiveMarkerEnd}
+        className={extraClass}
+      />
+    </g>
+  );
 });
-LateralArcEdge.displayName = 'LateralArcEdge';
+AtlasFlowEdge.displayName = 'AtlasFlowEdge';
 
 const NODE_TYPES: NodeTypes = {
   companyNode: CompanyNode,
@@ -475,7 +618,7 @@ const NODE_TYPES: NodeTypes = {
 };
 
 const EDGE_TYPES: EdgeTypes = {
-  lateralArc: LateralArcEdge,
+  atlasEdge: AtlasFlowEdge,
 };
 
 // ============================================================================
@@ -500,11 +643,28 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
   isBeginnerTour = false,
   tourFeaturedNodeIds = [],
   focusRequest = null,
+  onRestoreAllLayers,
 }) => {
   const { fitView } = useReactFlow();
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [edgeDensity, setEdgeDensity] = useState<EdgeDensityMode>('SMART');
+  const [layoutOrder, setLayoutOrder] = useState<LayoutOrder>('INDUSTRY');
   const [hasInitialFit, setHasInitialFit] = useState(false);
+
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+  const hoverStoreRef = useRef<GraphHoverStore | null>(null);
+  if (!hoverStoreRef.current) {
+    hoverStoreRef.current = new GraphHoverStore();
+  }
+  const hoverStore = hoverStoreRef.current;
+
+  useEffect(() => {
+    hoverStore.setActiveCallback((active) => {
+      if (canvasWrapRef.current) {
+        canvasWrapRef.current.dataset.hoverActive = active ? 'true' : 'false';
+      }
+    });
+    return () => hoverStore.setActiveCallback(null);
+  }, [hoverStore]);
 
   const visibleNodes = useMemo(
     () => nodes.filter((n) => selectedLayers.includes(n.layer_id)),
@@ -521,103 +681,67 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     [edges, visibleNodeMap]
   );
 
-  // 聚焦節點：滑鼠懸停優先用於邊高亮預覽，點擊選中為持續鎖定焦點
-  const activeFocusId = hoveredNodeId || selectedNode?.id || null;
+  // 若已選取節點所屬層級已被隱藏，不以該不可見節點淡化全圖
+  const selectedFocusId =
+    selectedNode && visibleNodeMap.has(selectedNode.id) ? selectedNode.id : null;
   const hasShock = Object.keys(shockMap).length > 0;
   const isSubsectorFilterActive = selectedSubsector !== null;
 
-  const connectedToActiveFocus = useMemo(() => {
-    if (!activeFocusId) return null;
-    const ids = new Set<string>([activeFocusId]);
-    visibleEdges.forEach((e) => {
-      if (e.source === activeFocusId) ids.add(e.target);
-      if (e.target === activeFocusId) ids.add(e.source);
-    });
+  const connectedToSelectedFocus = useMemo(() => {
+    if (!selectedFocusId) return null;
+    const ids = new Set<string>([selectedFocusId]);
+    for (const e of visibleEdges) {
+      if (e.source === selectedFocusId) ids.add(e.target);
+      if (e.target === selectedFocusId) ids.add(e.source);
+    }
     return ids;
-  }, [activeFocusId, visibleEdges]);
+  }, [selectedFocusId, visibleEdges]);
 
   const tourFeaturedSet = useMemo(
     () => new Set(isBeginnerTour ? tourFeaturedNodeIds : []),
     [isBeginnerTour, tourFeaturedNodeIds]
   );
 
+  // 是否允許懸停時淡化無關卡片 (當已有更高優先序模式或選中鎖定時不干擾)
+  const shouldHoverDimNodes =
+    !hasShock &&
+    !(isBeginnerTour && tourFeaturedSet.size > 0) &&
+    !isSubsectorFilterActive &&
+    !(isInvestorMode && investorFilter !== 'ALL') &&
+    !(isCareerMode && selectedMajor !== 'ALL') &&
+    selectedFocusId === null;
+
   // ==========================================================================
-  // Layered Sugiyama Barycenter + Subsector-Grouped 8-Column Auto-Layout
+  // Bidirectional Sugiyama Barycenter + Industry / Topology Order Auto-Layout
   // ==========================================================================
   const layoutResult = useMemo(() => {
-    const sortedLayerIds = [...selectedLayers].sort((a, b) => a - b);
+    const computed = computeAtlasLayout(
+      visibleNodes,
+      visibleEdges,
+      selectedLayers,
+      layoutOrder,
+      {
+        cardHeight: CARD_HEIGHT,
+        colSpacing: COL_SPACING,
+        rowGap: ROW_GAP,
+        subsectorGap: SUBSECTOR_GAP,
+        headerOffsetY: HEADER_OFFSET_Y,
+        sweeps: 3,
+      }
+    );
+
     const layerMetaMap = new Map(layers.map((l) => [l.layer_id, l]));
+    const countByLayer = new Map<number, number>();
+    for (const n of visibleNodes) {
+      countByLayer.set(n.layer_id, (countByLayer.get(n.layer_id) || 0) + 1);
+    }
 
-    // 建立跨層鄰接表供重心法減少交叉
-    const inNeighbors = new Map<string, string[]>();
-    visibleEdges.forEach((e) => {
-      const list = inNeighbors.get(e.target) || [];
-      list.push(e.source);
-      inNeighbors.set(e.target, list);
-    });
-
-    const nodePositions = new Map<string, { x: number; y: number }>();
-    const layerHeaderEntries: LayerHeaderRFNode[] = [];
-
-    sortedLayerIds.forEach((lid, colIdx) => {
-      const colX = colIdx * COL_SPACING;
-      const layerNodes = visibleNodes.filter((n) => n.layer_id === lid);
-
-      // 依 subsector 分群 (最高 HHI 瓶頸次產業排於上方)
-      const subGroups = new Map<number, AtlasNode[]>();
-      layerNodes.forEach((n) => {
-        const sid = n.subsector_id ?? -1;
-        const arr = subGroups.get(sid) || [];
-        arr.push(n);
-        subGroups.set(sid, arr);
-      });
-
-      const orderedSubGroupIds = Array.from(subGroups.keys()).sort((a, b) => {
-        const hhiA = subGroups.get(a)?.[0]?.subsector?.hhi_index ?? 0;
-        const hhiB = subGroups.get(b)?.[0]?.subsector?.hhi_index ?? 0;
-        if (hhiB !== hhiA) return hhiB - hhiA;
-        return a - b;
-      });
-
-      let cursorY = HEADER_OFFSET_Y;
-      orderedSubGroupIds.forEach((sid, groupIdx) => {
-        const groupNodes = [...(subGroups.get(sid) || [])];
-
-        // 群內以 Sugiyama 上游重心 Y 座標排序，若無已佈局上游則以全球市佔降冪排列
-        groupNodes.sort((a, b) => {
-          const calcBary = (nid: string): number | null => {
-            const ups = (inNeighbors.get(nid) || [])
-              .map((u) => nodePositions.get(u)?.y)
-              .filter((y): y is number => y !== undefined);
-            if (ups.length === 0) return null;
-            return ups.reduce((s, v) => s + v, 0) / ups.length;
-          };
-          const baryA = calcBary(a.id);
-          const baryB = calcBary(b.id);
-          if (baryA !== null && baryB !== null && Math.abs(baryA - baryB) > 1) {
-            return baryA - baryB;
-          }
-          if (baryA !== null && baryB === null) return -1;
-          if (baryA === null && baryB !== null) return 1;
-          return (b.global_market_share_pct || 0) - (a.global_market_share_pct || 0);
-        });
-
-        if (groupIdx > 0) {
-          cursorY += SUBSECTOR_GAP;
-        }
-
-        groupNodes.forEach((n) => {
-          nodePositions.set(n.id, { x: colX, y: cursorY });
-          cursorY += CARD_HEIGHT + ROW_GAP;
-        });
-      });
-
-      const laneHeight = Math.max(cursorY - HEADER_OFFSET_Y + 32, 240);
+    const layerHeaderEntries: LayerHeaderRFNode[] = computed.orderedLayerIds.map((lid, colIdx) => {
       const lMeta = layerMetaMap.get(lid);
-      layerHeaderEntries.push({
+      return {
         id: `__layer_header_${lid}`,
         type: 'layerHeader',
-        position: { x: colX, y: 0 },
+        position: { x: colIdx * COL_SPACING, y: 0 },
         initialWidth: CARD_WIDTH,
         initialHeight: 58,
         draggable: false,
@@ -630,17 +754,21 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
           nameZh: lMeta?.name_zh || `Layer ${lid}`,
           nameEn: lMeta?.name_en || '',
           color: LAYER_COLORS[lid] || '#94A3B8',
-          nodeCount: layerNodes.length,
+          nodeCount: countByLayer.get(lid) || 0,
           riskLevel: lMeta?.bottleneck_risk_level ?? 3,
-          laneHeight,
+          laneHeight: computed.laneHeights.get(lid) ?? 240,
         },
-      });
+      };
     });
 
-    return { nodePositions, layerHeaderEntries };
-  }, [visibleNodes, visibleEdges, selectedLayers, layers]);
+    return {
+      nodePositions: computed.nodePositions,
+      layerColumnMap: computed.layerColumnMap,
+      layerHeaderEntries,
+    };
+  }, [visibleNodes, visibleEdges, selectedLayers, layoutOrder, layers]);
 
-  // 組裝 React Flow 節點陣列
+  // 組裝 React Flow 節點陣列 (嚴格與暫態 hover 解耦，滑鼠懸停零重建)
   const rfNodes: AtlasRFNode[] = useMemo(() => {
     const companyRFNodes: CompanyRFNode[] = visibleNodes.map((node) => {
       const pos = layoutResult.nodePositions.get(node.id) || { x: 0, y: HEADER_OFFSET_Y };
@@ -651,14 +779,8 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         selectedSubsector !== null && node.subsector_id === selectedSubsector.subsector_id;
       const isTourFeatured = tourFeaturedSet.has(node.id);
 
-      const invProfile = resolveNodeFinancialProfile(node);
       const matchesInvestorFilter =
-        !isInvestorMode ||
-        investorFilter === 'ALL' ||
-        (investorFilter === 'HIGH_MARGIN' && (invProfile?.grossMarginPct ?? -Infinity) >= 50) ||
-        (investorFilter === 'CUSTOMER_CONCENTRATION' && Boolean(invProfile?.highConcentrationCustomer)) ||
-        (investorFilter === 'GEOPOLITICAL_RISK' &&
-          Boolean(invProfile?.geopoliticalStatus && invProfile.geopoliticalStatus !== 'CLEAN'));
+        !isInvestorMode || checkInvestorMatch(node, investorFilter);
 
       const nodeHiringMajors = node.metadata?.hiring_majors as string[] | undefined;
       const matchesCareerMajor =
@@ -666,9 +788,9 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         selectedMajor === 'ALL' ||
         Boolean(nodeHiringMajors?.includes(selectedMajor));
 
-      const isConnected = connectedToActiveFocus?.has(node.id) ?? true;
+      const isConnected = connectedToSelectedFocus?.has(node.id) ?? true;
 
-      // 明確優先序防衝突淡化：已選中 > 衝擊熱圖 > 導覽聚光 > 次產業聚焦 > 投資人篩選 > 求職科系 > 單點連線聚焦
+      // 明確優先序防衝突淡化：已選中 > 衝擊熱圖 > 導覽聚光 > 次產業聚焦 > 投資人篩選 > 求職科系 > 點擊連線聚焦
       let isDimmed = false;
       if (isSelected) {
         isDimmed = false;
@@ -682,7 +804,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         isDimmed = !matchesInvestorFilter;
       } else if (isCareerMode && selectedMajor !== 'ALL') {
         isDimmed = !matchesCareerMajor;
-      } else if (activeFocusId !== null) {
+      } else if (selectedFocusId !== null) {
         isDimmed = !isConnected;
       }
 
@@ -725,8 +847,8 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     investorFilter,
     isCareerMode,
     selectedMajor,
-    connectedToActiveFocus,
-    activeFocusId,
+    connectedToSelectedFocus,
+    selectedFocusId,
     hasShock,
     isSubsectorFilterActive,
     isBeginnerTour,
@@ -737,16 +859,18 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     return new Set(activePropagationEdgeIds.map((id) => String(id)));
   }, [activePropagationEdgeIds]);
 
-  // 組裝 React Flow 邊陣列 (智慧反毛線球透明度控制 + 依方向分流連接點 + 因果衝擊動畫)
-  const rfEdges: Edge[] = useMemo(() => {
-    const out: Edge[] = [];
+  // 組裝 React Flow 邊陣列 (嚴格依 active_propagation_edge_ids 判定因果衝擊邊 + 依欄位序分流連接點 + 零懸停重建)
+  const rfEdges: AtlasRFEdge[] = useMemo(() => {
+    const out: AtlasRFEdge[] = [];
     for (const edge of visibleEdges) {
+      // 嚴格採後端輸出之 active_propagation_edge_ids，絕不誤點亮無關同層或逆向邊
       const isShockEdge =
-        activePropagationEdgeSet !== null
+        hasShock && activePropagationEdgeSet !== null
           ? activePropagationEdgeSet.has(String(edge.id))
-          : Boolean(shockMap[edge.source] && shockMap[edge.target]);
-      const isOutgoingFromFocus = activeFocusId !== null && edge.source === activeFocusId;
-      const isIncomingToFocus = activeFocusId !== null && edge.target === activeFocusId;
+          : false;
+
+      const isOutgoingFromFocus = selectedFocusId !== null && edge.source === selectedFocusId;
+      const isIncomingToFocus = selectedFocusId !== null && edge.target === selectedFocusId;
       const isRelatedToFocus = isOutgoingFromFocus || isIncomingToFocus;
 
       const srcNode = visibleNodeMap.get(edge.source);
@@ -767,12 +891,14 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         continue;
       }
 
-      const isSameLayer = Boolean(srcNode && tgtNode && srcNode.layer_id === tgtNode.layer_id);
-      const isBackwardLayer = Boolean(srcNode && tgtNode && srcNode.layer_id > tgtNode.layer_id);
+      const srcCol = srcNode ? layoutResult.layerColumnMap.get(srcNode.layer_id) : undefined;
+      const tgtCol = tgtNode ? layoutResult.layerColumnMap.get(tgtNode.layer_id) : undefined;
+      const isSameColumn = srcCol !== undefined && tgtCol !== undefined && srcCol === tgtCol;
+      const isBackwardColumn = srcCol !== undefined && tgtCol !== undefined && srcCol > tgtCol;
 
-      // 依方向選擇連接點，杜絕同層邊穿透目標卡片與逆向跨層邊迴轉打結
-      const sourceHandle = isBackwardLayer ? 'out-left' : 'out-right';
-      const targetHandle = isSameLayer || isBackwardLayer ? 'in-right' : 'in-left';
+      // 依視覺欄位序 (而非僵硬 layer_id 數字) 分流連接點，確保拓撲序下 L5(TSMC)→L4(NVIDIA) 順向右行
+      const sourceHandle = isBackwardColumn ? 'out-left' : 'out-right';
+      const targetHandle = isSameColumn || isBackwardColumn ? 'in-right' : 'in-left';
 
       let stroke = '#475569';
       let opacity = edgeDensity === 'ALL' ? 0.34 : 0.13;
@@ -789,7 +915,6 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         strokeDasharray = undefined;
         zIndex = 25;
       } else if (isRelatedToFocus) {
-        // 上游輸入用翠綠色、下游輸出用天藍色，獨家瓶頸用玫瑰紅
         stroke = edge.is_single_source
           ? '#F43F5E'
           : isIncomingToFocus
@@ -804,7 +929,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         opacity = 0.72;
         strokeWidth = Math.max(edge.dependency_weight * 2.5, 1.5);
         zIndex = 15;
-      } else if (activeFocusId !== null || hasShock || isSubsectorFilterActive) {
+      } else if (selectedFocusId !== null || hasShock || isSubsectorFilterActive) {
         opacity = 0.035;
       } else if (edge.is_single_source) {
         stroke = '#EF4444';
@@ -819,9 +944,15 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         target: edge.target,
         sourceHandle,
         targetHandle,
-        type: isSameLayer ? 'lateralArc' : 'default',
+        type: 'atlasEdge',
         animated,
         zIndex,
+        data: {
+          isSameColumn,
+          isSingleSource: edge.is_single_source,
+          isShockEdge,
+          dependencyWeight: edge.dependency_weight,
+        },
         style: {
           stroke,
           strokeWidth,
@@ -843,14 +974,36 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
   }, [
     visibleEdges,
     visibleNodeMap,
-    shockMap,
+    layoutResult.layerColumnMap,
     activePropagationEdgeSet,
-    activeFocusId,
+    selectedFocusId,
     isSubsectorFilterActive,
     selectedSubsector,
     edgeDensity,
     hasShock,
   ]);
+
+  // 同步實際渲染邊鄰接字典至 HoverStore（確保僅獨家瓶頸模式不亮起無連線之孤立鄰居，且懸停零重建）
+  useEffect(() => {
+    const nbrMap = new Map<string, Set<string>>();
+    for (const e of rfEdges) {
+      let sSet = nbrMap.get(e.source);
+      if (!sSet) {
+        sSet = new Set<string>();
+        nbrMap.set(e.source, sSet);
+      }
+      sSet.add(e.target);
+
+      let tSet = nbrMap.get(e.target);
+      if (!tSet) {
+        tSet = new Set<string>();
+        nbrMap.set(e.target, tSet);
+      }
+      tSet.add(e.source);
+    }
+    hoverStore.setNeighbors(nbrMap);
+    hoverStore.setHovered(null);
+  }, [rfEdges, layoutOrder, hoverStore]);
 
   // 初次資料載入自動適配全圖
   useEffect(() => {
@@ -863,15 +1016,31 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     }
   }, [hasInitialFit, visibleNodes.length, fitView]);
 
-  // 外部平滑聚焦鏡頭請求 (搜尋跳轉 / 風險排行榜聚焦 / 次產業篩選 / 初學者導覽)
+  // 切換排版序 (產業分類序 ↔ 物理供給拓撲序) 時平滑重配鏡頭
+  const isFirstLayoutOrderRef = useRef(true);
+  useEffect(() => {
+    if (isFirstLayoutOrderRef.current) {
+      isFirstLayoutOrderRef.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      fitView({ padding: 0.06, duration: 400 });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [layoutOrder, fitView]);
+
+  // 外部平滑聚焦鏡頭請求 (每個 nonce 僅觸發一次，避免後續切換層級時舊請求劫持鏡頭)
+  const lastHandledFocusNonceRef = useRef<number | null>(null);
   useEffect(() => {
     if (!focusRequest || focusRequest.nodeIds.length === 0) return;
+    if (lastHandledFocusNonceRef.current === focusRequest.nonce) return;
     const validTargets = focusRequest.nodeIds
       .filter((id) => visibleNodeMap.has(id))
       .map((id) => ({ id }));
     if (validTargets.length === 0) return;
 
     const timer = setTimeout(() => {
+      lastHandledFocusNonceRef.current = focusRequest.nonce;
       fitView({
         nodes: validTargets,
         padding: validTargets.length === 1 ? 0.9 : 0.22,
@@ -895,15 +1064,15 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
   const handleNodeMouseEnter = useCallback(
     (_: React.MouseEvent, rfNode: AtlasRFNode) => {
       if (rfNode.type === 'companyNode') {
-        setHoveredNodeId(rfNode.id);
+        hoverStore.setHovered(rfNode.id);
       }
     },
-    []
+    [hoverStore]
   );
 
   const handleNodeMouseLeave = useCallback(() => {
-    setHoveredNodeId(null);
-  }, []);
+    hoverStore.setHovered(null);
+  }, [hoverStore]);
 
   const miniMapNodeColor = useCallback((rfNode: Node) => {
     if (rfNode.type === 'layerHeader') return 'transparent';
@@ -923,7 +1092,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
 
   return (
     <div className="relative flex-1 flex flex-col min-h-0 min-w-0 bg-slate-950 overflow-hidden">
-      {/* 畫布頂部專屬工具列 (獨立排版列，徹底杜絕覆蓋層級標頭與模式工具列) */}
+      {/* 畫布頂部專屬工具列 (獨立排版列，含排版序切換器與反毛線球密度控制) */}
       <div
         data-testid="canvas-toolbar"
         className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-900/85 border-b border-slate-800/90 z-10 select-none"
@@ -938,6 +1107,40 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
             <Maximize2 className="w-3 h-3 text-indigo-400" />
             全景適配 ({visibleNodes.length} 家)
           </button>
+
+          {/* 排版序切換：產業分類序 (L1→L8) vs 物理供給拓撲序 (L1→L2→L3→L5→L4→L6→L7→L8) */}
+          <div
+            data-testid="layout-order-toggle"
+            className="flex items-center gap-0.5 bg-slate-950/90 border border-slate-700/80 p-0.5 rounded-md text-[11px]"
+          >
+            <ArrowRightLeft className="w-3 h-3 text-slate-400 mx-1 shrink-0" />
+            <button
+              type="button"
+              data-testid="layout-order-industry"
+              onClick={() => setLayoutOrder('INDUSTRY')}
+              title="依 MECE 產業分類序排列：L1 → L2 → L3 → L4 → L5 → L6 → L7 → L8"
+              className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                layoutOrder === 'INDUSTRY'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              產業分類序 (L1→L8)
+            </button>
+            <button
+              type="button"
+              data-testid="layout-order-topology"
+              onClick={() => setLayoutOrder('TOPOLOGY')}
+              title="依物理供給拓撲序排列：L1 → L2 → L3 → L5(晶圓代工) → L4(IC設計) → L6 → L7 → L8，使台積電→Fabless 實體晶圓供給順向右行"
+              className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                layoutOrder === 'TOPOLOGY'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              物理供給拓撲序 (L5→L4)
+            </button>
+          </div>
 
           {selectedSubsector && (
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-cyan-950/90 border border-cyan-500/80 text-cyan-200 text-[11px]">
@@ -959,7 +1162,7 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
             </div>
           )}
 
-          <div className="hidden xl:flex items-center gap-2.5 text-[10px] text-slate-400 pl-1">
+          <div className="hidden 2xl:flex items-center gap-2.5 text-[10px] text-slate-400 pl-1">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-rose-500" />
               獨家瓶頸
@@ -1005,49 +1208,142 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         </div>
       </div>
 
-      {/* React Flow 主畫布 */}
-      <div className="relative flex-1 min-h-0">
-        <ReactFlow
-          nodes={rfNodes}
-          edges={rfEdges}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          onNodeClick={handleNodeClick}
-          onNodeMouseEnter={handleNodeMouseEnter}
-          onNodeMouseLeave={handleNodeMouseLeave}
-          onPaneClick={() => onSelectNode(null)}
-          nodesConnectable={false}
-          minZoom={0.18}
-          maxZoom={2.0}
-          defaultViewport={{ x: 24, y: 24, zoom: 0.55 }}
-          proOptions={{ hideAttribution: true }}
-          className="bg-slate-950"
+      {/* React Flow 主畫布 (由 HoverStoreContext 提供 O(deg) 零重建懸停高亮) */}
+      <HoverStoreContext.Provider value={hoverStore}>
+        <div
+          ref={canvasWrapRef}
+          data-hover-active="false"
+          data-hover-dim-nodes={shouldHoverDimNodes ? 'true' : 'false'}
+          className="relative flex-1 min-h-0"
         >
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={24}
-            size={1.2}
-            color="#1E293B"
-          />
+          {/* 懸停邊專用 SVG 箭頭定義 (零重建即可顯示對應色箭頭) */}
+          <svg
+            aria-hidden="true"
+            style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}
+          >
+            <defs>
+              <marker
+                id="atlas-hover-arrow-emerald"
+                viewBox="-10 -10 20 20"
+                refX="0"
+                refY="0"
+                markerWidth="14"
+                markerHeight="14"
+                orient="auto-start-reverse"
+                markerUnits="userSpaceOnUse"
+              >
+                <polyline
+                  points="-5,-4 0,0 -5,4 -5,-4"
+                  fill="#34D399"
+                  stroke="#34D399"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </marker>
+              <marker
+                id="atlas-hover-arrow-sky"
+                viewBox="-10 -10 20 20"
+                refX="0"
+                refY="0"
+                markerWidth="14"
+                markerHeight="14"
+                orient="auto-start-reverse"
+                markerUnits="userSpaceOnUse"
+              >
+                <polyline
+                  points="-5,-4 0,0 -5,4 -5,-4"
+                  fill="#38BDF8"
+                  stroke="#38BDF8"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </marker>
+              <marker
+                id="atlas-hover-arrow-rose"
+                viewBox="-10 -10 20 20"
+                refX="0"
+                refY="0"
+                markerWidth="14"
+                markerHeight="14"
+                orient="auto-start-reverse"
+                markerUnits="userSpaceOnUse"
+              >
+                <polyline
+                  points="-5,-4 0,0 -5,4 -5,-4"
+                  fill="#F43F5E"
+                  stroke="#F43F5E"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </marker>
+            </defs>
+          </svg>
 
-          <Controls
-            position="bottom-left"
-            showInteractive={false}
-            className="!bg-slate-900/95 !border !border-slate-700 !rounded-lg !shadow-xl"
-          />
+          <ReactFlow
+            nodes={rfNodes}
+            edges={rfEdges}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            onNodeClick={handleNodeClick}
+            onNodeMouseEnter={handleNodeMouseEnter}
+            onNodeMouseLeave={handleNodeMouseLeave}
+            onPaneClick={() => onSelectNode(null)}
+            nodesConnectable={false}
+            minZoom={0.18}
+            maxZoom={2.0}
+            defaultViewport={{ x: 24, y: 24, zoom: 0.55 }}
+            proOptions={{ hideAttribution: true }}
+            className="bg-slate-950"
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={24}
+              size={1.2}
+              color="#1E293B"
+            />
 
-          <MiniMap
-            position="bottom-right"
-            nodeColor={miniMapNodeColor}
-            nodeStrokeColor={miniMapStrokeColor}
-            nodeStrokeWidth={2}
-            maskColor="rgba(2, 6, 23, 0.72)"
-            pannable
-            zoomable
-            className="!bg-slate-900/95 !border !border-slate-700 !rounded-xl !shadow-xl"
-          />
-        </ReactFlow>
-      </div>
+            <Controls
+              position="bottom-left"
+              showInteractive={false}
+              className="!bg-slate-900/95 !border !border-slate-700 !rounded-lg !shadow-xl"
+            />
+
+            <MiniMap
+              position="bottom-right"
+              nodeColor={miniMapNodeColor}
+              nodeStrokeColor={miniMapStrokeColor}
+              nodeStrokeWidth={2}
+              maskColor="rgba(2, 6, 23, 0.72)"
+              pannable
+              zoomable
+              className="!bg-slate-900/95 !border !border-slate-700 !rounded-xl !shadow-xl"
+            />
+          </ReactFlow>
+
+          {/* 當使用者清空所有層級時提供一鍵恢復導引，避免純黑空畫面 */}
+          {visibleNodes.length === 0 && nodes.length > 0 && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+              <div className="pointer-events-auto rounded-xl bg-slate-900/95 border border-slate-700 px-5 py-4 text-center space-y-2.5 shadow-2xl">
+                <p className="text-xs text-slate-300 font-medium">
+                  目前未選取任何供應鏈層級
+                </p>
+                {onRestoreAllLayers && (
+                  <button
+                    type="button"
+                    onClick={onRestoreAllLayers}
+                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors"
+                  >
+                    恢復顯示全 8 層 ({nodes.length} 家)
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </HoverStoreContext.Provider>
     </div>
   );
 };

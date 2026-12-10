@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { BEGINNER_STEPS, BeginnerStep } from '../../data/beginnerSteps';
 import { AtlasNode } from '../../types/atlas';
 import { formatNodeNames } from '../../utils/formatters';
@@ -31,25 +31,49 @@ export const BeginnerTour: React.FC<BeginnerTourProps> = ({
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const step: BeginnerStep = BEGINNER_STEPS[currentStepIndex];
+  const isLastStep = currentStepIndex >= BEGINNER_STEPS.length - 1;
 
-  const nodeMap = new Map(allNodes.map((n) => [n.id, n]));
+  const nodeMap = useMemo(
+    () => new Map(allNodes.map((n) => [n.id, n])),
+    [allNodes]
+  );
 
-  // 自動播放計時器 (每 8 秒前進一步)
+  const onStepChangeRef = useRef(onStepChange);
+  onStepChangeRef.current = onStepChange;
+
+  // 自動播放計時器：每 8 秒前進一步，抵達最後一站後自然停止 (不因父層重繪重置倒數)
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval>;
-    if (isPlaying) {
-      timer = setInterval(() => {
-        onStepChange((currentStepIndex + 1) % BEGINNER_STEPS.length);
-      }, 8000);
+    if (!isPlaying) return;
+    if (currentStepIndex >= BEGINNER_STEPS.length - 1) {
+      setIsPlaying(false);
+      return;
     }
-    return () => clearInterval(timer);
-  }, [isPlaying, currentStepIndex, onStepChange]);
+    const timer = setTimeout(() => {
+      const nextIdx = currentStepIndex + 1;
+      onStepChangeRef.current(nextIdx);
+      if (nextIdx >= BEGINNER_STEPS.length - 1) {
+        setIsPlaying(false);
+      }
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [isPlaying, currentStepIndex]);
+
+  const handleTogglePlay = () => {
+    if (!isPlaying && isLastStep) {
+      onStepChange(0);
+      setIsPlaying(true);
+    } else {
+      setIsPlaying((prev) => !prev);
+    }
+  };
 
   const handlePrev = () => {
+    setIsPlaying(false);
     onStepChange(Math.max(0, currentStepIndex - 1));
   };
 
   const handleNext = () => {
+    setIsPlaying(false);
     onStepChange(Math.min(BEGINNER_STEPS.length - 1, currentStepIndex + 1));
   };
 
@@ -63,7 +87,10 @@ export const BeginnerTour: React.FC<BeginnerTourProps> = ({
         {BEGINNER_STEPS.map((s, idx) => (
           <div
             key={s.step}
-            onClick={() => onStepChange(idx)}
+            onClick={() => {
+              setIsPlaying(false);
+              onStepChange(idx);
+            }}
             className={`flex-1 cursor-pointer transition-all ${
               idx === currentStepIndex
                 ? 'bg-indigo-500 shadow-sm shadow-indigo-400'
@@ -87,14 +114,17 @@ export const BeginnerTour: React.FC<BeginnerTourProps> = ({
 
         <div className="flex items-center gap-1.5 shrink-0">
           <button
-            onClick={() => setIsPlaying(!isPlaying)}
+            type="button"
+            onClick={handleTogglePlay}
             className="flex items-center gap-1 px-2 py-1 text-[11px] rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition-all"
           >
             {isPlaying ? <Pause className="w-3 h-3 text-amber-400" /> : <Play className="w-3 h-3 text-emerald-400" />}
-            {isPlaying ? '暫停' : '自動播放'}
+            {isPlaying ? '暫停' : isLastStep ? '重播導覽' : '自動播放'}
           </button>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="關閉初學者導覽"
             className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-200"
           >
             <X className="w-4 h-4" />
@@ -144,6 +174,7 @@ export const BeginnerTour: React.FC<BeginnerTourProps> = ({
             return (
               <button
                 key={nid}
+                type="button"
                 onClick={() => onSelectNode(node)}
                 className="px-2 py-0.5 bg-slate-800/90 hover:bg-indigo-900/60 hover:border-indigo-700 border border-slate-700 rounded text-slate-200 text-[11px] font-medium transition-all flex items-center gap-1"
               >
@@ -160,6 +191,7 @@ export const BeginnerTour: React.FC<BeginnerTourProps> = ({
         {/* 前進後退按鈕 */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
+            type="button"
             onClick={handlePrev}
             disabled={currentStepIndex === 0}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-slate-200 text-[11px] font-medium"
@@ -168,8 +200,9 @@ export const BeginnerTour: React.FC<BeginnerTourProps> = ({
             上一站
           </button>
           <button
+            type="button"
             onClick={handleNext}
-            disabled={currentStepIndex === BEGINNER_STEPS.length - 1}
+            disabled={isLastStep}
             className="flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white text-[11px] font-semibold shadow-md shadow-indigo-900/30"
           >
             下一站

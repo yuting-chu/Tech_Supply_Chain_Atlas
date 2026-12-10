@@ -1,58 +1,99 @@
-# 供應鏈圖譜之計量經濟學與網絡分析架構規範
-(Econometric & Network Analysis Framework)
+# 供應鏈圖譜之計量經濟學與網絡傳導數學架構規範
+(Econometric & Comonotonic Ghosh Supply-Shock Framework)
 
-> **核心學理準則**：本專案嚴格拒絕「無關聯假說之黑箱連線」。所有供應鏈依賴邊（Edges）與衝擊傳導，均須遵循計量經濟學、產業組織理論（Industrial Organization）與網絡拓撲學之嚴密推導。
-
----
-
-## 1. 供應鏈依賴矩陣與 Leontief 投入產出模型
-
-在總體計量經濟學中，投入產出分析（Input-Output Analysis）由 Wassily Leontief 奠定。我們將此架構微觀化至企業與節點層級：
-
-設共有 $n$ 個關鍵半導體節點（技術/產品/企業）。令**技術係數矩陣**為 $A = [a_{ij}]_{n \times n}$：
-$$a_{ij} = \frac{\text{節點 } i \text{ 對節點 } j \text{ 產出之直接依賴價值}}{\text{節點 } j \text{ 之總產值}}$$
-
-- $a_{ij}$ 即為 `edges.dependency_weight`。
-- 若外生衝擊 $\Delta D$（例如：特定關鍵設備斷供、地震導致特定晶圓廠產能歸零）發生在節點群，則通過 Leontief 逆矩陣可計算出整體供應鏈的連鎖產能損失：
-$$\Delta X = (I - A)^{-1} \Delta D$$
-其中 $(I - A)^{-1}$ 為 Leontief 逆矩陣（Leontief Inverse），精確捕捉了「一階 (Direct)」、「二階 (Tier 2)」乃至「第 $k$ 階 (Multi-tier)」的連鎖外溢效應（Spillover Externalities）。
+> **核心學理準則**：本專案嚴格拒絕無學理依據的黑箱圖譜與過度膨脹之線性乘數。所有依賴邊權重、替代彈性、存貨耗盡動態、多路徑合成與附加價值損失（VAaR / OPaR），均須遵循供給驅動投入產出理論（Ghosh Supply-Driven I-O）、Fréchet-Hoeffding 共單調邊界理論、產業組織學（IO）與會計範疇隔離原則。
 
 ---
 
-## 2. 替代彈性與卡脖子權重 (Elasticity of Substitution & Chokepoints)
+## 1. 拓撲正規化與 Ghosh 供給驅動傳導矩陣
 
-傳統供應鏈圖譜常犯的謬誤是：**「將採購金額大等同於重要性高」**。
-事實上，在半導體產業中，極少金額的關鍵化學品（如特種光阻劑、高純度氣體）若中斷，可致數百億美元的晶圓產線全線停擺。
+### 1.1 物理供給有向圖正規化
+全圖包含 **101 個企業節點**（橫跨 L1–L8 共 48 個 MECE 次產業）與 **359 條正規化有向邊**（`SUPPLIES_TO`、`LICENSES_TO`、`CO_DEVELOPS`），所有邊方向一律嚴格定義為**上游供給者 $i \to$ 下游需求者 $j$**，且經 Kahn 拓撲排序驗證全圖為嚴格有向無環圖（DAG，譜半徑 $\rho(T) = 0$）。
 
-本系統引進 **CES (Constant Elasticity of Substitution) 概念**：
-$$\sigma_{ij} = \text{節點 } i \text{ 被其他供應商替代的難易程度}$$
-- 當 $\sigma_{ij} \to 0$（完全互補，無替代品，極端剛性）：此節點為**絕對瓶頸（Chokepoint）**。
-- 當 $\sigma_{ij} \to \infty$（完全替代）：若該供應商中斷，客戶可於數日內無縫轉單，系統性風險趨近於 0。
+### 1.2 稀疏傳導矩陣 $T$ 與 Ghosh 乘數診斷
+相對於需求驅動（Demand-Driven）的 Leontief 模型 $\Delta X = (I-A)^{-1}\Delta D$，上游斷鏈衝擊屬**供給驅動（Supply-Driven）**問題，適用 **Ghosh (1958)** 架構。建構 $n \times n$ 稀疏傳導矩陣 $T$，其中非零項 $T_{ji} = \tau_{ij} \in [0, 1]$ 代表上游 $i$ 停產對下游 $j$ 的單邊有效傳導強度：
 
-在資料庫設計中，`nodes.elasticity_score` 介於 0 與 1 之間：
-- 0.0 ~ 0.2：極難替代（如 ASML EUV、TSMC 先進製程、信越/勝高特定等級晶圓）
-- 0.8 ~ 1.0：高度同質化大宗商品（如通用型被動元件、成熟封測打線）
-
----
-
-## 3. 市場集中度衡量：赫芬達爾-赫希曼指數 (HHI)
-
-為客觀量化各層級與次產業的壟斷/脆弱性程度，我們計算各次產業的 HHI：
-$$\text{HHI} = \sum_{k=1}^{M} s_k^2$$
-其中 $s_k$ 為廠商 $k$ 的市場份額百分比（$0 \le s_k \le 100$）。
-- $\text{HHI} < 1,500$：競爭型市場
-- $1,500 \le \text{HHI} \le 2,500$：中度集中市場
-- $\text{HHI} > 2,500$：高度寡占市場（極易形成供應鏈單點故障 Single Point of Failure）
-
-例如：微影設備（L2）的 EUV 環節 HHI 高達 $100^2 = 10,000$（完全獨占），此即為系統之最大脆弱點。
+- **矩陣範數診斷**：
+  - 欄和範數 $\|T\|_1 = \max_i \sum_j T_{ji}$：衡量單一上游供應商對直接下游之最大總外溢擴散強度。
+  - 列和範數 $\|T\|_\infty = \max_j \sum_i T_{ji}$：衡量單一下游買方承受直接上游依賴之總暴露強度。
+- **譜半徑與收斂條件**：
+  - 若圖為 DAG，則 $\rho(T) = 0 < 1$，線性 Ghosh 逆矩陣 $(I - T)^{-1}$ 必存在，且可於 $O(V + E)$ 逆拓撲動態規劃單次精確求解全體節點之乘數向量 $m = \mathbf{1}^\top (I - T)^{-1}$：
+    $$m_i = 1 + \sum_{j} T_{ji}\, m_j$$
+  - 若於合成測試圖中存在強回饋迴圈導致 $\rho(T) \ge 0.999$，引擎誠實標記 `is_ghosh_convergent = False` 並回傳 `ghosh_linear_multiplier = None`，同時對欄正規化次隨機矩陣 $T_{\text{norm}}$ 施以 $0.999$ 阻尼求解有限之 `ghosh_normalized_multiplier`。
 
 ---
 
-## 4. 避免三大常見資料與計量陷阱
+## 2. 五大實體/會計傳導通道與物理超額期間存貨耗盡模型
 
-1. **雙重計數謬誤 (Double-Counting Trap)**：
-   不可將 L1 材料營收 + L5 晶圓代工營收 + L8 組裝營收直接相加宣稱為市場總產值。系統在呈現投資視圖時，必須區分**總營收 (Gross Output)** 與 **增加值 (Value Added)**。
-2. **長鞭效應 (Bullwhip Effect) 的非線性衝擊**：
-   終端雲端客戶（L8）下調 5% 資本支出，經由庫存調整與前置期傳導，將對 L2 設備商產生 20%~30% 的訂單斷崖。傳導分析模型不可採用純線性假設。
-3. **內生性結盟 (Endogenous Supply Link Formation)**：
-   公司結成供應夥伴具有選擇偏誤（例如美系雲端業者傾向採用美系設計晶片）。分析地緣政治脫鉤（Decoupling）時，不可忽視轉換成本與技術標準鎖定（Path Dependency）。
+傳統模型若對所有供應鏈邊套用同一條存貨緩衝公式，會產生三大計量謬誤：(1) 將長交期（如 EUV 540–720 天）當作「免費緩衝」造成交期符號反轉；(2) 對純軟體/雲端買家（如 Meta DIO=0、Microsoft DIO=4.8）誤判為瞬時 100% 停擺；(3) 人為設定切換剛性下限扭曲高競爭大宗商品之可替代性。
+
+本引擎將 359 條邊嚴格區分為 **5 大 `flow_channel`**：
+
+| `flow_channel` | 邊數 | 經濟實體意義 | 可用緩衝 $B_{ij}$ 與通道上限 $\bar{\phi}(T_{\text{eff}})$ |
+| :--- | :---: | :--- | :--- |
+| `COMPONENT_BOM` | 151 | 晶片、載板、記憶體、散熱、次系統零組件 | 單源次系統：$B = \min\big(\frac{0.30}{1+(L/360)^2}\text{DIO}_j, 38\big) + \min(L, 10)$；多源：$B = \min(0.30\text{DIO}_j, 38) + \min(L, 10)$，$\bar{\phi}=1.0$ |
+| `CAPEX_EQUIPMENT` | 76 | 微影、蝕刻、沉積、量測、ATE 測試設備 | 既裝機台備品與維運韌性：$B = \min(0.25\text{DIO}_j, 25) + 18$（解耦新機 540–720d 交期），$\bar{\phi} = \min(0.42 + 0.48\frac{T_{\text{eff}}}{365}, 0.90)$ |
+| `CONSUMABLE_OPEX` | 55 | 矽晶圓、光阻、光罩基板、特氣、ABF 膜 | 晶圓廠原物料庫存 + 物理運輸：$B = \min(0.30\text{DIO}_j, 35) + \min(L, 7)$，耗盡即停產，$\bar{\phi}=1.0$ |
+| `CAPEX_INFRA` | 39 | AI 伺服器、交換器、雲端資料中心基建 | 既有機群緩衝 $B = 35\text{d}$（修正雲端商低 DIO 瞬時滿格），$\bar{\phi} = \min(0.35 + 0.30\frac{T_{\text{eff}}}{365}, 0.65)$ |
+| `RND_IP_LICENSE` | 38 | EDA 工具與矽智財 (IP) 授權 | 已流片在產光罩緩衝 $B = 40\text{d}$（不誤套軟體企業 DIO=0），$\bar{\phi} = \min(0.45 + 0.45\frac{T_{\text{eff}}}{365}, 0.90)$ |
+
+### 2.1 單邊有效傳導係數 $\tau_{ij} \in [0, 1]$
+令外生斷鏈持續天數為 $T_{\text{shock}} \in [1, 365]$，上游累積傳導時滯為 $\Lambda_i \ge 0$，則下游有效受衝擊視窗為 $T_{\text{eff}} = \max(T_{\text{shock}} - \Lambda_i, 0)$：
+
+1. **切換剛性 $R_{ij}$**（移除 0.40 人為下限，並以交期鎖定校正符號，保證 $\frac{\partial \tau_{ij}}{\partial L_{ij}} \ge 0$）：
+   $$R_{ij} = \begin{cases} 1.0, & \text{if } \text{is\_single\_source} = \text{True} \\ \text{clip}\!\left(1 - \frac{e_i}{1 + L_{ij} / 180},\; 0.05,\; 1.0\right), & \text{otherwise} \end{cases}$$
+   其中 $e_i \in [0.01, 0.85]$ 為上游節點 `elasticity_score`（0 = 完全剛性壟斷，1 = 高度可替代）。
+2. **物理超額期間存貨耗盡係數 $\phi_{ij}$**（含緩衝期預防性減產係數 $\alpha$）：
+   $$\phi_{ij} = \bar{\phi}(T_{\text{eff}}) \cdot \left(\alpha\,\frac{\min(T_{\text{eff}}, B_{ij})}{T_{\text{shock}}} + \frac{\max(T_{\text{eff}} - B_{ij}, 0)}{T_{\text{shock}}}\right)$$
+3. **單邊有效傳導係數**：
+   $$\tau_{ij} = \text{clip}\!\left(a_{ij} \cdot R_{ij} \cdot \phi_{ij},\; 0,\; 1\right)$$
+
+---
+
+## 3. 雙緩衝 Pareto 共單調波前與同次產業 CES 替代合成
+
+在單一外生衝擊源 $u_0$（強度 $s_0 \in [0, 1]$）經由多條菱形路徑（如 `TSMC → NVIDIA → Foxconn` 與 `TSMC → Broadcom → Foxconn`）同時抵達下游節點 $j$ 時，兩條路徑源於**同一個外生事件（完全正相關 / Comonotonic）**。若誤用獨立事件聯集 $1 - \prod (1 - s_i \tau_{ij})$，會造成嚴重重複加總與「Tier-2/3 雲端巨頭受損高於 Tier-1 獨家客戶 NVIDIA」之單調性反轉。
+
+本引擎採用**嚴格雙緩衝 (Double-Buffered) Pareto 時滯–受損波前傳導**（精確截斷於 `max_depth`）：
+
+1. **跨 MECE 次產業（完全互補 / Leontief 瓶頸）**：依 Fréchet-Hoeffding 單源共單調上界，取各次產業瓶頸最大值 $\max_g(s_{j,g})$。
+2. **同 MECE 次產業多競爭供應商（份額加權 CES 替代）**：針對同一買家 $j$ 於同一 MECE 次產業 $g$ 內之多源非獨家供應商（$|\mathcal{C}_{j,g}| \ge 2$），於每個抵達時滯門檻 $\Lambda$ 以依賴權重總和 $W_{\text{comp}} = \sum_{k \in \mathcal{C}_{j,g}} a_{kj}$ 正規化合成：
+   $$s_{j,g}(\Lambda) = \min\!\left(\sum_{k \in \mathcal{C}_{j,g},\,\Lambda_k \le \Lambda} \frac{s_k \tau_{kj}}{\max(W_{\text{comp}}, 1.0)},\; \max_{k} s_k,\; s_0\right)$$
+   獨家瓶頸邊 (`is_single_source=True`) 嚴格獨立於競爭群組之外，避免獨家產品權重稀釋同次產業多源競爭者。
+3. **Pareto 非支配前緣修剪**：每節點保留 $(\Lambda, s)$ 非支配前緣（$\Lambda_A \le \Lambda_B \land s_A \ge s_B \implies A \succ B$），保證：
+   - 零權重邊與極弱捷徑絕不污染主瓶頸之物理時滯；
+   - 對任意 $T_1 < T_2$ 嚴格滿足時間單調性 $s_j(T_1) \le s_j(T_2)$；
+   - 對任意節點嚴格滿足單源共單調上界 $0 \le s_j \le s_0$；
+   - 同步記錄實際傳導有效衝擊 ($\ge 0.5\%$) 之因果邊集合 `active_propagation_edge_ids` 與主導瓶頸樹 `bottleneck_edge_ids`。
+
+---
+
+## 4. 無偏附加價值風險值 (VAaR)、OPaR 與範疇隔離
+
+為杜絕供應鏈加總時常見之**雙重計數謬誤（Double-Counting Trap）**，損失評估不將各層總營收混為一談，而是同時回報三組嚴格定義之指標，並拆解為 **自有損失 (Own)** 與 **下游外溢損失 (Spillover)**：
+
+1. **有效半導體/雲端部門營收**：
+   $$R_j^{\text{eff}} = \begin{cases} 0, & \text{if } \text{entity\_scope}_j = \text{INTERNAL\_DIVISION} \\ R_j \cdot \rho_j^{\text{seg}}, & \text{otherwise} \end{cases}$$
+   其中 $\rho_j^{\text{seg}} \in [0, 1]$ 為年報佐證之 `segment_revenue_ratio`（例如 Samsung Foundry、AWS、Google Cloud、Ajinomoto 電子材料部門 6%、Hoya IT 部門 38%）。
+2. **雙口徑有效利潤率 (`margin_basis`)**：
+   - **`ttm`**：採用 `quarterly_4q_gaap` 4Q GAAP TTM 毛利率/營益率；`BUSINESS_UNIT` 節點優先採用年報佐證之部門毛利率/營益率覆寫（例如 Samsung Foundry 部門營益率獨立於集團記憶體高點）。
+   - **`through_the_cycle`**：採用 3Y–4Y 年度面板 (`company_financial_history`) 跨景氣週期平均利潤率（部門節點輔以有界週期比溫和調整），防止於記憶體或 AI 景氣峰頂高估長期損失。
+3. **三項無偏風險值**（對負利潤率企業以 $\max(\cdot, 0)$ 防護，絕不產出負損失）：
+   - **營收風險值 (Revenue at Risk)**：$\text{RevRisk}_j = R_j^{\text{eff}} \cdot \frac{T_{\text{shock}}}{365} \cdot s_j$
+   - **附加價值風險值 (VAaR)**：$\text{VAaR}_j = R_j^{\text{eff}} \cdot \frac{\max(\text{GM}_j^{\text{eff}}, 0)}{100} \cdot \frac{T_{\text{shock}}}{365} \cdot s_j$
+   - **營業利益風險值 (OPaR)**：$\text{OPaR}_j = R_j^{\text{eff}} \cdot \frac{\max(\text{OM}_j^{\text{eff}}, 0)}{100} \cdot \frac{T_{\text{shock}}}{365} \cdot s_j$
+4. **系統性風險排行 (`calculate_systemic_risk_index`)**：
+   遍歷全網 101 個節點計算斷鏈外溢效應，預設依 **Spillover VAaR**（總 VAaR 扣除衝擊源自身 Own VAaR）降冪排序，使下游出度為 0 的 L8 終端匯點外溢嚴格為 `$0.00B`，忠實反映台積電、Hoya、ASML、Stella Chemifa、KLA、Carl Zeiss、TRUMPF、Ajinomoto 等真正全球系統性瓶頸。
+
+---
+
+## 5. 市場集中度 (HHI) 與守恆約束
+
+各 MECE 次產業之市場集中度採美國司法部/FTC 併購指引分類：
+$$\text{HHI}_g = \sum_{k \in g} s_k^2 \quad \text{s.t.} \quad \sum_{k \in g} s_k \le 100\%$$
+- $\text{HHI} \ge 5,000$：`MONOPOLY_RISK`（極度壟斷瓶頸）
+- $2,500 \le \text{HHI} < 5,000$：`HIGHLY_CONCENTRATED`（高度集中寡占）
+- $1,500 \le \text{HHI} < 2,500$：`MODERATELY_CONCENTRATED`（中度集中）
+- $\text{HHI} < 1,500$：`COMPETITIVE`（分散競爭）
+
+所有次產業平均營益率 (`avg_margin_pct`) 均由 `companies` 表真實有效部門/合併營益率動態聚合計算（排除 `INTERNAL_DIVISION`），確保財務單一真相。

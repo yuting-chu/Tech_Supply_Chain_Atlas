@@ -1,15 +1,13 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import { LayerNav } from './components/LayerNav/LayerNav';
 import { AtlasGraph, FocusRequest } from './components/GraphView/AtlasGraph';
 import { DetailPanel } from './components/DetailPanel/DetailPanel';
-import { ShockModal } from './components/ShockModal/ShockModal';
-import { SystemicRiskDrawer } from './components/SystemicRiskDrawer/SystemicRiskDrawer';
 import { BeginnerTour } from './components/BeginnerTour/BeginnerTour';
 import { CareerBar } from './components/CareerNav/CareerBar';
 import { InvestorBar } from './components/InvestorNav/InvestorBar';
 import { BEGINNER_STEPS } from './data/beginnerSteps';
 import { MajorCategory } from './data/careerData';
-import { resolveNodeFinancialProfile } from './data/investorData';
+import { matchesInvestorFilter } from './data/investorData';
 import {
   Layer,
   Subsector,
@@ -19,6 +17,7 @@ import {
   ShockSimulationResponse,
   ViewMode,
   InvestorFilter,
+  MarginBasis,
 } from './types/atlas';
 import {
   Database,
@@ -35,9 +34,22 @@ import {
 } from 'lucide-react';
 import { formatNodeNames } from './utils/formatters';
 
+// 延遲載入重型模擬彈窗與系統性風險排行榜，縮減首屏 JS 體積
+const ShockModal = React.lazy(() =>
+  import('./components/ShockModal/ShockModal').then((m) => ({ default: m.ShockModal }))
+);
+const SystemicRiskDrawer = React.lazy(() =>
+  import('./components/SystemicRiskDrawer/SystemicRiskDrawer').then((m) => ({
+    default: m.SystemicRiskDrawer,
+  }))
+);
+
+const ALL_LAYERS = [1, 2, 3, 4, 5, 6, 7, 8];
+
 export default function App() {
   const [layers, setLayers] = useState<Layer[]>([]);
-  const [selectedLayers, setSelectedLayers] = useState<number[]>([1, 2, 3, 4, 5, 6, 7, 8]);
+  const [selectedLayers, setSelectedLayers] = useState<number[]>(ALL_LAYERS);
+  const [isLayerNavCollapsed, setIsLayerNavCollapsed] = useState<boolean>(false);
   const [selectedSubsector, setSelectedSubsector] = useState<Subsector | null>(null);
   const [nodes, setNodes] = useState<AtlasNode[]>([]);
   const [edges, setEdges] = useState<AtlasEdge[]>([]);
@@ -55,6 +67,7 @@ export default function App() {
   const [isShockModalOpen, setIsShockModalOpen] = useState(false);
   const [isSystemicRiskOpen, setIsSystemicRiskOpen] = useState(false);
   const [simulationResult, setSimulationResult] = useState<ShockSimulationResponse | null>(null);
+  const [simulationMaxDepth, setSimulationMaxDepth] = useState<number>(5);
   const [shockMap, setShockMap] = useState<Record<string, AffectedNode>>({});
   const [shockInitialNodeId, setShockInitialNodeId] = useState<string>('COMP_TSMC');
 
@@ -67,10 +80,13 @@ export default function App() {
   // 投資人模式狀態
   const [selectedInvestorFilter, setSelectedInvestorFilter] = useState<InvestorFilter>('ALL');
 
-  // 全域企業搜尋狀態與點擊外部收合監聽
+  // 全域企業搜尋狀態 (含 Ctrl+K 快捷鍵與上下方向鍵導航)
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchListboxRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -85,10 +101,37 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Ctrl+K / Cmd+K 全域聚焦搜尋列（彈窗或抽屜開啟時不搶奪焦點）
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if (isShockModalOpen || isSystemicRiskOpen) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        setIsSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [isShockModalOpen, isSystemicRiskOpen]);
+
   const requestCameraFocus = useCallback((nodeIds: string[]) => {
     if (nodeIds.length === 0) return;
     setFocusRequest({ nodeIds, nonce: Date.now() + Math.random() });
   }, []);
+
+  const clearShockOverlay = useCallback(() => {
+    setSimulationResult(null);
+    setSimulationMaxDepth(5);
+    setShockMap({});
+  }, []);
+
+  // 目前可見層級之節點子集 (供模式符合數精準對應畫布真實顯示)
+  const visibleNodes = useMemo(
+    () => nodes.filter((n) => selectedLayers.includes(n.layer_id)),
+    [nodes, selectedLayers]
+  );
 
   // 建立次產業查詢字典 (支援 DetailPanel 與 LayerNav 同步)
   const subsectorById = useMemo(() => {
@@ -122,15 +165,59 @@ export default function App() {
       .slice(0, 10);
   }, [nodes, searchQuery]);
 
-  const handleSelectSearchResult = (node: AtlasNode) => {
-    setSelectedSubsector(null);
-    setSelectedNode(node);
-    if (!selectedLayers.includes(node.layer_id)) {
-      setSelectedLayers((prev) => [...prev, node.layer_id]);
+  // 搜尋關鍵字變更時重置方向鍵高亮索引
+  useEffect(() => {
+    setActiveSearchIndex(0);
+  }, [searchQuery]);
+
+  // 鍵盤方向鍵上下導航時，自動將高亮結果捲動至下拉視窗可視區內
+  useEffect(() => {
+    if (!isSearchOpen || filteredSearchNodes.length === 0) return;
+    const activeEl = searchListboxRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    activeEl?.scrollIntoView({ block: 'nearest' });
+  }, [activeSearchIndex, isSearchOpen, filteredSearchNodes.length]);
+
+  const handleSelectSearchResult = useCallback(
+    (node: AtlasNode) => {
+      setSelectedSubsector(null);
+      setSelectedNode(node);
+      setSelectedLayers((prev) =>
+        prev.includes(node.layer_id) ? prev : [...prev, node.layer_id]
+      );
+      requestCameraFocus([node.id]);
+      setSearchQuery('');
+      setIsSearchOpen(false);
+      setActiveSearchIndex(0);
+      searchInputRef.current?.blur();
+    },
+    [requestCameraFocus]
+  );
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      setIsSearchOpen(false);
+      searchInputRef.current?.blur();
+      return;
     }
-    requestCameraFocus([node.id]);
-    setSearchQuery('');
-    setIsSearchOpen(false);
+    if (filteredSearchNodes.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIsSearchOpen(true);
+      setActiveSearchIndex((prev) => (prev + 1) % filteredSearchNodes.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsSearchOpen(true);
+      setActiveSearchIndex(
+        (prev) => (prev - 1 + filteredSearchNodes.length) % filteredSearchNodes.length
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = filteredSearchNodes[activeSearchIndex] || filteredSearchNodes[0];
+      if (target) {
+        handleSelectSearchResult(target);
+      }
+    }
   };
 
   // 載入資料 (含錯誤處理與一鍵重試)
@@ -214,6 +301,10 @@ export default function App() {
     }
   };
 
+  const handleRestoreAllLayers = useCallback(() => {
+    setSelectedLayers(ALL_LAYERS);
+  }, []);
+
   // 次產業篩選與鏡頭平滑聚焦
   const handleSelectSubsector = useCallback(
     (sub: Subsector | null) => {
@@ -235,9 +326,12 @@ export default function App() {
     [nodes, selectedNode, requestCameraFocus]
   );
 
-  // 初學者導覽控制
+  // 初學者導覽控制 (進入時清除衝擊熱圖，避免 hasShock 劫持淡化優先序)
   const handleStartTour = () => {
+    clearShockOverlay();
     setSelectedSubsector(null);
+    setSelectedMajor('ALL');
+    setSelectedInvestorFilter('ALL');
     setViewMode('BEGINNER_TOUR');
     setTourStepIndex(0);
     const step = BEGINNER_STEPS[0];
@@ -247,79 +341,107 @@ export default function App() {
     requestCameraFocus(step.featuredNodeIds);
   };
 
-  const handleTourStepChange = (newIndex: number) => {
-    setTourStepIndex(newIndex);
-    const step = BEGINNER_STEPS[newIndex];
-    setSelectedLayers([step.layerId]);
-    const firstNode = nodes.find((n) => n.id === step.featuredNodeIds[0]);
-    if (firstNode) setSelectedNode(firstNode);
-    requestCameraFocus(step.featuredNodeIds);
-  };
+  const handleTourStepChange = useCallback(
+    (newIndex: number) => {
+      setTourStepIndex(newIndex);
+      const step = BEGINNER_STEPS[newIndex];
+      setSelectedLayers([step.layerId]);
+      const firstNode = nodes.find((n) => n.id === step.featuredNodeIds[0]);
+      if (firstNode) setSelectedNode(firstNode);
+      requestCameraFocus(step.featuredNodeIds);
+    },
+    [nodes, requestCameraFocus]
+  );
+
+  const handleCloseShockModal = useCallback(() => setIsShockModalOpen(false), []);
+  const handleCloseSystemicRisk = useCallback(() => setIsSystemicRiskOpen(false), []);
 
   const handleCloseTour = () => {
     setViewMode('EXPLORE');
-    setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
+    setSelectedLayers(ALL_LAYERS);
     if (nodes.length > 0) {
       requestCameraFocus(nodes.map((n) => n.id));
     }
   };
 
-  // 求職者模式控制
+  // 求職者模式控制 (清除 shockMap 並於離開單層導覽或全未選時恢復全 8 層)
   const handleStartCareerMode = () => {
     if (viewMode === 'CAREER_NAVIGATOR') {
       setViewMode('EXPLORE');
       setSelectedMajor('ALL');
-      setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
+      setSelectedLayers(ALL_LAYERS);
     } else {
+      clearShockOverlay();
       setSelectedSubsector(null);
+      setSelectedInvestorFilter('ALL');
+      if (viewMode === 'BEGINNER_TOUR' || selectedLayers.length === 0) {
+        setSelectedLayers(ALL_LAYERS);
+      }
       setViewMode('CAREER_NAVIGATOR');
       setSelectedMajor('ALL');
     }
   };
 
-  const matchingMajorCount = useMemo(() => {
+  const matchingMajorVisibleCount = useMemo(() => {
+    if (selectedMajor === 'ALL') return visibleNodes.length;
+    return visibleNodes.filter((n) => n.metadata?.hiring_majors?.includes(selectedMajor)).length;
+  }, [visibleNodes, selectedMajor]);
+
+  const matchingMajorAllCount = useMemo(() => {
     if (selectedMajor === 'ALL') return nodes.length;
     return nodes.filter((n) => n.metadata?.hiring_majors?.includes(selectedMajor)).length;
   }, [nodes, selectedMajor]);
 
   const handleSelectMajor = (major: MajorCategory | 'ALL') => {
     setSelectedMajor(major);
-    setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
+    if (selectedLayers.length === 0) {
+      setSelectedLayers(ALL_LAYERS);
+    }
   };
 
-  // 投資人模式控制
+  // 投資人模式控制 (清除 shockMap 並於離開單層導覽或全未選時恢復全 8 層)
   const handleStartInvestorMode = () => {
     if (viewMode === 'INVESTOR') {
       setViewMode('EXPLORE');
       setSelectedInvestorFilter('ALL');
-      setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
+      setSelectedLayers(ALL_LAYERS);
     } else {
+      clearShockOverlay();
       setSelectedSubsector(null);
+      setSelectedMajor('ALL');
+      if (viewMode === 'BEGINNER_TOUR' || selectedLayers.length === 0) {
+        setSelectedLayers(ALL_LAYERS);
+      }
       setViewMode('INVESTOR');
       setSelectedInvestorFilter('ALL');
     }
   };
 
-  const matchingInvestorCount = useMemo(() => {
+  const handleSelectInvestorFilter = (filter: InvestorFilter) => {
+    setSelectedInvestorFilter(filter);
+    if (selectedLayers.length === 0) {
+      setSelectedLayers(ALL_LAYERS);
+    }
+  };
+
+  const matchingInvestorVisibleCount = useMemo(() => {
+    if (selectedInvestorFilter === 'ALL') return visibleNodes.length;
+    return visibleNodes.filter((n) => matchesInvestorFilter(n, selectedInvestorFilter)).length;
+  }, [visibleNodes, selectedInvestorFilter]);
+
+  const matchingInvestorAllCount = useMemo(() => {
     if (selectedInvestorFilter === 'ALL') return nodes.length;
-    return nodes.filter((n) => {
-      const inv = resolveNodeFinancialProfile(n);
-      if (!inv) return false;
-      if (selectedInvestorFilter === 'HIGH_MARGIN') return inv.grossMarginPct >= 50;
-      if (selectedInvestorFilter === 'CUSTOMER_CONCENTRATION')
-        return Boolean(inv.highConcentrationCustomer);
-      if (selectedInvestorFilter === 'GEOPOLITICAL_RISK')
-        return inv.geopoliticalStatus !== 'CLEAN';
-      return true;
-    }).length;
+    return nodes.filter((n) => matchesInvestorFilter(n, selectedInvestorFilter)).length;
   }, [nodes, selectedInvestorFilter]);
 
-  // 衝擊模擬控制
+  // 衝擊模擬控制 (完整傳遞 max_depth 與 margin_basis，並隔離其他視角模式)
   const handleRunSimulation = useCallback(
     async (
       nodeId: string,
       shockPct: number,
-      durationDays: number = 90
+      durationDays: number = 90,
+      maxDepth: number = 5,
+      marginBasis: MarginBasis = 'ttm'
     ): Promise<ShockSimulationResponse | null> => {
       try {
         const res = await fetch('/api/v1/simulate/shock', {
@@ -329,6 +451,8 @@ export default function App() {
             node_id: nodeId,
             shock_pct: shockPct,
             duration_days: durationDays,
+            max_depth: maxDepth,
+            margin_basis: marginBasis,
           }),
         });
         if (!res.ok) {
@@ -339,14 +463,18 @@ export default function App() {
         if (json?.data) {
           const data: ShockSimulationResponse = json.data;
           setSimulationResult(data);
+          setSimulationMaxDepth(maxDepth);
+          setShockInitialNodeId(nodeId);
           const map: Record<string, AffectedNode> = {};
           data.affected_nodes.forEach((n) => {
             map[n.node_id] = n;
           });
           setShockMap(map);
           setSelectedSubsector(null);
-          setSelectedLayers([1, 2, 3, 4, 5, 6, 7, 8]);
-          setViewMode((prev) => (prev === 'BEGINNER_TOUR' ? 'EXPLORE' : prev));
+          setSelectedMajor('ALL');
+          setSelectedInvestorFilter('ALL');
+          setSelectedLayers(ALL_LAYERS);
+          setViewMode('EXPLORE');
           return data;
         }
       } catch (err) {
@@ -357,17 +485,12 @@ export default function App() {
     []
   );
 
-  const handleResetSimulation = () => {
-    setSimulationResult(null);
-    setShockMap({});
-  };
-
   const handleOpenShockWithNode = (nodeId: string) => {
     setShockInitialNodeId(nodeId);
     setIsShockModalOpen(true);
   };
 
-  // 系統性風險榜：一鍵聚焦節點
+  // 系統性風險榜 / 衝擊模擬明細：一鍵聚焦節點
   const handleFocusNodeById = useCallback(
     (nodeId: string) => {
       const target = nodes.find((n) => n.id === nodeId);
@@ -386,15 +509,22 @@ export default function App() {
 
   // 系統性風險榜：一鍵模擬此節點衝擊並呈現全網熱圖
   const handleSimulateFromLeaderboard = useCallback(
-    async (nodeId: string, shockPct: number, durationDays: number) => {
+    async (
+      nodeId: string,
+      shockPct: number,
+      durationDays: number,
+      marginBasis: MarginBasis = 'ttm'
+    ): Promise<boolean> => {
       setShockInitialNodeId(nodeId);
-      const data = await handleRunSimulation(nodeId, shockPct, durationDays);
+      const data = await handleRunSimulation(nodeId, shockPct, durationDays, 5, marginBasis);
       if (data) {
         const target = nodes.find((n) => n.id === nodeId);
         if (target) setSelectedNode(target);
         const affectedIds = data.affected_nodes.slice(0, 12).map((a) => a.node_id);
         requestCameraFocus(affectedIds.length > 0 ? affectedIds : [nodeId]);
+        return true;
       }
+      return false;
     },
     [handleRunSimulation, nodes, requestCameraFocus]
   );
@@ -410,12 +540,12 @@ export default function App() {
   return (
     <div className="flex flex-col h-screen w-screen bg-slate-950 overflow-hidden font-sans">
       {/* 頂部全域導航列 */}
-      <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between gap-2 shrink-0 z-30">
-        <div className="flex items-center gap-2.5 shrink-0">
+      <header className="h-14 bg-slate-900 border-b border-slate-800 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-30">
+        <div className="flex items-center gap-2 shrink-0">
           <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-black shadow-md shadow-indigo-500/20">
             Ω
           </div>
-          <div>
+          <div className="hidden sm:block">
             <h1 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
               Tech Supply Chain Atlas
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-400 border border-indigo-800">
@@ -426,26 +556,32 @@ export default function App() {
           </div>
         </div>
 
-        {/* 全域企業中英文搜尋列 */}
-        <div ref={searchContainerRef} className="relative w-56 xl:w-64 hidden md:block">
+        {/* 全域企業中英文搜尋列 (全視窗寬度可用 + Ctrl+K 快捷鍵 + 鍵盤方向鍵導航) */}
+        <div ref={searchContainerRef} className="relative flex-1 max-w-[15rem] min-w-[110px]">
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
+              ref={searchInputRef}
+              data-testid="global-search-input"
               type="text"
-              placeholder="搜尋企業 / 代號 / 次產業..."
+              role="combobox"
+              aria-expanded={isSearchOpen && Boolean(searchQuery.trim())}
+              aria-controls="global-search-listbox"
+              aria-autocomplete="list"
+              placeholder="搜尋企業 / 代號..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setIsSearchOpen(true);
               }}
               onFocus={() => setIsSearchOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setIsSearchOpen(false);
-              }}
-              className="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg pl-8 pr-7 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+              onKeyDown={handleSearchKeyDown}
+              className="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg pl-8 pr-12 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
             />
-            {searchQuery && (
+            {searchQuery ? (
               <button
+                type="button"
+                aria-label="清除搜尋"
                 onClick={() => {
                   setSearchQuery('');
                   setIsSearchOpen(false);
@@ -454,25 +590,42 @@ export default function App() {
               >
                 <X className="w-3 h-3" />
               </button>
+            ) : (
+              <kbd className="hidden sm:inline-block absolute right-2 text-[9px] font-mono px-1 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 pointer-events-none">
+                Ctrl+K
+              </kbd>
             )}
           </div>
 
           {/* 搜尋結果下拉選單 */}
           {isSearchOpen && searchQuery.trim() && (
-            <div className="absolute top-full left-0 right-0 mt-1.5 max-h-80 overflow-y-auto bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-50 divide-y divide-slate-800/60 backdrop-blur-md">
+            <div
+              ref={searchListboxRef}
+              id="global-search-listbox"
+              role="listbox"
+              data-testid="global-search-results"
+              className="absolute top-full left-0 right-0 mt-1.5 max-h-80 overflow-y-auto bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-50 divide-y divide-slate-800/60 backdrop-blur-md"
+            >
               {filteredSearchNodes.length === 0 ? (
                 <div className="p-3 text-xs text-slate-500 text-center">
                   查無符合「{searchQuery}」之企業
                 </div>
               ) : (
-                filteredSearchNodes.map((n) => {
+                filteredSearchNodes.map((n, idx) => {
                   const names = formatNodeNames(n);
                   const ticker = n.financial_profile?.ticker || n.metadata?.ticker;
+                  const isActive = idx === activeSearchIndex;
                   return (
                     <div
                       key={n.id}
+                      role="option"
+                      aria-selected={isActive}
+                      data-testid={`search-result-${n.id}`}
+                      onMouseEnter={() => setActiveSearchIndex(idx)}
                       onClick={() => handleSelectSearchResult(n)}
-                      className="p-2 hover:bg-slate-800/80 cursor-pointer transition-all flex items-center justify-between group"
+                      className={`p-2 cursor-pointer transition-all flex items-center justify-between group ${
+                        isActive ? 'bg-indigo-950/80' : 'hover:bg-slate-800/80'
+                      }`}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="text-xs font-semibold text-slate-200 group-hover:text-indigo-300 truncate flex items-center gap-1.5">
@@ -506,11 +659,13 @@ export default function App() {
         </div>
 
         {/* 模式切換與計量分析工具列 */}
-        <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+        <div className="flex items-center gap-1 xl:gap-1.5 2xl:gap-2 shrink-0">
           {/* 1. 初學者模式 */}
           <button
+            type="button"
+            data-testid="mode-btn-tour"
             onClick={viewMode === 'BEGINNER_TOUR' ? handleCloseTour : handleStartTour}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+            className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
               viewMode === 'BEGINNER_TOUR'
                 ? 'bg-indigo-600 text-white border-indigo-500 shadow-md ring-2 ring-indigo-400/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-indigo-300 border-indigo-800/60'
@@ -524,8 +679,10 @@ export default function App() {
 
           {/* 2. 求職者模式 */}
           <button
+            type="button"
+            data-testid="mode-btn-career"
             onClick={handleStartCareerMode}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+            className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
               viewMode === 'CAREER_NAVIGATOR'
                 ? 'bg-emerald-600 text-white border-emerald-500 shadow-md ring-2 ring-emerald-400/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border-emerald-800/60'
@@ -539,8 +696,10 @@ export default function App() {
 
           {/* 3. 投資人模式 */}
           <button
+            type="button"
+            data-testid="mode-btn-investor"
             onClick={handleStartInvestorMode}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+            className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
               viewMode === 'INVESTOR'
                 ? 'bg-amber-600 text-white border-amber-500 shadow-md ring-2 ring-amber-400/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-800/60'
@@ -554,52 +713,63 @@ export default function App() {
 
           <div className="h-4 w-px bg-slate-800 mx-0.5" />
 
-          {/* 衝擊模擬狀態條 */}
-          {simulationResult && (
-            <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-rose-950/80 border border-rose-800 text-rose-300 text-[11px]">
-              <span className="flex items-center gap-1 font-semibold">
-                <Zap className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-                {(() => {
-                  const tNames = formatNodeNames(simulationResult.trigger_node as any);
-                  return (
-                    <span>
-                      {tNames.zhName} (-{simulationResult.shock_magnitude_pct}% · {simulationResult.duration_days || 90}d)
-                    </span>
-                  );
-                })()}
-              </span>
-              <button
-                onClick={handleResetSimulation}
-                className="text-[10px] text-slate-400 hover:text-slate-100 underline ml-0.5"
+          {/* 衝擊模擬狀態條 (移除 as any，使用強型別 TriggerNodeSummary 並防止 1280px 橫向溢位) */}
+          {simulationResult && (() => {
+            const tNames = formatNodeNames(simulationResult.trigger_node);
+            const basisTag =
+              simulationResult.margin_basis === 'through_the_cycle' ? '·TTC' : '';
+            const summaryText = `${tNames.combined} (-${simulationResult.shock_magnitude_pct}% · ${simulationResult.duration_days || 90}d${basisTag})`;
+            return (
+              <div
+                data-testid="header-shock-badge"
+                title={summaryText}
+                className="flex items-center gap-1 px-2 py-1 rounded-md bg-rose-950/80 border border-rose-800 text-rose-300 text-[11px] shrink-0"
               >
-                清除
-              </button>
-            </div>
-          )}
+                <Zap className="w-3.5 h-3.5 text-rose-400 animate-pulse shrink-0" />
+                <span className="font-semibold truncate max-w-[68px] 2xl:max-w-[150px]">
+                  {tNames.zhName}
+                </span>
+                <span className="font-mono text-[10px] whitespace-nowrap">
+                  (-{simulationResult.shock_magnitude_pct}%·{simulationResult.duration_days || 90}d{basisTag})
+                </span>
+                <button
+                  type="button"
+                  onClick={clearShockOverlay}
+                  className="text-[10px] text-slate-400 hover:text-slate-100 underline ml-0.5 shrink-0"
+                >
+                  清除
+                </button>
+              </div>
+            );
+          })()}
 
           {/* 系統性風險排行榜抽屜按鈕 */}
           <button
+            type="button"
+            data-testid="open-systemic-risk-btn"
             onClick={() => setIsSystemicRiskOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 border border-amber-700/80 font-semibold text-xs transition-all shadow-sm"
+            className="flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 border border-amber-700/80 font-semibold text-xs transition-all shadow-sm whitespace-nowrap"
             title="開啟全網系統性風險排行榜 (Systemic Risk Leaderboard)"
           >
-            <Flame className="w-3.5 h-3.5 text-amber-400" />
-            系統性風險榜
+            <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="hidden md:inline">系統性風險榜</span>
           </button>
 
           {/* 單點斷鏈衝擊模擬器按鈕 */}
           <button
+            type="button"
+            data-testid="open-shock-modal-btn"
             onClick={() => setIsShockModalOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md shadow-rose-900/30 transition-all"
+            className="flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md shadow-rose-900/30 transition-all whitespace-nowrap"
           >
-            <Zap className="w-3.5 h-3.5" />
-            斷鏈模擬
+            <Zap className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden md:inline">斷鏈模擬</span>
           </button>
 
-          <div className="h-4 w-px bg-slate-800 mx-0.5 hidden sm:block" />
+          <div className="h-4 w-px bg-slate-800 mx-0.5 hidden lg:block" />
 
           {/* 節點與邊即時統計 */}
-          <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400">
+          <div className="hidden lg:flex items-center gap-2 text-xs text-slate-400">
             <div className="flex items-center gap-1" title="已收錄供應鏈企業節點數">
               <Database className="w-3.5 h-3.5 text-indigo-400" />
               <strong className="text-slate-200 font-mono">{nodes.length}</strong>
@@ -614,7 +784,7 @@ export default function App() {
 
       {/* 核心三欄內容主體 */}
       <div className="flex-1 flex overflow-hidden relative">
-        {/* 左欄：8 大層級階梯導航 + 32 次產業 HHI 集中度與卡脖子手風琴 */}
+        {/* 左欄：可收合 8 大層級階梯導航 + 48 MECE 次產業 HHI 集中度與卡脖子手風琴 */}
         <LayerNav
           layers={layers}
           selectedLayers={selectedLayers}
@@ -622,21 +792,27 @@ export default function App() {
           onToggleLayer={handleToggleLayer}
           onSelectAll={handleSelectAllLayers}
           onSelectSubsector={handleSelectSubsector}
+          isCollapsed={isLayerNavCollapsed}
+          onToggleCollapse={() => setIsLayerNavCollapsed((prev) => !prev)}
         />
 
-        {/* 中欄：模式停靠列 + React Flow 動態分層拓撲畫布 + 初學者導覽停靠區 (零重疊排版) */}
+        {/* 中欄：模式停靠列 + React Flow 動態分層拓撲畫布 + 初學者導覽停靠區 */}
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-slate-950">
           {/* 投資人模式頂部停靠列 */}
           {viewMode === 'INVESTOR' && (
             <InvestorBar
               selectedFilter={selectedInvestorFilter}
-              onSelectFilter={setSelectedInvestorFilter}
+              onSelectFilter={handleSelectInvestorFilter}
               onClose={() => {
                 setViewMode('EXPLORE');
                 setSelectedInvestorFilter('ALL');
+                setSelectedLayers(ALL_LAYERS);
               }}
-              matchingCount={matchingInvestorCount}
+              matchingCount={matchingInvestorVisibleCount}
+              visibleTotalCount={visibleNodes.length}
+              allMatchingCount={matchingInvestorAllCount}
               totalCount={nodes.length}
+              onShowAllLayers={handleRestoreAllLayers}
             />
           )}
 
@@ -648,8 +824,13 @@ export default function App() {
               onClose={() => {
                 setViewMode('EXPLORE');
                 setSelectedMajor('ALL');
+                setSelectedLayers(ALL_LAYERS);
               }}
-              matchingCount={matchingMajorCount}
+              matchingCount={matchingMajorVisibleCount}
+              visibleTotalCount={visibleNodes.length}
+              allMatchingCount={matchingMajorAllCount}
+              totalCount={nodes.length}
+              onShowAllLayers={handleRestoreAllLayers}
             />
           )}
 
@@ -693,6 +874,7 @@ export default function App() {
               isBeginnerTour={viewMode === 'BEGINNER_TOUR'}
               tourFeaturedNodeIds={activeTourStep?.featuredNodeIds || []}
               focusRequest={focusRequest}
+              onRestoreAllLayers={handleRestoreAllLayers}
             />
           )}
 
@@ -708,7 +890,7 @@ export default function App() {
           )}
         </div>
 
-        {/* 右欄：節點深度洞察側邊抽屜 (含次產業 HHI 與卡脖子瓶頸) */}
+        {/* 右欄：節點深度洞察側邊抽屜 (含 3Y-4Y 財報趨勢、次產業 HHI 與邊註記) */}
         {selectedNode && (
           <DetailPanel
             node={selectedNode}
@@ -728,24 +910,47 @@ export default function App() {
         )}
       </div>
 
-      {/* 斷鏈衝擊傳導模擬彈窗 */}
-      <ShockModal
-        isOpen={isShockModalOpen}
-        onClose={() => setIsShockModalOpen(false)}
-        nodes={nodes}
-        initialNodeId={shockInitialNodeId}
-        onRunSimulation={handleRunSimulation}
-        activeSimulation={simulationResult}
-        onResetSimulation={handleResetSimulation}
-      />
+      {/* 延遲載入：斷鏈衝擊傳導模擬彈窗 */}
+      {isShockModalOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-xs font-mono text-slate-300">
+              載入斷鏈衝擊模擬器...
+            </div>
+          }
+        >
+          <ShockModal
+            isOpen={isShockModalOpen}
+            onClose={handleCloseShockModal}
+            nodes={nodes}
+            layers={layers}
+            initialNodeId={shockInitialNodeId}
+            onRunSimulation={handleRunSimulation}
+            activeSimulation={simulationResult}
+            activeMaxDepth={simulationMaxDepth}
+            onResetSimulation={clearShockOverlay}
+            onFocusNode={handleFocusNodeById}
+          />
+        </Suspense>
+      )}
 
-      {/* 全網系統性風險排行榜滑出抽屜 */}
-      <SystemicRiskDrawer
-        isOpen={isSystemicRiskOpen}
-        onClose={() => setIsSystemicRiskOpen(false)}
-        onFocusNode={handleFocusNodeById}
-        onSimulateNode={handleSimulateFromLeaderboard}
-      />
+      {/* 延遲載入：全網系統性風險排行榜滑出抽屜 */}
+      {isSystemicRiskOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-xs font-mono text-slate-300">
+              載入系統性風險排行榜...
+            </div>
+          }
+        >
+          <SystemicRiskDrawer
+            isOpen={isSystemicRiskOpen}
+            onClose={handleCloseSystemicRisk}
+            onFocusNode={handleFocusNodeById}
+            onSimulateNode={handleSimulateFromLeaderboard}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

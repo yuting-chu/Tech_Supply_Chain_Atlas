@@ -47,3 +47,28 @@ body {
 .react-flow__edge-path {
   transition: opacity 150ms ease, stroke-width 150ms ease;
 }
+
+/* Zero-rebuild transient hover highlighting (CSS container attributes + O(deg) store) */
+[data-hover-active="true"][data-hover-dim-nodes="true"]
+  .atlas-node-card:not([data-hover-role="self"]):not([data-hover-role="neighbor"]):not([data-selected="true"]) {
+  opacity: 0.2 !important;
+}
+
+[data-hover-active="true"]
+  .atlas-edge-group:not([data-hover-edge="related"]):not([data-shock-edge="true"]) {
+  opacity: 0.035 !important;
+}
+
+@keyframes atlasDashFlow {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.atlas-edge-hover-animated {
+  stroke-dasharray: 6 4 !important;
+  animation: atlasDashFlow 0.55s linear infinite;
+}
