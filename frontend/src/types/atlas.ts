@@ -254,3 +254,272 @@ export interface SystemicRiskEntry {
   matrix_linf_norm?: number;
   max_depth: number;
 }
+
+// ============================================================================
+// Phase 3A: Geopolitical Restrictions, Multi-Origin / Edge-Blocking & Demand Pull
+// ============================================================================
+
+export type CorrelationMode = 'common_factor' | 'independent';
+export type SimulationMode = 'SINGLE_SUPPLY' | 'MULTI_SUPPLY' | 'EDGE_BLOCK' | 'DEMAND_PULL';
+
+export interface GeopoliticalRestriction {
+  restriction_id: number;
+  regulating_country: string;
+  target_country: string;
+  node_id: string;
+  rule_name: string;
+  threshold_description?: string | null;
+  effective_date: string;
+  node_name_zh?: string | null;
+  node_name_en?: string | null;
+  node_short_en?: string | null;
+  node_layer_id?: number | null;
+}
+
+export interface ShockTriggerInput {
+  node_id: string;
+  shock_magnitude_pct: number;
+}
+
+export interface BlockedEdgeInput {
+  source_node_id: string;
+  target_node_id: string;
+  block_pct: number;
+}
+
+export interface BlockedEdgeSummary {
+  edge_id?: number | null;
+  source_node_id: string;
+  source_name_zh: string;
+  source_short_en?: string;
+  source_country?: string | null;
+  target_node_id: string;
+  target_name_zh: string;
+  target_short_en?: string;
+  target_country?: string | null;
+  flow_channel: FlowChannel;
+  block_pct: number;
+  supplier_revenue_share_pct: number;
+}
+
+export interface ExporterLossTarget {
+  edge_id?: number | null;
+  target_node_id: string;
+  target_name_zh: string;
+  target_short_en?: string;
+  block_pct: number;
+  supplier_revenue_share_pct: number;
+}
+
+export interface ExporterLoss {
+  node_id: string;
+  name_zh: string;
+  name_en: string;
+  short_en?: string;
+  layer_id: number;
+  headquarters_country?: string | null;
+  entity_scope: EntityScope;
+  segment_revenue_ratio: number;
+  blocked_targets: ExporterLossTarget[];
+  total_blocked_share_pct: number;
+  revenue_foregone_bil: number;
+  value_added_foregone_bil: number;
+  operating_profit_foregone_bil: number;
+}
+
+export interface MultiTriggerSummary extends TriggerNodeSummary {
+  shock_magnitude_pct: number;
+}
+
+export interface MultiAffectedNode extends AffectedNode {
+  headquarters_country?: string | null;
+  is_blocked_buyer?: boolean;
+}
+
+export interface MultiShockSimulationResponse {
+  scenario_type: 'MULTI_SUPPLY' | 'EDGE_BLOCK';
+  scenario_label?: string | null;
+  correlation_mode: CorrelationMode;
+  duration_days: number;
+  margin_basis: MarginBasis;
+  max_depth: number;
+  triggers: MultiTriggerSummary[];
+  blocked_edges: BlockedEdgeSummary[];
+  blocked_edge_ids: number[];
+  active_propagation_edge_ids: number[];
+  bottleneck_edge_ids?: number[];
+  applied_restrictions: GeopoliticalRestriction[];
+  affected_count: number;
+  total_revenue_at_risk_bil: number;
+  own_revenue_at_risk_bil: number;
+  spillover_revenue_at_risk_bil: number;
+  total_value_added_loss_bil: number;
+  own_value_added_loss_bil: number;
+  spillover_value_added_loss_bil: number;
+  spillover_multiplier?: number | null;
+  total_operating_profit_loss_bil: number;
+  own_operating_profit_loss_bil: number;
+  spillover_operating_profit_loss_bil: number;
+  exporter_losses: ExporterLoss[];
+  total_exporter_revenue_foregone_bil: number;
+  total_exporter_va_foregone_bil: number;
+  total_exporter_op_foregone_bil: number;
+  max_propagation_depth: number;
+  layer_summary: Array<{
+    layer_id: number;
+    count: number;
+    avg_severity_pct: number;
+    revenue_at_risk_bil: number;
+    value_added_loss_bil: number;
+  }>;
+  affected_nodes: MultiAffectedNode[];
+}
+
+export interface DemandTriggerInput {
+  node_id: string;
+  contraction_pct: number;
+}
+
+export interface DemandTriggerSummary extends TriggerNodeSummary {
+  contraction_pct: number;
+}
+
+export interface DemandAffectedNode {
+  node_id: string;
+  name_zh: string;
+  name_en: string;
+  short_en?: string;
+  layer_id: number;
+  headquarters_country?: string | null;
+  is_trigger: boolean;
+  depth: number;
+  path: string[];
+  entity_scope: EntityScope;
+  segment_revenue_ratio: number;
+  inventory_days: number;
+  gross_margin_pct: number;
+  operating_margin_pct: number;
+  linear_order_drop_pct: number;
+  bullwhip_order_drop_pct: number;
+  amplification_ratio: number;
+  linear_revenue_loss_bil: number;
+  bullwhip_revenue_loss_bil: number;
+  linear_va_loss_bil: number;
+  bullwhip_va_loss_bil: number;
+  linear_op_loss_bil: number;
+  bullwhip_op_loss_bil: number;
+  reallocation_note: string;
+  metadata?: Record<string, any>;
+}
+
+export interface DemandLayerSummary {
+  layer_id: number;
+  count: number;
+  avg_linear_drop_pct: number;
+  avg_bullwhip_drop_pct: number;
+  linear_revenue_loss_bil: number;
+  bullwhip_revenue_loss_bil: number;
+  linear_va_loss_bil: number;
+  bullwhip_va_loss_bil: number;
+  linear_op_loss_bil: number;
+  bullwhip_op_loss_bil: number;
+}
+
+export interface DemandShockSimulationResponse {
+  scenario_type: 'DEMAND_PULL';
+  scenario_label?: string | null;
+  duration_days: number;
+  margin_basis: MarginBasis;
+  max_depth: number;
+  bullwhip_lambda: number;
+  capex_accelerator: number;
+  max_trigger_contraction_pct: number;
+  demand_triggers: DemandTriggerSummary[];
+  affected_count: number;
+  upstream_affected_count: number;
+  total_linear_revenue_loss_bil: number;
+  total_bullwhip_revenue_loss_bil: number;
+  total_linear_va_loss_bil: number;
+  total_bullwhip_va_loss_bil: number;
+  total_linear_op_loss_bil: number;
+  total_bullwhip_op_loss_bil: number;
+  avg_bullwhip_amplification: number;
+  va_bullwhip_amplification?: number;
+  max_propagation_depth: number;
+  active_demand_edge_ids: number[];
+  externality_disclaimer: string;
+  layer_summary: DemandLayerSummary[];
+  affected_nodes: DemandAffectedNode[];
+}
+
+export interface GeopoliticalPreset {
+  preset_id: string;
+  category: 'geopolitical';
+  mode: 'multi_shock' | 'edge_blocking';
+  title_zh: string;
+  title_en: string;
+  description: string;
+  correlation_mode: CorrelationMode;
+  duration_days: number;
+  max_depth: number;
+  margin_basis: MarginBasis;
+  triggers: ShockTriggerInput[];
+  blocked_edges: BlockedEdgeInput[];
+}
+
+export interface DemandPreset {
+  preset_id: string;
+  category: 'demand';
+  mode: 'demand_shock';
+  title_zh: string;
+  title_en: string;
+  description: string;
+  duration_days: number;
+  max_depth: number;
+  margin_basis: MarginBasis;
+  bullwhip_lambda: number;
+  capex_accelerator: number;
+  demand_triggers: DemandTriggerInput[];
+}
+
+export interface SimulationPresetsPayload {
+  geopolitical: GeopoliticalPreset[];
+  demand: DemandPreset[];
+  all: Array<GeopoliticalPreset | DemandPreset>;
+}
+
+/**
+ * 畫布與 DetailPanel 共用之統一衝擊覆蓋層結構（涵蓋正向供給、雙邊切邊出口商受損與反向需求長鞭並列）
+ */
+export interface CanvasShockOverlay {
+  node_id: string;
+  mode: SimulationMode;
+  is_trigger: boolean;
+  is_blocked_buyer?: boolean;
+  is_exporter_affected?: boolean;
+  depth: number;
+  severity_pct: number;
+  cumulative_lead_time_days?: number;
+  cumulative_lag_days?: number;
+  entity_scope?: EntityScope;
+  revenue_at_risk_bil?: number;
+  value_added_loss_bil?: number;
+  operating_profit_loss_bil?: number;
+  // Exporter foregone sales (Edge Blocking)
+  exporter_revenue_foregone_bil?: number;
+  exporter_va_foregone_bil?: number;
+  exporter_op_foregone_bil?: number;
+  exporter_blocked_share_pct?: number;
+  exporter_blocked_targets_count?: number;
+  // Backward Demand Pull (Side-by-Side Linear vs Bullwhip)
+  linear_order_drop_pct?: number;
+  bullwhip_order_drop_pct?: number;
+  amplification_ratio?: number;
+  linear_va_loss_bil?: number;
+  bullwhip_va_loss_bil?: number;
+  linear_op_loss_bil?: number;
+  bullwhip_op_loss_bil?: number;
+  linear_revenue_loss_bil?: number;
+  bullwhip_revenue_loss_bil?: number;
+  reallocation_note?: string;
+}

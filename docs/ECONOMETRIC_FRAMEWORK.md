@@ -8,7 +8,7 @@
 ## 1. 拓撲正規化與 Ghosh 供給驅動傳導矩陣
 
 ### 1.1 物理供給有向圖正規化
-全圖包含 **101 個企業節點**（橫跨 L1–L8 共 48 個 MECE 次產業）與 **359 條正規化有向邊**（`SUPPLIES_TO`、`LICENSES_TO`、`CO_DEVELOPS`），所有邊方向一律嚴格定義為**上游供給者 $i \to$ 下游需求者 $j$**，且經 Kahn 拓撲排序驗證全圖為嚴格有向無環圖（DAG，譜半徑 $\rho(T) = 0$）。
+全圖包含 **101 個企業節點**（橫跨 L1–L8 共 48 個 MECE 次產業）與 **373 條正規化有向邊**（`SUPPLIES_TO`、`LICENSES_TO`、`CO_DEVELOPS`，涵蓋美荷日對中成熟節點/DUV/SME/EDA 真實連結），所有邊方向一律嚴格定義為**上游供給者 $i \to$ 下游需求者 $j$**，且經 Kahn 拓撲排序驗證全圖為嚴格有向無環圖（DAG，譜半徑 $\rho(T) = 0$）。
 
 ### 1.2 稀疏傳導矩陣 $T$ 與 Ghosh 乘數診斷
 相對於需求驅動（Demand-Driven）的 Leontief 模型 $\Delta X = (I-A)^{-1}\Delta D$，上游斷鏈衝擊屬**供給驅動（Supply-Driven）**問題，適用 **Ghosh (1958)** 架構。建構 $n \times n$ 稀疏傳導矩陣 $T$，其中非零項 $T_{ji} = \tau_{ij} \in [0, 1]$ 代表上游 $i$ 停產對下游 $j$ 的單邊有效傳導強度：
@@ -27,15 +27,15 @@
 
 傳統模型若對所有供應鏈邊套用同一條存貨緩衝公式，會產生三大計量謬誤：(1) 將長交期（如 EUV 540–720 天）當作「免費緩衝」造成交期符號反轉；(2) 對純軟體/雲端買家（如 Meta DIO=0、Microsoft DIO=4.8）誤判為瞬時 100% 停擺；(3) 人為設定切換剛性下限扭曲高競爭大宗商品之可替代性。
 
-本引擎將 359 條邊嚴格區分為 **5 大 `flow_channel`**：
+本引擎將 373 條邊嚴格區分為 **5 大 `flow_channel`**：
 
 | `flow_channel` | 邊數 | 經濟實體意義 | 可用緩衝 $B_{ij}$ 與通道上限 $\bar{\phi}(T_{\text{eff}})$ |
 | :--- | :---: | :--- | :--- |
 | `COMPONENT_BOM` | 151 | 晶片、載板、記憶體、散熱、次系統零組件 | 單源次系統：$B = \min\big(\frac{0.30}{1+(L/360)^2}\text{DIO}_j, 38\big) + \min(L, 10)$；多源：$B = \min(0.30\text{DIO}_j, 38) + \min(L, 10)$，$\bar{\phi}=1.0$ |
-| `CAPEX_EQUIPMENT` | 76 | 微影、蝕刻、沉積、量測、ATE 測試設備 | 既裝機台備品與維運韌性：$B = \min(0.25\text{DIO}_j, 25) + 18$（解耦新機 540–720d 交期），$\bar{\phi} = \min(0.42 + 0.48\frac{T_{\text{eff}}}{365}, 0.90)$ |
+| `CAPEX_EQUIPMENT` | 88 | 微影、蝕刻、沉積、量測、ATE 測試設備 | 既裝機台備品與維運韌性：$B = \min(0.25\text{DIO}_j, 25) + 18$（解耦新機 540–720d 交期），$\bar{\phi} = \min(0.42 + 0.48\frac{T_{\text{eff}}}{365}, 0.90)$ |
 | `CONSUMABLE_OPEX` | 55 | 矽晶圓、光阻、光罩基板、特氣、ABF 膜 | 晶圓廠原物料庫存 + 物理運輸：$B = \min(0.30\text{DIO}_j, 35) + \min(L, 7)$，耗盡即停產，$\bar{\phi}=1.0$ |
+| `RND_IP_LICENSE` | 40 | EDA 工具與矽智財 (IP) 授權 | 已流片在產光罩緩衝 $B = 40\text{d}$（不誤套軟體企業 DIO=0），$\bar{\phi} = \min(0.45 + 0.45\frac{T_{\text{eff}}}{365}, 0.90)$ |
 | `CAPEX_INFRA` | 39 | AI 伺服器、交換器、雲端資料中心基建 | 既有機群緩衝 $B = 35\text{d}$（修正雲端商低 DIO 瞬時滿格），$\bar{\phi} = \min(0.35 + 0.30\frac{T_{\text{eff}}}{365}, 0.65)$ |
-| `RND_IP_LICENSE` | 38 | EDA 工具與矽智財 (IP) 授權 | 已流片在產光罩緩衝 $B = 40\text{d}$（不誤套軟體企業 DIO=0），$\bar{\phi} = \min(0.45 + 0.45\frac{T_{\text{eff}}}{365}, 0.90)$ |
 
 ### 2.1 單邊有效傳導係數 $\tau_{ij} \in [0, 1]$
 令外生斷鏈持續天數為 $T_{\text{shock}} \in [1, 365]$，上游累積傳導時滯為 $\Lambda_i \ge 0$，則下游有效受衝擊視窗為 $T_{\text{eff}} = \max(T_{\text{shock}} - \Lambda_i, 0)$：
@@ -97,3 +97,29 @@ $$\text{HHI}_g = \sum_{k \in g} s_k^2 \quad \text{s.t.} \quad \sum_{k \in g} s_k
 - $\text{HHI} < 1,500$：`COMPETITIVE`（分散競爭）
 
 所有次產業平均營益率 (`avg_margin_pct`) 均由 `companies` 表真實有效部門/合併營益率動態聚合計算（排除 `INTERNAL_DIVISION`），確保財務單一真相。
+
+---
+
+## 6. 多點共震、雙邊出口管制切邊與反向 Leontief 長鞭模型 (Phase 3A)
+
+### 6.1 多點衝擊與雙邊出口管制切邊 (`simulate_multi_shock`)
+1. **同 MECE 次產業加總衝擊**：當同一 MECE 次產業內多家競爭供應商同時受衝擊或遭切邊（如 `Samsung Memory + SK Hynix`，或 `AMAT + Lam Research`），其正規化競爭份額貢獻採線性加總 $\min\!\big(1,\;\sum_i \text{contrib}_i\big)$，捕捉可替代備援同步喪失之跳升效應。
+2. **跨次產業關聯模式 (`correlation_mode`)**：
+   - `common_factor`（預設）：跨次產業瓶頸 $\max_g s_{g,j}$，防止單一區域危機或聯合政策之偽獨立膨脹；
+   - `independent`（多獨立災變）：跨次產業 O-Ring 聯集 $1 - \prod_g (1 - s_{g,j})$，嚴格滿足 $s_{\text{common}} \le s_{\text{indep}} \le 100\%$。
+3. **雙邊切邊出口管制反事實 (`blocked_edges`)**：
+   - 切斷邊 $e=(u \to v)$ 幅度 $b_{uv} \in (0, 1]$ 僅從買方 $v$ 向下游傳導，**絕不減損供應商 $u$ 對非受限客戶之產能**（例如切斷 `ASML → SMIC` 時，`ASML → TSMC` 嚴格維持 `0%` 受損）。
+   - 同步量化出口商直接營收/附加價值/營業利益損失（遵循 `entity_scope` 與負利潤率 $\ge 0$ 下限）：
+     $$\text{RevForegone}_u = R_u^{\text{eff}} \cdot \min\!\left(1,\;\sum_{v \in \mathcal{B}(u)} \frac{\text{share}_{uv}}{100} \cdot b_{uv}\right) \cdot \frac{T_{\text{shock}}}{365}$$
+
+### 6.2 反向 Leontief 需求砍單與長鞭效應並列模型 (`simulate_demand_shock`)
+沿反向邊 ($v \to u$) 以守恆係數 $r_{uv} = \text{supplier\_revenue\_share\_pct}(u \to v)/100$（對所有供應商均驗證 $\sum_v r_{uv} \le 1.0$）單次同步輸出兩套對照解：
+1. **純線性 Leontief 需求拉動 (`linear_*`)**：
+   $$q_{\text{lin}}^{(k)}(u) = \max\!\left(d_0(u),\;\sum_v r_{uv}\, q_{\text{lin}}^{(k-1)}(v)\right) \in \big[0,\; \max_w d_0(w)\big]$$
+   因反向矩陣 $R$ 為行次隨機矩陣 ($\|R\|_\infty \le 1$)，嚴格保證零人為放大。
+2. **長鞭去庫存與 CapEx 加速 (`bullwhip_*`)**：
+   - `CONSUMABLE_OPEX` / `COMPONENT_BOM`：Lee et al. (1997) 有界去庫存乘數 $m_{uv} = \text{clip}\!\left(1 + \lambda \min(\text{DIO}_v / T,\; 1),\; 1.0,\; 1.5\right)$，$\lambda \in [0.0, 0.5]$。
+   - `CAPEX_EQUIPMENT`：Clark 資本財加速因子 $\gamma \in [1.0, 1.8]$ 僅作用於 75% 新機台出貨，保留 **25% 既裝機台維運/備品剛性下限**（線性 1.0×）：
+     $$q_{\text{eff}}(v) = 0.75\min(1,\; \gamma\, q_{\text{bw}}(v)) + 0.25\, q_{\text{bw}}(v)$$
+   - `RND_IP_LICENSE` / `CAPEX_INFRA`：不放大 ($1.0\times$)。
+   - 對全網每一節點嚴格保證 $0 \le q_{\text{lin}}(u) \le q_{\text{bw}}(u) \le 100\%$，並附「單一買方產能轉單 vs 同步全行業收縮」之外部性警示。

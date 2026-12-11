@@ -1,6 +1,6 @@
 # 全球科技硬體與半導體供應鏈全景圖譜 (Tech Supply Chain Atlas)
 
-針對初學者、科技求職者與二級市場投資人設計的 **8 大層級、48 個 MECE 次產業、101 家核心企業、359 條正規化物理供給依賴邊** 全球半導體與科技硬體全景互動圖譜與計量衝擊分析系統。
+針對初學者、科技求職者與二級市場投資人設計的 **8 大層級、48 個 MECE 次產業、101 家核心企業、373 條正規化物理供給依賴邊、35 筆可溯源真實出口管制法規** 全球半導體與科技硬體全景互動圖譜與計量衝擊分析系統。
 
 ---
 
@@ -19,10 +19,12 @@
 - **自動化 4Q GAAP TTM + 3Y–4Y 年度面板**：93 家上市企業採 `yfinance` 4Q GAAP TTM（其中 91 家季報 4Q 對齊 + 2 家年報 GAAP）+ 8 家非公開/已下市主體採年報策展基準，並內建 393 筆 3Y–4Y 年度歷史財報面板 (`company_financial_history`) 與跨景氣均值 (`through_the_cycle`) 利潤率。
 - **嚴格範疇隔離 (`entity_scope`)**：區分 81 家 `CONSOLIDATED`、17 家多角化集團 `BUSINESS_UNIT`（含年報佐證之部門營收佔比與部門利潤率覆寫）與 3 個 `INTERNAL_DIVISION`（Apple Silicon、海思、Alphawave 權重為 0%，杜絕母子公司重複計算）。
 
-### 2. 共單調 Ghosh 計量斷鏈衝擊引擎 (`backend/app/core/simulation.py`)
+### 2. 共單調 Ghosh、雙邊切邊與反向 Leontief 長鞭計量引擎 (`backend/app/core/simulation.py`)
 - **Ghosh 供給驅動矩陣診斷**：預建構 `scipy.sparse` 傳導矩陣 $T$，O(V+E) Kahn 拓撲檢定與逆拓撲 DP 單次求解全網 Ghosh 線性與欄正規化乘數，輸出譜半徑 $\rho(T)$、$\|T\|_1$ 與 $\|T\|_\infty$。
-- **5 大物理/會計傳導通道**：將 359 條有向邊分類為 `COMPONENT_BOM` (151)、`CAPEX_EQUIPMENT` (76)、`CONSUMABLE_OPEX` (55)、`CAPEX_INFRA` (39) 與 `RND_IP_LICENSE` (38)，徹底消除長交期符號反轉、零存貨雲端商瞬時停擺膨脹與人為剛性下限。
+- **5 大物理/會計傳導通道**：將 373 條有向邊分類為 `COMPONENT_BOM` (151)、`CAPEX_EQUIPMENT` (88)、`CONSUMABLE_OPEX` (55)、`RND_IP_LICENSE` (40) 與 `CAPEX_INFRA` (39)，徹底消除長交期符號反轉、零存貨雲端商瞬時停擺膨脹與人為剛性下限。
 - **雙緩衝 Pareto 共單調波前 + 同次產業 CES 替代**：嚴格遵守 `max_depth` 階數截斷，跨次產業採 Fréchet-Hoeffding 單源共單調瓶頸 $\max_g$，同 MECE 次產業競爭供應商採份額加權 CES 替代，輸出真實傳導因果邊 `active_propagation_edge_ids` 與主導瓶頸路徑 `path`。
+- **地緣反事實 / 多點共震與雙邊切邊 (`POST /api/v1/simulate/multi-shock`)**：支援同 MECE 次產業多供應商加總衝擊（捕捉備援同時喪失）、`common_factor` ($\max_g$) 與 `independent` ($1-\prod_g$) 跨次產業切換、以及雙邊出口管制切邊（切斷 `u → v` 絕不減損供應商對非受限客戶之產能，同步輸出買方斷料 VAaR 與出口商直接損失 `exporter_losses`）；內建台海危機（24 家）、日本 L1 材料與載板禁運（9 家）、美荷日對中 BIS 聯合切邊（18 條邊）與韓系記憶體雙巨頭 4 大預設劇本。
+- **反向 Leontief 需求砍單與長鞭並列模擬 (`POST /api/v1/simulate/demand-shock`)**：沿反向邊以守恆營收佔比 $r_{uv}$ ($\sum_v r_{uv} \le 1$) 同步計算**純線性 Leontief 拉動** ($0 \le q_{\text{lin}} \le \max d_0$) 與**長鞭效應**（Lee et al. 1997 去庫存乘數 + 含 25% 既裝維運下限之 Clark CapEx 加速因子），內建四大雲端巨頭 AI CapEx 下修 (-25%) 與蘋果砍單 (-20%) 兩大劇本，並附產能轉單外部性警示。
 - **Own vs. Spillover VAaR / OPaR / Revenue at Risk**：拆解衝擊源自身損失與下游外溢損失，支援 **TTM (最新四季)** 與 **Through-the-Cycle (3Y–4Y 跨景氣均值)** 雙口徑即時切換。
 
 ### 3. React Flow v12 互動全景畫布與多視角分析工具
@@ -32,8 +34,8 @@
   - **初學者導覽**：8 站互動式故事導覽（涵蓋 Hoya、Ajinomoto、Advantest、Samsung Memory 等關鍵瓶頸），自動播放於終點站自然停止。
   - **求職導航**：跨理工與經濟/商管/外語/法律 8 大學門之企業招募對照與職缺技能樹。
   - **投資人透視**：精準分離 **毛利 ≥ 50%**、**單一客戶 ≥ 20%**、**實體清單 (Entity List)**、**出口管制 (Export Controlled)** 與 **CHIPS 法案受惠**五大獨立濾鏡。
-  - **節點深度洞察面板 (`DetailPanel`)**：整合 3Y–4Y 年度財報 SVG 折線柱狀趨勢圖與明細表、次產業 HHI 與同業營益率溢價、`IDM` 徽章、資料新鮮度時間戳，以及完整解鎖 359 條邊之 `qualitative_notes` 與 `flow_channel` 標籤。
-  - **高效能操控**：可收合左側 `LayerNav`（320px ↔ 48px 窄條）、全視窗寬度 `Ctrl+K` 鍵盤搜尋導航、以及 `React.lazy` 延遲載入之斷鏈模擬器 (`ShockModal`) 與系統性風險榜 (`SystemicRiskDrawer`)。
+  - **節點深度洞察面板 (`DetailPanel`)**：整合 3Y–4Y 年度財報 SVG 折線柱狀趨勢圖與明細表、次產業 HHI 與同業營益率溢價、`IDM` 徽章、資料新鮮度時間戳、真實出口管制法規引用 (`GET /api/v1/restrictions`)，以及完整解鎖 373 條邊之 `qualitative_notes` 與 `flow_channel` 標籤。
+  - **三頁籤計量模擬工作室 (`ShockModal`) 與畫布視覺模式**：整合「單點供給斷鏈」、「地緣反事實 / 多點切邊」（紫虛線切邊與出口商營收受損表）與「反向需求砍單 · Leontief 長鞭」（冷靛紫逆向波與線性 vs 長鞭並列對照表），並支援 `LayerNav` 可收合與全視窗 `Ctrl+K` 搜尋。
 
 ---
 

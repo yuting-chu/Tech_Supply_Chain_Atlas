@@ -33,10 +33,11 @@ import '@xyflow/react/dist/style.css';
 import {
   AtlasNode,
   AtlasEdge,
-  AffectedNode,
+  CanvasShockOverlay,
   InvestorFilter,
   Layer,
   LayoutOrder,
+  SimulationMode,
   Subsector,
 } from '../../types/atlas';
 import {
@@ -55,6 +56,8 @@ import {
   Filter,
   X,
   ArrowRightLeft,
+  Scissors,
+  ArrowDownLeft,
 } from 'lucide-react';
 
 export interface FocusRequest {
@@ -71,8 +74,10 @@ interface AtlasGraphProps {
   onClearSubsector?: () => void;
   selectedNode: AtlasNode | null;
   onSelectNode: (node: AtlasNode | null) => void;
-  shockMap?: Record<string, AffectedNode>;
+  shockMap?: Record<string, CanvasShockOverlay>;
+  simulationMode?: SimulationMode | null;
   activePropagationEdgeIds?: number[];
+  blockedEdgeIds?: number[];
   isCareerMode?: boolean;
   selectedMajor?: MajorCategory | 'ALL';
   isInvestorMode?: boolean;
@@ -166,7 +171,7 @@ interface CompanyNodeData extends Record<string, unknown> {
   isSubsectorMatch: boolean;
   isSubsectorFilterActive: boolean;
   isTourFeatured: boolean;
-  shockInfo?: AffectedNode;
+  shockInfo?: CanvasShockOverlay;
   isCareerMode: boolean;
   selectedMajor: MajorCategory | 'ALL';
   matchesCareerMajor: boolean;
@@ -189,6 +194,8 @@ interface AtlasEdgeData extends Record<string, unknown> {
   isSameColumn: boolean;
   isSingleSource: boolean;
   isShockEdge: boolean;
+  isBlockedEdge?: boolean;
+  isDemandEdge?: boolean;
   dependencyWeight: number;
 }
 
@@ -276,19 +283,35 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
   const names = formatNodeNames(node);
   const invProfile = resolveNodeFinancialProfile(node);
   const isShocked = Boolean(shockInfo);
+  const isDemandShock = shockInfo?.mode === 'DEMAND_PULL';
+  const isExporterOnly = Boolean(
+    shockInfo && !isDemandShock && shockInfo.is_exporter_affected && shockInfo.severity_pct <= 0
+  );
   const nodeHiringMajors = node.metadata?.hiring_majors as string[] | undefined;
 
-  // 動態邊框與強調色
+  // 動態邊框與強調色 (紅橘=正向供給斷鏈、紫琥珀=切邊出口商、冷靛紫=反向需求長鞭)
   let accentColor = layerColor;
   let cardBg = 'bg-slate-900/95';
   let ringClass = '';
 
   if (isShocked) {
-    accentColor = shockInfo!.is_trigger ? '#EF4444' : '#F97316';
-    cardBg = shockInfo!.is_trigger ? 'bg-rose-950/95' : 'bg-orange-950/90';
-    ringClass = shockInfo!.is_trigger
-      ? 'ring-2 ring-rose-500/80 shadow-lg shadow-rose-950/70'
-      : 'ring-1 ring-orange-500/70 shadow-md shadow-orange-950/50';
+    if (isDemandShock) {
+      accentColor = shockInfo!.is_trigger ? '#6366F1' : '#8B5CF6';
+      cardBg = shockInfo!.is_trigger ? 'bg-indigo-950/95' : 'bg-violet-950/90';
+      ringClass = shockInfo!.is_trigger
+        ? 'ring-2 ring-indigo-400/90 shadow-lg shadow-indigo-950/80'
+        : 'ring-1 ring-violet-400/75 shadow-md shadow-violet-950/60';
+    } else if (isExporterOnly) {
+      accentColor = '#C084FC';
+      cardBg = 'bg-purple-950/90';
+      ringClass = 'ring-1 ring-purple-400/80 shadow-md shadow-purple-950/60';
+    } else {
+      accentColor = shockInfo!.is_trigger ? '#EF4444' : '#F97316';
+      cardBg = shockInfo!.is_trigger ? 'bg-rose-950/95' : 'bg-orange-950/90';
+      ringClass = shockInfo!.is_trigger
+        ? 'ring-2 ring-rose-500/80 shadow-lg shadow-rose-950/70'
+        : 'ring-1 ring-orange-500/70 shadow-md shadow-orange-950/50';
+    }
   } else if (isSelected) {
     ringClass = 'ring-2 ring-sky-400 shadow-lg shadow-sky-950/70';
   } else if (hoverRole === 'self') {
@@ -384,7 +407,31 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
       />
 
       {/* 右上角衝擊受損徽章 或 導覽聚光燈徽章 */}
-      {isShocked && (
+      {isShocked && isDemandShock && (
+        <div
+          data-testid={`demand-badge-${node.id}`}
+          className={`absolute -top-2.5 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black text-white shadow flex items-center gap-0.5 ${
+            shockInfo!.is_trigger ? 'bg-indigo-600' : 'bg-violet-600'
+          }`}
+        >
+          <ArrowDownLeft className="w-2.5 h-2.5" />
+          {shockInfo!.is_trigger
+            ? `-${shockInfo!.linear_order_drop_pct ?? shockInfo!.severity_pct}%`
+            : `-${(shockInfo!.bullwhip_order_drop_pct ?? shockInfo!.severity_pct).toFixed(1)}%`}
+        </div>
+      )}
+
+      {isShocked && !isDemandShock && isExporterOnly && (
+        <div
+          data-testid={`exporter-badge-${node.id}`}
+          className="absolute -top-2.5 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black text-white shadow flex items-center gap-0.5 bg-purple-600"
+        >
+          <Scissors className="w-2.5 h-2.5" />
+          -${(shockInfo!.exporter_revenue_foregone_bil ?? 0).toFixed(2)}B
+        </div>
+      )}
+
+      {isShocked && !isDemandShock && !isExporterOnly && (
         <div
           className={`absolute -top-2.5 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black text-white shadow flex items-center gap-0.5 ${
             shockInfo!.is_trigger ? 'bg-rose-600' : 'bg-orange-600'
@@ -392,6 +439,9 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
         >
           <Zap className="w-2.5 h-2.5" />
           -{shockInfo!.severity_pct}%
+          {shockInfo!.is_exporter_affected && (
+            <Scissors className="w-2.5 h-2.5 text-purple-200 ml-0.5" aria-label="同時受雙邊切邊影響" />
+          )}
         </div>
       )}
 
@@ -439,16 +489,46 @@ const CompanyNode = memo(({ data }: NodeProps<CompanyRFNode>) => {
       {/* 第三行：動態視角關鍵指標 */}
       <div className="pl-1.5 mt-1.5 pt-1 border-t border-slate-800/80 flex items-center justify-between gap-1 text-[10px] font-mono">
         {isShocked ? (
-          <>
-            <span className="text-rose-300 font-bold truncate">
-              {shockInfo!.is_trigger ? '外生衝擊源' : `Tier ${shockInfo!.depth} 連鎖`}
-            </span>
-            <span className="text-amber-300 font-bold shrink-0">
-              {shockInfo!.entity_scope === 'INTERNAL_DIVISION'
-                ? '內部隔離 $0'
-                : `VA $${(shockInfo!.value_added_loss_bil ?? 0).toFixed(2)}B`}
-            </span>
-          </>
+          isDemandShock ? (
+            <>
+              <span className="text-sky-300 font-bold truncate">
+                {shockInfo!.is_trigger
+                  ? '終端砍單源'
+                  : `線 -${(shockInfo!.linear_order_drop_pct ?? 0).toFixed(1)}%`}
+              </span>
+              <span className="text-violet-300 font-bold shrink-0">
+                {shockInfo!.is_trigger
+                  ? '需求起點'
+                  : shockInfo!.entity_scope === 'INTERNAL_DIVISION'
+                  ? '內部隔離 $0'
+                  : `鞭 $${(shockInfo!.bullwhip_va_loss_bil ?? 0).toFixed(2)}B`}
+              </span>
+            </>
+          ) : isExporterOnly ? (
+            <>
+              <span className="text-purple-300 font-bold truncate">
+                出口切邊 ({shockInfo!.exporter_blocked_share_pct?.toFixed(0) ?? 0}%)
+              </span>
+              <span className="text-amber-300 font-bold shrink-0">
+                VA -${(shockInfo!.exporter_va_foregone_bil ?? 0).toFixed(2)}B
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-rose-300 font-bold truncate">
+                {shockInfo!.is_trigger
+                  ? '外生衝擊源'
+                  : shockInfo!.is_blocked_buyer
+                  ? '遭切邊斷料'
+                  : `Tier ${shockInfo!.depth} 連鎖`}
+              </span>
+              <span className="text-amber-300 font-bold shrink-0">
+                {shockInfo!.entity_scope === 'INTERNAL_DIVISION'
+                  ? '內部隔離 $0'
+                  : `VA $${(shockInfo!.value_added_loss_bil ?? 0).toFixed(2)}B`}
+              </span>
+            </>
+          )
         ) : isCareerMode ? (
           <>
             <span
@@ -564,12 +644,14 @@ const AtlasFlowEdge = memo((props: EdgeProps<AtlasRFEdge>) => {
 
   const isHoverRelated = hoverEdgeRole !== 'none';
   const isShockEdge = Boolean(data?.isShockEdge);
+  const isBlockedEdge = Boolean(data?.isBlockedEdge);
+  const isDemandEdge = Boolean(data?.isDemandEdge);
 
   let effectiveStyle = style;
   let effectiveMarkerEnd = markerEnd;
   let extraClass = '';
 
-  if (isHoverRelated && !isShockEdge) {
+  if (isHoverRelated && !isShockEdge && !isBlockedEdge && !isDemandEdge) {
     const hoverStroke = data?.isSingleSource
       ? '#F43F5E'
       : hoverEdgeRole === 'incoming'
@@ -599,6 +681,8 @@ const AtlasFlowEdge = memo((props: EdgeProps<AtlasRFEdge>) => {
       className="atlas-edge-group"
       data-hover-edge={isHoverRelated ? 'related' : 'none'}
       data-shock-edge={isShockEdge ? 'true' : 'false'}
+      data-blocked-edge={isBlockedEdge ? 'true' : 'false'}
+      data-demand-edge={isDemandEdge ? 'true' : 'false'}
     >
       <BaseEdge
         id={id}
@@ -635,7 +719,9 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
   selectedNode,
   onSelectNode,
   shockMap = {},
+  simulationMode = null,
   activePropagationEdgeIds,
+  blockedEdgeIds,
   isCareerMode = false,
   selectedMajor = 'ALL',
   isInvestorMode = false,
@@ -859,15 +945,25 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     return new Set(activePropagationEdgeIds.map((id) => String(id)));
   }, [activePropagationEdgeIds]);
 
-  // 組裝 React Flow 邊陣列 (嚴格依 active_propagation_edge_ids 判定因果衝擊邊 + 依欄位序分流連接點 + 零懸停重建)
+  const blockedEdgeSet = useMemo(() => {
+    if (!blockedEdgeIds || blockedEdgeIds.length === 0) return null;
+    return new Set(blockedEdgeIds.map((id) => String(id)));
+  }, [blockedEdgeIds]);
+
+  const isDemandPullMode = simulationMode === 'DEMAND_PULL';
+
+  // 組裝 React Flow 邊陣列 (嚴格依 active_propagation_edge_ids / blocked_edge_ids / active_demand_edge_ids 區分視覺模式)
   const rfEdges: AtlasRFEdge[] = useMemo(() => {
     const out: AtlasRFEdge[] = [];
     for (const edge of visibleEdges) {
-      // 嚴格採後端輸出之 active_propagation_edge_ids，絕不誤點亮無關同層或逆向邊
-      const isShockEdge =
+      const edgeKey = String(edge.id);
+      const isBlockedEdge = Boolean(hasShock && blockedEdgeSet && blockedEdgeSet.has(edgeKey));
+      const isActiveSimEdge =
         hasShock && activePropagationEdgeSet !== null
-          ? activePropagationEdgeSet.has(String(edge.id))
+          ? activePropagationEdgeSet.has(edgeKey)
           : false;
+      const isDemandEdge = Boolean(isDemandPullMode && isActiveSimEdge);
+      const isShockEdge = Boolean(!isDemandPullMode && isActiveSimEdge && !isBlockedEdge);
 
       const isOutgoingFromFocus = selectedFocusId !== null && edge.source === selectedFocusId;
       const isIncomingToFocus = selectedFocusId !== null && edge.target === selectedFocusId;
@@ -880,12 +976,14 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
         (srcNode?.subsector_id === selectedSubsector?.subsector_id ||
           tgtNode?.subsector_id === selectedSubsector?.subsector_id);
 
-      // 「僅獨家瓶頸」模式濾除無關非獨家邊，確保畫布極度乾淨
+      // 「僅獨家瓶頸」模式濾除無關非獨家邊，確保畫布極度乾淨（絕不濾除活躍衝擊/切邊/需求波邊）
       if (
         edgeDensity === 'SINGLE_SOURCE' &&
         !edge.is_single_source &&
         !isRelatedToFocus &&
         !isShockEdge &&
+        !isBlockedEdge &&
+        !isDemandEdge &&
         !isRelatedToSubsector
       ) {
         continue;
@@ -907,7 +1005,23 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
       let strokeDasharray: string | undefined = edge.is_single_source ? '5 3' : undefined;
       let zIndex = 1;
 
-      if (isShockEdge) {
+      if (isBlockedEdge) {
+        // 雙邊出口管制切斷邊：醒目紫琥珀虛線切斷指示
+        stroke = '#C084FC';
+        opacity = 0.96;
+        strokeWidth = Math.max(edge.dependency_weight * 3.4, 2.8);
+        animated = false;
+        strokeDasharray = '8 4';
+        zIndex = 28;
+      } else if (isDemandEdge) {
+        // 反向 Leontief 需求砍單 / 長鞭波：冷調靛紫動態連線
+        stroke = '#818CF8';
+        opacity = 0.94;
+        strokeWidth = Math.max(edge.dependency_weight * 3.0, 2.1);
+        animated = true;
+        strokeDasharray = undefined;
+        zIndex = 25;
+      } else if (isShockEdge) {
         stroke = '#F43F5E';
         opacity = 0.96;
         strokeWidth = Math.max(edge.dependency_weight * 3.2, 2.2);
@@ -951,6 +1065,8 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
           isSameColumn,
           isSingleSource: edge.is_single_source,
           isShockEdge,
+          isBlockedEdge,
+          isDemandEdge,
           dependencyWeight: edge.dependency_weight,
         },
         style: {
@@ -976,6 +1092,8 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     visibleNodeMap,
     layoutResult.layerColumnMap,
     activePropagationEdgeSet,
+    blockedEdgeSet,
+    isDemandPullMode,
     selectedFocusId,
     isSubsectorFilterActive,
     selectedSubsector,
@@ -1078,6 +1196,12 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
     if (rfNode.type === 'layerHeader') return 'transparent';
     const d = rfNode.data as unknown as CompanyNodeData;
     if (d?.shockInfo) {
+      if (d.shockInfo.mode === 'DEMAND_PULL') {
+        return d.shockInfo.is_trigger ? '#6366F1' : '#8B5CF6';
+      }
+      if (d.shockInfo.is_exporter_affected && d.shockInfo.severity_pct <= 0) {
+        return '#C084FC';
+      }
       return d.shockInfo.is_trigger ? '#EF4444' : '#F97316';
     }
     if (d?.isDimmed) return '#334155';
@@ -1159,6 +1283,27 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
                   <X className="w-3 h-3" />
                 </button>
               )}
+            </div>
+          )}
+
+          {hasShock && (simulationMode === 'EDGE_BLOCK' || (blockedEdgeIds && blockedEdgeIds.length > 0)) && (
+            <div
+              data-testid="canvas-mode-legend-edge-block"
+              className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-purple-950/85 border border-purple-600/80 text-purple-200 text-[10px] font-semibold"
+            >
+              <Scissors className="w-3 h-3 text-purple-300" />
+              <span>紫虛線: 切斷出口邊</span>
+              <span className="text-orange-300">· 橘: 受限斷料買方</span>
+            </div>
+          )}
+
+          {hasShock && simulationMode === 'DEMAND_PULL' && (
+            <div
+              data-testid="canvas-mode-legend-demand"
+              className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-950/85 border border-indigo-500/80 text-indigo-200 text-[10px] font-semibold"
+            >
+              <ArrowDownLeft className="w-3 h-3 text-indigo-300" />
+              <span>冷靛紫波: 反向需求砍單 (線性 vs 長鞭)</span>
             </div>
           )}
 

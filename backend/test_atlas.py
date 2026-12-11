@@ -27,7 +27,11 @@ from app.core.simulation import (
     calculate_systemic_risk_index,
     compute_edge_transmission,
     get_db_connection,
+    get_simulation_presets,
+    load_geopolitical_restrictions,
     load_supply_graph,
+    simulate_demand_shock,
+    simulate_multi_shock,
     simulate_supply_shock,
 )
 
@@ -1519,6 +1523,606 @@ class TestFastAPIEndpoints(unittest.TestCase):
                 self.assertEqual(graph_spy.call_count, 2, "實體主檔 companies 異動必須即時失效 /graph 快取")
                 tsmc_node = next(n for n in g3.json()["nodes"] if n["node_id"] == "COMP_TSMC")
                 self.assertAlmostEqual(tsmc_node["financial_profile"]["gross_margin_pct"], 91.25, places=2)
+
+
+class TestPhase3AEconometricEngines(unittest.TestCase):
+    """Phase 3A Module 1 (地緣反事實 / 多點切邊) 與 Module 2 (反向 Leontief 長鞭並列) 深度計量驗證"""
+
+    def test_geopolitical_restrictions_seed_integrity_and_citations(self):
+        """驗證 geopolitical_restrictions 涵蓋美荷日五組真實出口管制法規且外鍵零違規"""
+        rows = load_geopolitical_restrictions(db_path=DB_PATH)
+        self.assertGreaterEqual(len(rows), 30, "應收錄 >= 30 筆可溯源真實出口管制法規")
+
+        reg_countries = {r["regulating_country"] for r in rows}
+        self.assertEqual(reg_countries, {"US", "NL", "JP"})
+        self.assertTrue(all(r["target_country"] == "CN" for r in rows))
+
+        dates = {r["effective_date"] for r in rows}
+        for required_date in (
+            "2022-10-07",
+            "2023-07-23",
+            "2023-09-01",
+            "2023-10-17",
+            "2024-09-06",
+            "2024-12-02",
+        ):
+            self.assertIn(required_date, dates, f"缺少真實出口管制生效日期: {required_date}")
+
+        by_reg_nodes = defaultdict(set)
+        for r in rows:
+            by_reg_nodes[r["regulating_country"]].add(r["node_id"])
+            self.assertTrue(bool(r["rule_name"]))
+            self.assertTrue(bool(r["threshold_description"]))
+
+        for nl_node in ("COMP_ASML", "COMP_ASMI"):
+            self.assertIn(nl_node, by_reg_nodes["NL"])
+        nl_rule_names = " ".join(r["rule_name"] for r in rows if r["regulating_country"] == "NL")
+        self.assertIn("Stcrt. 2023, 18212", nl_rule_names, "荷蘭 2023 出口管制令須引用真實官方編號 Stcrt. 2023, 18212")
+        self.assertIn("Stcrt. 2024, 29008", nl_rule_names, "荷蘭 2024 擴充 DUV 管制令須引用真實官方編號 Stcrt. 2024, 29008")
+        self.assertNotIn("18057", nl_rule_names, "不得出現錯誤之荷蘭公報編號 18057")
+        for jp_node in (
+            "COMP_TOKYO_ELECTRON",
+            "COMP_SCREEN",
+            "COMP_NIKON",
+            "COMP_LASERTEC",
+            "COMP_DISCO",
+            "COMP_ADVANTEST",
+        ):
+            self.assertIn(jp_node, by_reg_nodes["JP"])
+        for us_node in (
+            "COMP_APPLIED_MATERIALS",
+            "COMP_LAM_RESEARCH",
+            "COMP_KLA",
+            "COMP_NVIDIA",
+            "COMP_SK_HYNIX",
+            "COMP_SAMSUNG_MEMORY",
+            "COMP_NAURA",
+        ):
+            self.assertIn(us_node, by_reg_nodes["US"])
+
+    def test_korea_memory_within_subsector_additive_coshock(self):
+        """驗證同 MECE 次產業 (L7_DRAM_HBM_MEMORY) 雙巨頭同時衝擊：Samsung + SK Hynix 嚴格大於任一單點衝擊"""
+        r_sam = simulate_supply_shock("COMP_SAMSUNG_MEMORY", 60.0, duration_days=90, log_to_db=False, db_path=DB_PATH)
+        r_skh = simulate_supply_shock("COMP_SK_HYNIX", 60.0, duration_days=90, log_to_db=False, db_path=DB_PATH)
+        r_both = simulate_multi_shock(
+            triggers=[
+                {"node_id": "COMP_SAMSUNG_MEMORY", "shock_magnitude_pct": 60.0},
+                {"node_id": "COMP_SK_HYNIX", "shock_magnitude_pct": 60.0},
+            ],
+            duration_days=90,
+            correlation_mode="common_factor",
+            log_to_db=False,
+            db_path=DB_PATH,
+        )
+
+        sam_map = {x["node_id"]: x["severity_pct"] for x in r_sam["affected_nodes"]}
+        skh_map = {x["node_id"]: x["severity_pct"] for x in r_skh["affected_nodes"]}
+        both_map = {x["node_id"]: x["severity_pct"] for x in r_both["affected_nodes"]}
+
+        for shared_buyer in ("COMP_NVIDIA", "COMP_AMD", "COMP_APPLE"):
+            self.assertIn(shared_buyer, both_map)
+            single_max = max(sam_map.get(shared_buyer, 0.0), skh_map.get(shared_buyer, 0.0))
+            self.assertGreater(
+                both_map[shared_buyer],
+                single_max,
+                f"韓系雙記憶體共震下 {shared_buyer} ({both_map[shared_buyer]}%) 應嚴格大於單點最大 ({single_max}%)",
+            )
+            self.assertLessEqual(both_map[shared_buyer], 100.0)
+
+        self.assertGreater(
+            r_both["total_value_added_loss_bil"],
+            max(r_sam["total_value_added_loss_bil"], r_skh["total_value_added_loss_bil"]),
+        )
+
+    def test_cross_subsector_common_factor_vs_independent_ordering(self):
+        """驗證跨次產業關聯模式嚴格遵守 common_factor <= independent <= 100%"""
+        # 1. 合成雙次產業圖驗證精確公式 max_g vs 1 - prod_g(1 - s_g)
+        synth_nodes = {
+            k: {
+                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 1,
+                "subsector_id": idx + 1, "elasticity_score": 0.0, "inventory_days": 0.0,
+                "annual_revenue_usd_bil": 20.0, "gross_margin_pct": 50.0, "operating_margin_pct": 25.0,
+                "entity_scope": "CONSOLIDATED", "segment_revenue_ratio": 1.0,
+                "market_cap_usd_bil": 40.0, "metadata": {"short_en": k},
+            }
+            for idx, k in enumerate(("U1", "U2", "BUYER"))
+        }
+        synth_edges = [
+            {"edge_id": 1, "source_node_id": "U1", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.5, "lead_time_days": 0, "is_single_source": 1, "supplier_revenue_share_pct": 30.0},
+            {"edge_id": 2, "source_node_id": "U2", "target_node_id": "BUYER", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.4, "lead_time_days": 0, "is_single_source": 1, "supplier_revenue_share_pct": 30.0},
+        ]
+        g = SupplyGraphCache(["U1", "U2", "BUYER"], {"U1": 0, "U2": 1, "BUYER": 2}, synth_nodes, synth_edges)
+        triggers = [{"node_id": "U1", "shock_magnitude_pct": 80.0}, {"node_id": "U2", "shock_magnitude_pct": 50.0}]
+
+        r_cf = simulate_multi_shock(triggers=triggers, duration_days=90, correlation_mode="common_factor", graph=g, log_to_db=False)
+        r_ind = simulate_multi_shock(triggers=triggers, duration_days=90, correlation_mode="independent", graph=g, log_to_db=False)
+        b_cf = next(x["severity_pct"] for x in r_cf["affected_nodes"] if x["node_id"] == "BUYER")
+        b_ind = next(x["severity_pct"] for x in r_ind["affected_nodes"] if x["node_id"] == "BUYER")
+        # U1->BUYER=40%, U2->BUYER=20%: common_factor=max(40,20)=40%, independent=1-(1-0.4)*(1-0.2)=52%
+        self.assertAlmostEqual(b_cf, 40.0, places=2)
+        self.assertAlmostEqual(b_ind, 52.0, places=2)
+
+        # 2. 真實全圖多點觸發 (TSMC + SK Hynix) 驗證逐節點 common_factor <= independent <= 100%
+        real_triggers = [
+            {"node_id": "COMP_TSMC", "shock_magnitude_pct": 50.0},
+            {"node_id": "COMP_SK_HYNIX", "shock_magnitude_pct": 50.0},
+        ]
+        real_cf = simulate_multi_shock(triggers=real_triggers, duration_days=90, correlation_mode="common_factor", log_to_db=False, db_path=DB_PATH)
+        real_ind = simulate_multi_shock(triggers=real_triggers, duration_days=90, correlation_mode="independent", log_to_db=False, db_path=DB_PATH)
+        self.assertGreaterEqual(real_ind["total_value_added_loss_bil"], real_cf["total_value_added_loss_bil"])
+        cf_map = {x["node_id"]: x["severity_pct"] for x in real_cf["affected_nodes"]}
+        ind_map = {x["node_id"]: x["severity_pct"] for x in real_ind["affected_nodes"]}
+        for nid, scf in cf_map.items():
+            self.assertIn(nid, ind_map)
+            self.assertGreaterEqual(ind_map[nid], scf - 1e-6)
+            self.assertLessEqual(ind_map[nid], 100.0)
+
+    def test_bis_edge_blocking_non_impairment_and_exporter_losses(self):
+        """驗證雙邊切邊反事實：切斷 ASML->SMIC 絕不波及 ASML->TSMC (0%)，同時精確量化中方 VAaR 與出口商損失"""
+        # 1. 單獨切斷 ASML -> SMIC (100%)
+        single_cut = simulate_multi_shock(
+            triggers=[],
+            blocked_edges=[{"source_node_id": "COMP_ASML", "target_node_id": "COMP_SMIC", "block_pct": 100.0}],
+            duration_days=90,
+            log_to_db=False,
+            db_path=DB_PATH,
+        )
+        self.assertEqual(single_cut["scenario_type"], "EDGE_BLOCK")
+        self.assertEqual(len(single_cut["blocked_edge_ids"]), 1)
+        affected_map = {x["node_id"]: x["severity_pct"] for x in single_cut["affected_nodes"]}
+        self.assertNotIn("COMP_TSMC", affected_map, "切斷 ASML->SMIC 絕不得影響 ASML->TSMC")
+        self.assertNotIn("COMP_ASML", affected_map, "切邊不得使出口商 ASML 本身產能受損")
+        self.assertGreater(affected_map.get("COMP_SMIC", 0.0), 0.0)
+        self.assertGreater(single_cut["total_value_added_loss_bil"], 0.0)
+        self.assertGreater(single_cut["total_exporter_revenue_foregone_bil"], 0.0)
+        self.assertGreater(single_cut["total_exporter_va_foregone_bil"], 0.0)
+        self.assertGreater(single_cut["total_exporter_op_foregone_bil"], 0.0)
+        self.assertGreater(len(single_cut["applied_restrictions"]), 0)
+
+        # 精確驗算 ASML 出口營收損失公式: seg_rev * (share/100) * (block/100) * (90/365)
+        graph = load_supply_graph(DB_PATH)
+        asml = graph.nodes_data["COMP_ASML"]
+        asml_exp = next(x for x in single_cut["exporter_losses"] if x["node_id"] == "COMP_ASML")
+        expected_rev = float(asml["annual_revenue_usd_bil"]) * float(asml["segment_revenue_ratio"]) * 0.05 * 1.0 * (90.0 / 365.0)
+        self.assertAlmostEqual(asml_exp["revenue_foregone_bil"], round(expected_rev, 3), places=2)
+
+        # 2. 完整美荷日 BIS 聯合出口管制預設劇本驗證
+        presets = get_simulation_presets(db_path=DB_PATH)
+        bis_preset = next(p for p in presets["geopolitical"] if p["preset_id"] == "us_nl_jp_china_bis_cutoff")
+        bis_res = simulate_multi_shock(
+            triggers=bis_preset["triggers"],
+            blocked_edges=bis_preset["blocked_edges"],
+            duration_days=90,
+            log_to_db=False,
+            db_path=DB_PATH,
+        )
+        bis_aff = {x["node_id"]: x for x in bis_res["affected_nodes"]}
+        self.assertNotIn("COMP_TSMC", bis_aff, "美荷日對中 BIS 切邊下台積電必須為 0% 受損")
+        self.assertNotIn("COMP_NVIDIA", bis_aff, "美荷日對中 BIS 切邊下輝達必須為 0% 受損")
+        self.assertGreater(bis_aff["COMP_SMIC"]["severity_pct"], 0.0)
+        self.assertGreater(bis_aff["COMP_CXMT"]["severity_pct"], 0.0)
+        self.assertGreater(bis_aff["COMP_HUAWEI_ICT"]["value_added_loss_bil"], 0.0)
+        self.assertEqual(bis_aff["COMP_HUAWEI_HISILICON"]["value_added_loss_bil"], 0.0)
+        exp_countries = {x["headquarters_country"] for x in bis_res["exporter_losses"]}
+        self.assertEqual(exp_countries, {"US", "NL", "JP"}, "出口商受損清單須完整涵蓋 US、NL、JP 三國")
+        self.assertGreater(bis_res["total_exporter_revenue_foregone_bil"], 2.0)
+
+        # 3. 合成檢驗：INTERNAL_DIVISION 出口商損失為 0、負毛利/負營益率出口商損失 >= 0
+        synth_nodes = {
+            "INT_EXP": {
+                "node_id": "INT_EXP", "name_zh": "內部", "name_en": "Internal", "layer_id": 4, "subsector_id": 1,
+                "elasticity_score": 0.1, "inventory_days": 30.0, "annual_revenue_usd_bil": 100.0,
+                "gross_margin_pct": 50.0, "operating_margin_pct": 30.0, "entity_scope": "INTERNAL_DIVISION",
+                "segment_revenue_ratio": 0.0, "market_cap_usd_bil": 0.0, "metadata": {"short_en": "INT"},
+            },
+            "NEG_EXP": {
+                "node_id": "NEG_EXP", "name_zh": "虧損", "name_en": "NegMargin", "layer_id": 1, "subsector_id": 2,
+                "elasticity_score": 0.1, "inventory_days": 30.0, "annual_revenue_usd_bil": 10.0,
+                "gross_margin_pct": -15.0, "operating_margin_pct": -40.0, "entity_scope": "CONSOLIDATED",
+                "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 5.0, "metadata": {"short_en": "NEG"},
+            },
+            "TGT": {
+                "node_id": "TGT", "name_zh": "買方", "name_en": "Target", "layer_id": 5, "subsector_id": 3,
+                "elasticity_score": 0.2, "inventory_days": 30.0, "annual_revenue_usd_bil": 50.0,
+                "gross_margin_pct": 40.0, "operating_margin_pct": 20.0, "entity_scope": "CONSOLIDATED",
+                "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 80.0, "metadata": {"short_en": "TGT"},
+            },
+        }
+        synth_edges = [
+            {"edge_id": 1, "source_node_id": "INT_EXP", "target_node_id": "TGT", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.5, "lead_time_days": 30, "is_single_source": 0, "supplier_revenue_share_pct": 50.0},
+            {"edge_id": 2, "source_node_id": "NEG_EXP", "target_node_id": "TGT", "relation_type": "SUPPLIES_TO", "flow_channel": "COMPONENT_BOM", "dependency_weight": 0.5, "lead_time_days": 30, "is_single_source": 0, "supplier_revenue_share_pct": 50.0},
+        ]
+        sg = SupplyGraphCache(["INT_EXP", "NEG_EXP", "TGT"], {"INT_EXP": 0, "NEG_EXP": 1, "TGT": 2}, synth_nodes, synth_edges)
+        sres = simulate_multi_shock(
+            triggers=[],
+            blocked_edges=[
+                {"source_node_id": "INT_EXP", "target_node_id": "TGT", "block_pct": 100.0},
+                {"source_node_id": "NEG_EXP", "target_node_id": "TGT", "block_pct": 100.0},
+            ],
+            duration_days=90,
+            graph=sg,
+            log_to_db=False,
+        )
+        ex_by_id = {x["node_id"]: x for x in sres["exporter_losses"]}
+        self.assertEqual(ex_by_id["INT_EXP"]["revenue_foregone_bil"], 0.0)
+        self.assertEqual(ex_by_id["INT_EXP"]["value_added_foregone_bil"], 0.0)
+        self.assertGreater(ex_by_id["NEG_EXP"]["revenue_foregone_bil"], 0.0)
+        self.assertEqual(ex_by_id["NEG_EXP"]["value_added_foregone_bil"], 0.0)
+        self.assertEqual(ex_by_id["NEG_EXP"]["operating_profit_foregone_bil"], 0.0)
+
+    def test_backward_leontief_conservation_and_bullwhip_bounds(self):
+        """驗證反向 Leontief 守恆 (0 <= linear <= max_trigger)、長鞭有界性 (linear <= bullwhip <= 100%)、零放大還原與 25% 維運下限"""
+        presets = get_simulation_presets(db_path=DB_PATH)
+        for dp in presets["demand"]:
+            res = simulate_demand_shock(
+                demand_triggers=dp["demand_triggers"],
+                duration_days=dp["duration_days"],
+                max_depth=dp["max_depth"],
+                margin_basis=dp["margin_basis"],
+                bullwhip_lambda=dp["bullwhip_lambda"],
+                capex_accelerator=dp["capex_accelerator"],
+                scenario_label=dp["preset_id"],
+                log_to_db=False,
+                db_path=DB_PATH,
+            )
+            max_trig = res["max_trigger_contraction_pct"]
+            self.assertGreater(res["upstream_affected_count"], 20)
+            self.assertGreater(len(res["active_demand_edge_ids"]), 20)
+            self.assertGreater(res["total_linear_va_loss_bil"], 0.0)
+            self.assertGreaterEqual(res["total_bullwhip_va_loss_bil"], res["total_linear_va_loss_bil"])
+            self.assertGreaterEqual(res["total_bullwhip_revenue_loss_bil"], res["total_linear_revenue_loss_bil"])
+            self.assertGreaterEqual(res["total_bullwhip_op_loss_bil"], res["total_linear_op_loss_bil"])
+            self.assertGreaterEqual(res["avg_bullwhip_amplification"], 1.0)
+            self.assertTrue(bool(res["externality_disclaimer"]))
+
+            for item in res["affected_nodes"]:
+                self.assertGreaterEqual(item["linear_order_drop_pct"], 0.0)
+                self.assertLessEqual(
+                    item["linear_order_drop_pct"],
+                    max_trig + 1e-6,
+                    f"{item['node_id']} 線性跌幅 {item['linear_order_drop_pct']}% 超過最大觸發幅度 {max_trig}%",
+                )
+                self.assertGreaterEqual(
+                    item["bullwhip_order_drop_pct"],
+                    item["linear_order_drop_pct"] - 1e-6,
+                    f"{item['node_id']} 長鞭跌幅不可低於線性跌幅",
+                )
+                self.assertLessEqual(item["bullwhip_order_drop_pct"], 100.0)
+                if item["entity_scope"] == "INTERNAL_DIVISION":
+                    self.assertEqual(item["linear_va_loss_bil"], 0.0)
+                    self.assertEqual(item["bullwhip_va_loss_bil"], 0.0)
+
+        # 零放大收斂驗證：bullwhip_lambda=0.0 且 capex_accelerator=1.0 時，linear 與 bullwhip 須完全相等
+        zero_amp = simulate_demand_shock(
+            demand_triggers=[{"node_id": "COMP_APPLE", "contraction_pct": 20.0}],
+            duration_days=90,
+            bullwhip_lambda=0.0,
+            capex_accelerator=1.0,
+            log_to_db=False,
+            db_path=DB_PATH,
+        )
+        self.assertAlmostEqual(zero_amp["total_linear_va_loss_bil"], zero_amp["total_bullwhip_va_loss_bil"], places=2)
+        self.assertAlmostEqual(zero_amp["avg_bullwhip_amplification"], 1.0, places=3)
+        for item in zero_amp["affected_nodes"]:
+            self.assertAlmostEqual(item["linear_order_drop_pct"], item["bullwhip_order_drop_pct"], places=2)
+
+        # 25% CAPEX_EQUIPMENT 既裝機台維運剛性下限與 RND_IP_LICENSE/CAPEX_INFRA 1.0x 精確驗證
+        synth_nodes = {
+            k: {
+                "node_id": k, "name_zh": k, "name_en": k, "layer_id": 2, "subsector_id": idx + 1,
+                "elasticity_score": 0.1, "inventory_days": 90.0, "annual_revenue_usd_bil": 10.0,
+                "gross_margin_pct": 50.0, "operating_margin_pct": 30.0, "entity_scope": "CONSOLIDATED",
+                "segment_revenue_ratio": 1.0, "market_cap_usd_bil": 20.0, "metadata": {"short_en": k},
+            }
+            for idx, k in enumerate(("EQUIP", "EDA", "INFRA_SUP", "FAB"))
+        }
+        synth_edges = [
+            {"edge_id": 1, "source_node_id": "EQUIP", "target_node_id": "FAB", "relation_type": "SUPPLIES_TO", "flow_channel": "CAPEX_EQUIPMENT", "dependency_weight": 0.8, "lead_time_days": 180, "is_single_source": 1, "supplier_revenue_share_pct": 100.0},
+            {"edge_id": 2, "source_node_id": "EDA", "target_node_id": "FAB", "relation_type": "LICENSES_TO", "flow_channel": "RND_IP_LICENSE", "dependency_weight": 0.8, "lead_time_days": 30, "is_single_source": 0, "supplier_revenue_share_pct": 100.0},
+            {"edge_id": 3, "source_node_id": "INFRA_SUP", "target_node_id": "FAB", "relation_type": "SUPPLIES_TO", "flow_channel": "CAPEX_INFRA", "dependency_weight": 0.8, "lead_time_days": 30, "is_single_source": 0, "supplier_revenue_share_pct": 100.0},
+        ]
+        cg = SupplyGraphCache(["EQUIP", "EDA", "INFRA_SUP", "FAB"], {"EQUIP": 0, "EDA": 1, "INFRA_SUP": 2, "FAB": 3}, synth_nodes, synth_edges)
+        # FAB 砍單 80%, capex_accelerator=1.8:
+        #   若無 25% 維運下限，min(1.0, 1.8*0.8)=100%; 有 25% 維運下限則 0.75*1.0 + 0.25*0.8 = 95.0% (<100% 且 >80%)
+        cres = simulate_demand_shock(
+            demand_triggers=[{"node_id": "FAB", "contraction_pct": 80.0}],
+            duration_days=90,
+            bullwhip_lambda=0.5,
+            capex_accelerator=1.8,
+            graph=cg,
+            log_to_db=False,
+        )
+        by_id = {x["node_id"]: x for x in cres["affected_nodes"]}
+        self.assertAlmostEqual(by_id["EQUIP"]["linear_order_drop_pct"], 80.0, places=2)
+        self.assertAlmostEqual(by_id["EQUIP"]["bullwhip_order_drop_pct"], 95.0, places=2, msg="CAPEX_EQUIPMENT 須遵守 25% 既裝維運剛性下限")
+        self.assertAlmostEqual(by_id["EDA"]["bullwhip_order_drop_pct"], 80.0, places=2, msg="RND_IP_LICENSE 須維持 1.0x 不放大")
+        self.assertAlmostEqual(by_id["INFRA_SUP"]["bullwhip_order_drop_pct"], 80.0, places=2, msg="CAPEX_INFRA 須維持 1.0x 不放大")
+
+    def test_demand_linear_invariance_no_orphan_edges_and_single_multi_equivalence(self):
+        """回歸測試：驗證純線性 Leontief 總額對長鞭參數嚴格不變、零孤立受波及節點、單點與多點等價性及混合切邊比例縮放"""
+        graph = load_supply_graph(DB_PATH)
+        edge_by_id = {e["edge_id"]: e for e in graph.edges}
+        presets = get_simulation_presets(db_path=DB_PATH)
+
+        # 1. 純線性 Leontief 總額對 bullwhip_lambda / capex_accelerator 嚴格不變，隨 duration_days 嚴格線性，且 0 孤立受影響節點
+        for dp in presets["demand"]:
+            r_zero = simulate_demand_shock(
+                dp["demand_triggers"], duration_days=90, bullwhip_lambda=0.0, capex_accelerator=1.0, graph=graph, log_to_db=False
+            )
+            r_def = simulate_demand_shock(
+                dp["demand_triggers"], duration_days=90, bullwhip_lambda=0.35, capex_accelerator=1.5, graph=graph, log_to_db=False
+            )
+            r_max = simulate_demand_shock(
+                dp["demand_triggers"], duration_days=90, bullwhip_lambda=0.5, capex_accelerator=1.8, graph=graph, log_to_db=False
+            )
+            r_180 = simulate_demand_shock(
+                dp["demand_triggers"], duration_days=180, bullwhip_lambda=0.35, capex_accelerator=1.5, graph=graph, log_to_db=False
+            )
+            self.assertEqual(r_zero["total_linear_va_loss_bil"], r_def["total_linear_va_loss_bil"])
+            self.assertEqual(r_def["total_linear_va_loss_bil"], r_max["total_linear_va_loss_bil"])
+            self.assertEqual(r_zero["total_linear_revenue_loss_bil"], r_max["total_linear_revenue_loss_bil"])
+            self.assertEqual(r_zero["total_linear_op_loss_bil"], r_max["total_linear_op_loss_bil"])
+            self.assertAlmostEqual(r_180["total_linear_va_loss_bil"], 2.0 * r_def["total_linear_va_loss_bil"], delta=0.02)
+
+            connected = set()
+            for eid in r_def["active_demand_edge_ids"]:
+                connected.add(edge_by_id[eid]["source_node_id"])
+                connected.add(edge_by_id[eid]["target_node_id"])
+            orphans = {n["node_id"] for n in r_def["affected_nodes"]} - connected
+            self.assertEqual(orphans, set(), f"{dp['preset_id']} 不得存在缺乏活躍反向邊之孤立受波及節點: {orphans}")
+
+        # 2. 單點 vs 多點 (單一觸發源 + common_factor) 嚴格數學等價
+        for nid in ("COMP_TSMC", "COMP_ASML", "COMP_SK_HYNIX", "COMP_HOYA", "COMP_AJINOMOTO"):
+            r_single = simulate_supply_shock(nid, 50.0, duration_days=90, max_depth=5, graph=graph, log_to_db=False)
+            r_multi = simulate_multi_shock(
+                triggers=[{"node_id": nid, "shock_magnitude_pct": 50.0}],
+                duration_days=90,
+                max_depth=5,
+                correlation_mode="common_factor",
+                graph=graph,
+                log_to_db=False,
+            )
+            s_map = {x["node_id"]: x["severity_pct"] for x in r_single["affected_nodes"]}
+            m_map = {x["node_id"]: x["severity_pct"] for x in r_multi["affected_nodes"]}
+            self.assertEqual(s_map, m_map, f"單點與多點等價性失效: {nid}")
+            self.assertEqual(r_single["total_value_added_loss_bil"], r_multi["total_value_added_loss_bil"])
+            self.assertEqual(r_single["active_propagation_edge_ids"], r_multi["active_propagation_edge_ids"])
+
+        # 3. 混合多點 + 部分比例切邊 (block_pct=50% vs 100%) 與 TTC 利潤率口徑驗證
+        r_cut100 = simulate_multi_shock(
+            triggers=[{"node_id": "COMP_TSMC", "shock_magnitude_pct": 40.0}],
+            blocked_edges=[{"source_node_id": "COMP_ASML", "target_node_id": "COMP_SMIC", "block_pct": 100.0}],
+            duration_days=90,
+            margin_basis="ttm",
+            graph=graph,
+            log_to_db=False,
+        )
+        r_cut50 = simulate_multi_shock(
+            triggers=[{"node_id": "COMP_TSMC", "shock_magnitude_pct": 40.0}],
+            blocked_edges=[{"source_node_id": "COMP_ASML", "target_node_id": "COMP_SMIC", "block_pct": 50.0}],
+            duration_days=90,
+            margin_basis="ttm",
+            graph=graph,
+            log_to_db=False,
+        )
+        r_cut_ttc = simulate_multi_shock(
+            triggers=[{"node_id": "COMP_TSMC", "shock_magnitude_pct": 40.0}],
+            blocked_edges=[{"source_node_id": "COMP_ASML", "target_node_id": "COMP_SMIC", "block_pct": 100.0}],
+            duration_days=90,
+            margin_basis="through_the_cycle",
+            graph=graph,
+            log_to_db=False,
+        )
+        self.assertAlmostEqual(
+            r_cut50["exporter_losses"][0]["revenue_foregone_bil"],
+            r_cut100["exporter_losses"][0]["revenue_foregone_bil"] * 0.5,
+            delta=0.002,
+        )
+        self.assertAlmostEqual(
+            r_cut100["own_value_added_loss_bil"] + r_cut100["spillover_value_added_loss_bil"],
+            r_cut100["total_value_added_loss_bil"],
+            delta=0.02,
+        )
+        self.assertEqual(r_cut_ttc["margin_basis"], "through_the_cycle")
+        self.assertNotEqual(r_cut_ttc["total_value_added_loss_bil"], r_cut100["total_value_added_loss_bil"])
+
+
+@unittest.skipIf(not HAS_FASTAPI_TESTCLIENT, "fastapi/httpx 未安裝於當前環境，略過 Phase 3A ASGI HTTP API 測試")
+class TestPhase3AFastAPIEndpoints(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import main
+        from fastapi.testclient import TestClient
+
+        cls.main = main
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        cls.temp_db = Path(cls._tmpdir.name) / "atlas_p3a_api_test.db"
+        shutil.copy2(DB_PATH, cls.temp_db)
+
+        cls._orig_db_path = main.DB_PATH
+        main.DB_PATH = cls.temp_db
+        main.clear_api_caches()
+        cls.client = TestClient(main.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.close()
+        cls.main.DB_PATH = cls._orig_db_path
+        cls.main.clear_api_caches()
+        cls._tmpdir.cleanup()
+
+    def setUp(self):
+        self.main.clear_api_caches()
+
+    def test_api_restrictions_filters_and_etag_304(self):
+        """驗證 GET /api/v1/restrictions 篩選、ETag/304 與記憶體快取"""
+        r_all = self.client.get("/api/v1/restrictions")
+        self.assertEqual(r_all.status_code, 200)
+        etag = r_all.headers.get("etag")
+        self.assertTrue(bool(etag))
+        self.assertEqual(self.client.get("/api/v1/restrictions", headers={"If-None-Match": etag}).status_code, 304)
+        self.assertGreaterEqual(r_all.json()["summary"]["total_restrictions"], 30)
+
+        r_asml = self.client.get("/api/v1/restrictions", params={"node_id": "COMP_ASML"})
+        self.assertEqual(r_asml.status_code, 200)
+        asml_rows = r_asml.json()["data"]
+        self.assertGreaterEqual(len(asml_rows), 3)
+        self.assertTrue(all(x["node_id"] == "COMP_ASML" for x in asml_rows))
+
+        r_jp = self.client.get("/api/v1/restrictions", params={"regulating_country": "JP", "target_country": "CN"})
+        self.assertEqual(r_jp.status_code, 200)
+        jp_rows = r_jp.json()["data"]
+        self.assertGreaterEqual(len(jp_rows), 6)
+        self.assertTrue(all(x["regulating_country"] == "JP" and x["target_country"] == "CN" for x in jp_rows))
+
+    def test_api_presets_and_execute_all_six_presets_plus_audit_log(self):
+        """驗證 GET /api/v1/simulate/presets (ETag/304) 並逐一透過 POST 執行全部 6 大內建劇本與稽核寫入"""
+        r_pre = self.client.get("/api/v1/simulate/presets")
+        self.assertEqual(r_pre.status_code, 200)
+        etag = r_pre.headers.get("etag")
+        self.assertTrue(bool(etag))
+        self.assertEqual(self.client.get("/api/v1/simulate/presets", headers={"If-None-Match": etag}).status_code, 304)
+
+        data = r_pre.json()["data"]
+        self.assertEqual(
+            {p["preset_id"] for p in data["geopolitical"]},
+            {"taiwan_strait_crisis", "japan_l1_materials_embargo", "us_nl_jp_china_bis_cutoff", "korea_memory_shock"},
+        )
+        self.assertEqual(
+            {p["preset_id"] for p in data["demand"]},
+            {"hyperscaler_capex_cut", "apple_consumer_order_cut"},
+        )
+
+        # 執行全部 4 大地緣預設
+        for p in data["geopolitical"]:
+            resp = self.client.post(
+                "/api/v1/simulate/multi-shock",
+                json={
+                    "triggers": p["triggers"],
+                    "blocked_edges": p["blocked_edges"],
+                    "duration_days": p["duration_days"],
+                    "max_depth": p["max_depth"],
+                    "margin_basis": p["margin_basis"],
+                    "correlation_mode": p["correlation_mode"],
+                    "scenario_label": p["preset_id"],
+                },
+            )
+            self.assertEqual(resp.status_code, 200, f"地緣預設 {p['preset_id']} 執行失敗: {resp.text}")
+            body = resp.json()["data"]
+            self.assertGreater(body["affected_count"], 0)
+            self.assertGreater(body["total_value_added_loss_bil"], 0.0)
+
+        # 執行全部 2 大反向需求預設
+        for p in data["demand"]:
+            resp = self.client.post(
+                "/api/v1/simulate/demand-shock",
+                json={
+                    "demand_triggers": p["demand_triggers"],
+                    "duration_days": p["duration_days"],
+                    "max_depth": p["max_depth"],
+                    "margin_basis": p["margin_basis"],
+                    "bullwhip_lambda": p["bullwhip_lambda"],
+                    "capex_accelerator": p["capex_accelerator"],
+                    "scenario_label": p["preset_id"],
+                },
+            )
+            self.assertEqual(resp.status_code, 200, f"需求預設 {p['preset_id']} 執行失敗: {resp.text}")
+            body = resp.json()["data"]
+            self.assertGreater(body["total_bullwhip_va_loss_bil"], body["total_linear_va_loss_bil"])
+
+        # 驗證 shock_simulation_logs 正確記錄 scenario_type, margin_basis 與 scenario_label
+        conn = get_db_connection(self.temp_db)
+        logged_types = {
+            r[0] for r in conn.execute("SELECT DISTINCT scenario_type FROM shock_simulation_logs").fetchall()
+        }
+        logged_labels = {
+            r[0] for r in conn.execute("SELECT DISTINCT scenario_label FROM shock_simulation_logs WHERE scenario_label IS NOT NULL").fetchall()
+        }
+        conn.close()
+        self.assertTrue({"MULTI_SUPPLY", "EDGE_BLOCK", "DEMAND_PULL"}.issubset(logged_types))
+        self.assertIn("us_nl_jp_china_bis_cutoff", logged_labels)
+        self.assertIn("hyperscaler_capex_cut", logged_labels)
+
+    def test_api_multi_shock_and_demand_shock_422_404_and_500_masking(self):
+        """驗證 multi-shock 與 demand-shock 之 422 參數邊界驗證、404 未知節點/邊與 500 異常遮罩"""
+        # Multi-shock 422 邊界
+        bad_multi_payloads = [
+            {"triggers": [], "blocked_edges": []},
+            {"triggers": [{"node_id": "COMP_TSMC", "shock_magnitude_pct": 0.0}]},
+            {"triggers": [{"node_id": "COMP_TSMC", "shock_magnitude_pct": 105.0}]},
+            {"blocked_edges": [{"source_node_id": "COMP_ASML", "target_node_id": "COMP_SMIC", "block_pct": 0.0}]},
+            {"triggers": [{"node_id": "COMP_TSMC", "shock_magnitude_pct": 50.0}], "correlation_mode": "bogus"},
+            {"triggers": [{"node_id": "COMP_TSMC", "shock_magnitude_pct": 50.0}], "duration_days": 500},
+        ]
+        for payload in bad_multi_payloads:
+            self.assertEqual(
+                self.client.post("/api/v1/simulate/multi-shock", json=payload).status_code,
+                422,
+                f"非法 multi-shock 請求應回傳 422: {payload}",
+            )
+
+        # Multi-shock 404 (未知節點或不存在之依賴邊)
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/simulate/multi-shock",
+                json={"triggers": [{"node_id": "COMP_NON_EXISTENT", "shock_magnitude_pct": 50.0}]},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/simulate/multi-shock",
+                json={"blocked_edges": [{"source_node_id": "COMP_APPLE", "target_node_id": "COMP_ASML", "block_pct": 100.0}]},
+            ).status_code,
+            404,
+        )
+
+        # Demand-shock 422 邊界
+        bad_demand_payloads = [
+            {"demand_triggers": []},
+            {"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 0.0}]},
+            {"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 120.0}]},
+            {"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 20.0}], "bullwhip_lambda": -0.1},
+            {"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 20.0}], "bullwhip_lambda": 0.6},
+            {"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 20.0}], "capex_accelerator": 0.9},
+            {"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 20.0}], "capex_accelerator": 2.0},
+            {"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 20.0}], "margin_basis": "bad"},
+        ]
+        for payload in bad_demand_payloads:
+            self.assertEqual(
+                self.client.post("/api/v1/simulate/demand-shock", json=payload).status_code,
+                422,
+                f"非法 demand-shock 請求應回傳 422: {payload}",
+            )
+
+        # Demand-shock 404
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/simulate/demand-shock",
+                json={"demand_triggers": [{"node_id": "COMP_NO_SUCH", "contraction_pct": 20.0}]},
+            ).status_code,
+            404,
+        )
+
+        # HTTP 500 異常遮罩驗證
+        secret = "SECRET_P3A_INTERNAL_TRACE_98765"
+        with patch.object(self.main, "simulate_multi_shock", side_effect=RuntimeError(secret)):
+            with self.assertLogs("main", level="ERROR"):
+                r500m = self.client.post(
+                    "/api/v1/simulate/multi-shock",
+                    json={"triggers": [{"node_id": "COMP_TSMC", "shock_magnitude_pct": 50.0}]},
+                )
+            self.assertEqual(r500m.status_code, 500)
+            self.assertNotIn(secret, r500m.text)
+
+        with patch.object(self.main, "simulate_demand_shock", side_effect=RuntimeError(secret)):
+            with self.assertLogs("main", level="ERROR"):
+                r500d = self.client.post(
+                    "/api/v1/simulate/demand-shock",
+                    json={"demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 20.0}]},
+                )
+            self.assertEqual(r500d.status_code, 500)
+            self.assertNotIn(secret, r500d.text)
 
 
 if __name__ == "__main__":

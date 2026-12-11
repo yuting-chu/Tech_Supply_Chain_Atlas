@@ -6,7 +6,7 @@
 
 - **初學者**：透過 8 站互動式故事導覽 (`BeginnerTour`) 與可切換之物理供給拓撲視角，理解晶片從矽砂、EUV 光罩基板、ABF 膜到 AI 資料中心機櫃的完整鏈路。
 - **求職者**：橫跨 4 大理工科系與 4 大經濟/商管/外語/法律學門的招募對照 (`CareerBar`)、層級職缺天梯與企業專屬職務方向。
-- **投資人與研究員**：透過 HHI 市場集中度、3Y–4Y 年度財報趨勢圖、分離式地緣政治濾鏡（實體清單 / 出口管制 / CHIPS 法案受惠）、359 條邊質化產業註記，以及 TTM / 跨景氣雙口徑斷鏈模擬器 (`ShockModal`) 與全網系統性風險榜 (`SystemicRiskDrawer`) 進行量化研究。
+- **投資人與研究員**：透過 HHI 市場集中度、3Y–4Y 年度財報趨勢圖、分離式地緣政治濾鏡（實體清單 / 出口管制 / CHIPS 法案受惠）、373 條邊質化產業註記、35 筆真實出口管制法規引用，以及三頁籤模擬工作室 (`ShockModal`：單點斷鏈 / 地緣多點切邊 / 反向需求長鞭並列) 與全網系統性風險榜 (`SystemicRiskDrawer`) 進行量化研究。
 
 ---
 
@@ -46,8 +46,8 @@
 |  - companies (101): 4Q GAAP TTM、部門覆寫、跨週期均值、範疇隔離與地緣標籤    |
 |  - company_financial_history (393): 3Y-4Y 年度歷史財報面板                   |
 |  - nodes (101): 圖譜實體節點 (1-to-1 外鍵連結至 companies 與 subsectors)     |
-|  - edges (359): 正規化有向依賴邊 (5 大 flow_channel、曝險守恆、質化註記)     |
-|  - geopolitical_restrictions / shock_simulation_logs: 管制與模擬稽核日誌     |
+|  - edges (373): 正規化有向依賴邊 (5 大 flow_channel、曝險守恆、質化註記)     |
+|  - geopolitical_restrictions (35) / shock_simulation_logs: 法規與模擬日誌    |
 +-----------------------------------------------------------------------------+
 ```
 
@@ -64,7 +64,8 @@ Tech_Supply_Chain_Atlas/
 │   │   └── 8_layers_definition.json   # 8 大層級與 48 個 MECE 次產業定義與卡脖子瓶頸
 │   └── seed/
 │       ├── sample_nodes.json          # 101 家企業節點 (雙語名稱、替代彈性、市佔、招募科系)
-│       ├── sample_edges.json          # 359 條正規化有向邊 (flow_channel、權重、交期、質化註記)
+│       ├── sample_edges.json          # 373 條正規化有向邊 (flow_channel、權重、交期、質化註記)
+│       ├── geopolitical_restrictions.json # 35 筆美荷日真實出口管制法規引用 (US BIS / NL / JP METI)
 │       └── financials_snapshot.json   # 101 家 4Q GAAP TTM + 393 筆多年期歷史面板確定性快照
 ├── backend/
 │   ├── main.py                        # FastAPI 應用程式入口、快取/ETag、CORS 與 REST 端點
@@ -110,9 +111,13 @@ Tech_Supply_Chain_Atlas/
 | `GET /api/v1/health` | 無 | 主動探測 SQLite (`SELECT 1` + 即時節點/邊計數)，資料庫異常回傳 `503` |
 | `GET /api/v1/layers` | 記憶體快取 + `ETag` (`304`) | 8 大層級與巢狀 48 次產業（安全處理 `subsector_id IS NULL`） |
 | `GET /api/v1/subsectors?layer_id=1..8` | 記憶體快取 + `ETag` (`304`) | MECE 次產業 HHI、動態同業平均營益率與瓶頸清單（PG 相容 `GROUP BY s.subsector_id, l.layer_id`） |
-| `GET /api/v1/graph` | 記憶體快取 + `ETag` (`304`) | 全圖 101 節點（含 SSOT 財務畫像）+ 359 依賴邊（含 `flow_channel` 與 `qualitative_notes`） |
+| `GET /api/v1/graph` | 記憶體快取 + `ETag` (`304`) | 全圖 101 節點（含 SSOT 財務畫像）+ 373 依賴邊（含 `flow_channel` 與 `qualitative_notes`） |
 | `GET /api/v1/nodes/{node_id}` | `Cache-Control` | 單一節點完整資料 + `company_financial_history` 3Y–4Y 歷史面板（不存在回傳 `404`） |
+| `GET /api/v1/restrictions` | 記憶體快取 + `ETag` (`304`) | 可溯源真實出口管制法規清單（支援 `node_id` / `regulating_country` / `target_country` 篩選） |
+| `GET /api/v1/simulate/presets` | 記憶體快取 + `ETag` (`304`) | 4 大地緣反事實 / 多點切邊 + 2 大反向需求砍單內建劇本（動態綁定資料庫實體節點與邊） |
 | `POST /api/v1/simulate/shock` | 無（寫入稽核日誌） | 單點斷鏈衝擊模擬（支援 `shock_pct`, `duration_days`, `max_depth`, `margin_basis`） |
+| `POST /api/v1/simulate/multi-shock` | 無（寫入稽核日誌） | 多點同時斷鏈與雙邊出口管制切邊模擬（回傳買方 VAaR、`exporter_losses` 與 `applied_restrictions`） |
+| `POST /api/v1/simulate/demand-shock` | 無（寫入稽核日誌） | 反向 Leontief 需求砍單與長鞭並列模擬（同步輸出 `linear_*` 與 `bullwhip_*` 指標與外部性警示） |
 | `GET /api/v1/simulate/systemic-risk` | 記憶體快取 + `ETag` (`304`) | 101 家企業全網系統性外溢 VAaR 排行榜（支援 `shock_pct`, `duration_days`, `max_depth`, `margin_basis`） |
 
 ---

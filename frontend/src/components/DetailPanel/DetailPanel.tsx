@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AtlasNode,
   AtlasEdge,
+  CanvasShockOverlay,
   Layer,
   Subsector,
-  AffectedNode,
   RelationType,
   FlowChannel,
   FinancialHistoryRow,
+  GeopoliticalRestriction,
 } from '../../types/atlas';
 import { LAYER_CAREER_PROFILES, MajorCategory, MAJOR_CATEGORIES } from '../../data/careerData';
 import { resolveNodeFinancialProfile } from '../../data/investorData';
@@ -29,6 +30,9 @@ import {
   TrendingUp,
   Clock,
   Cpu,
+  Scissors,
+  ArrowDownLeft,
+  Scale,
 } from 'lucide-react';
 
 interface DetailPanelProps {
@@ -41,7 +45,7 @@ interface DetailPanelProps {
   onSelectNode: (node: AtlasNode) => void;
   onFilterSubsector?: (subsector: Subsector) => void;
   onTriggerShock?: (nodeId: string) => void;
-  shockImpact?: AffectedNode;
+  shockImpact?: CanvasShockOverlay;
   isCareerMode?: boolean;
   selectedMajor?: MajorCategory | 'ALL';
   isInvestorMode?: boolean;
@@ -74,6 +78,8 @@ const FLOW_CHANNEL_META: Record<FlowChannel, { label: string; badgeClass: string
 
 // 節點 3Y-4Y 年度歷史面板記憶體快取 (避免重複點擊同公司重複請求)
 const nodeHistoryCache = new Map<string, FinancialHistoryRow[]>();
+// 節點地緣政治出口管制法規引用快取
+const nodeRestrictionsCache = new Map<string, GeopoliticalRestriction[]>();
 
 function formatFetchedAt(raw?: string | null): string | null {
   if (!raw) return null;
@@ -302,6 +308,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     nodeId: '',
     count: 0,
   });
+  const [restrictions, setRestrictions] = useState<GeopoliticalRestriction[]>([]);
+  const [restrictionsLoading, setRestrictionsLoading] = useState<boolean>(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   // 切換企業節點時重置側邊面板捲軸至頂端
@@ -404,6 +412,47 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     return () => controller.abort();
   }, [node, historyRetry]);
 
+  // 取得該企業適用之真實出口管制法規引用 (GET /api/v1/restrictions?node_id=...)
+  useEffect(() => {
+    if (!node) {
+      setRestrictions([]);
+      setRestrictionsLoading(false);
+      return;
+    }
+    const cached = nodeRestrictionsCache.get(node.id);
+    if (cached) {
+      setRestrictions(cached);
+      setRestrictionsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setRestrictionsLoading(true);
+    setRestrictions([]);
+
+    fetch(`/api/v1/restrictions?node_id=${encodeURIComponent(node.id)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((json) => {
+        if (controller.signal.aborted) return;
+        const rows: GeopoliticalRestriction[] = Array.isArray(json?.data) ? json.data : [];
+        nodeRestrictionsCache.set(node.id, rows);
+        setRestrictions(rows);
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return;
+        setRestrictions([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setRestrictionsLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [node]);
+
   if (!node) return null;
 
   const invProfile = resolveNodeFinancialProfile(node);
@@ -462,24 +511,112 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       </div>
 
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* 當前衝擊受損資訊 (若有模擬) */}
-        {shockImpact && (
+        {/* 當前衝擊 / 反向需求 / 切邊出口受損資訊 */}
+        {shockImpact && shockImpact.mode === 'DEMAND_PULL' && (
+          <div
+            data-testid="detail-demand-impact"
+            className="p-3 rounded-lg bg-indigo-950/45 border border-indigo-700/80 text-xs space-y-2"
+          >
+            <div className="flex items-center justify-between text-indigo-200 font-bold">
+              <span className="flex items-center gap-1.5">
+                <ArrowDownLeft className="w-4 h-4 text-indigo-400" />
+                {shockImpact.is_trigger
+                  ? '終端需求砍單起點'
+                  : `逆向需求承壓 (${shockImpact.depth} 階上游)`}
+              </span>
+              {shockImpact.amplification_ratio !== undefined && !shockImpact.is_trigger && (
+                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-violet-950 text-violet-200 border border-violet-600">
+                  長鞭 {shockImpact.amplification_ratio.toFixed(2)}×
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+              <div className="p-2 rounded bg-slate-950/75 border border-sky-800/70">
+                <span className="text-[9px] text-sky-300 font-sans block">純線性 Leontief</span>
+                <div className="text-sky-200 font-bold">
+                  -{(shockImpact.linear_order_drop_pct ?? 0).toFixed(2)}%
+                </div>
+                {!shockImpact.is_trigger && (
+                  <div className="text-[10px] text-slate-400">
+                    VA ${(shockImpact.linear_va_loss_bil ?? 0).toFixed(2)}B
+                  </div>
+                )}
+              </div>
+              <div className="p-2 rounded bg-slate-950/75 border border-violet-700/70">
+                <span className="text-[9px] text-violet-300 font-sans block">長鞭效應放大</span>
+                <div className="text-violet-200 font-bold">
+                  -{(shockImpact.bullwhip_order_drop_pct ?? 0).toFixed(2)}%
+                </div>
+                {!shockImpact.is_trigger && (
+                  <div className="text-[10px] text-amber-300">
+                    VA ${(shockImpact.bullwhip_va_loss_bil ?? 0).toFixed(2)}B
+                  </div>
+                )}
+              </div>
+            </div>
+            {shockImpact.reallocation_note && (
+              <div className="text-[10px] text-slate-300 leading-relaxed flex items-start gap-1.5">
+                <Scale className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <span>{shockImpact.reallocation_note}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {shockImpact && shockImpact.mode !== 'DEMAND_PULL' && shockImpact.is_exporter_affected && (
+          <div
+            data-testid="detail-exporter-impact"
+            className="p-3 rounded-lg bg-purple-950/45 border border-purple-700/80 text-xs space-y-1"
+          >
+            <div className="flex items-center justify-between text-purple-200 font-bold">
+              <span className="flex items-center gap-1.5">
+                <Scissors className="w-4 h-4 text-purple-400" />
+                出口管制切邊營收損失
+              </span>
+              <span className="font-mono text-sm text-purple-300">
+                -${(shockImpact.exporter_revenue_foregone_bil ?? 0).toFixed(2)}B
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-300 font-mono flex flex-wrap gap-x-3">
+              <span>受限佔比: {(shockImpact.exporter_blocked_share_pct ?? 0).toFixed(1)}%</span>
+              <span className="text-amber-300">
+                VAaR: -${(shockImpact.exporter_va_foregone_bil ?? 0).toFixed(2)}B
+              </span>
+              <span className="text-rose-300">
+                OPaR: -${(shockImpact.exporter_op_foregone_bil ?? 0).toFixed(2)}B
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {shockImpact.severity_pct > 0 || shockImpact.is_trigger
+                ? '混合情境：該出口商同時受雙邊切邊與外生供給衝擊影響（詳見下方供給受損明細）。'
+                : '對非受管制客戶之供給產能嚴格維持 0% 受損。'}
+            </div>
+          </div>
+        )}
+
+        {shockImpact && shockImpact.mode !== 'DEMAND_PULL' && (shockImpact.severity_pct > 0 || shockImpact.is_trigger) && (
           <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-800/80 text-xs space-y-1">
             <div className="flex items-center justify-between text-rose-300 font-bold">
               <span className="flex items-center gap-1.5">
                 <Zap className="w-4 h-4 text-rose-400 animate-pulse" />
-                {shockImpact.is_trigger ? '外生斷鏈衝擊源' : `連鎖受損 (${shockImpact.depth} 階下游)`}
+                {shockImpact.is_trigger
+                  ? '外生斷鏈衝擊源'
+                  : shockImpact.is_blocked_buyer
+                  ? '遭切斷進口邊斷料買方'
+                  : `連鎖受損 (${shockImpact.depth} 階下游)`}
               </span>
               <span className="font-mono text-sm text-rose-400">
                 -{shockImpact.severity_pct}% 產能
               </span>
             </div>
-            <div className="text-[11px] text-slate-400">
-              累積前置時間延遲: <strong className="text-slate-200">{shockImpact.cumulative_lead_time_days} 天</strong>
-              {shockImpact.cumulative_lag_days !== undefined && (
-                <> · 有效傳導時滯: <strong className="text-slate-200">{shockImpact.cumulative_lag_days} 天</strong></>
-              )}
-            </div>
+            {shockImpact.cumulative_lead_time_days !== undefined && (
+              <div className="text-[11px] text-slate-400">
+                累積前置時間延遲: <strong className="text-slate-200">{shockImpact.cumulative_lead_time_days} 天</strong>
+                {shockImpact.cumulative_lag_days !== undefined && (
+                  <> · 有效傳導時滯: <strong className="text-slate-200">{shockImpact.cumulative_lag_days} 天</strong></>
+                )}
+              </div>
+            )}
             {shockImpact.entity_scope === 'INTERNAL_DIVISION' ? (
               <div className="text-[11px] text-sky-300">
                 內部晶片部門 (INTERNAL_DIVISION)：VAaR 設為 $0B 以避免與母公司重複計算
@@ -938,6 +1075,48 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                       {invProfile.geopoliticalNote}
                     </div>
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* 適用之真實出口管制法規引用 (geopolitical_restrictions) */}
+            {(restrictions.length > 0 || (restrictionsLoading && invProfile.geopoliticalStatus !== 'CLEAN')) && (
+              <div
+                data-testid="detail-restrictions-section"
+                className="p-2.5 rounded-lg bg-purple-950/25 border border-purple-800/70 space-y-2"
+              >
+                <div className="flex items-center justify-between text-[11px] font-bold text-purple-300">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-purple-400" />
+                    出口管制法規引用 ({restrictions.length} 筆)
+                  </span>
+                  {restrictionsLoading && (
+                    <span className="text-[9px] font-mono text-slate-400">載入中...</span>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  {restrictions.map((r) => (
+                    <div
+                      key={r.restriction_id}
+                      data-testid={`restriction-row-${r.restriction_id}`}
+                      className="p-2 rounded bg-slate-950/80 border border-slate-800 text-[10px] space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                        <span className="px-1.5 py-0.2 rounded bg-purple-950 text-purple-200 border border-purple-700 font-mono font-bold">
+                          {r.regulating_country} → {r.target_country}
+                        </span>
+                        <span className="font-mono text-slate-400">生效 {r.effective_date}</span>
+                      </div>
+                      <div className="font-semibold text-slate-200 leading-snug">
+                        {r.rule_name}
+                      </div>
+                      {r.threshold_description && (
+                        <p className="text-slate-400 leading-relaxed">
+                          {r.threshold_description}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

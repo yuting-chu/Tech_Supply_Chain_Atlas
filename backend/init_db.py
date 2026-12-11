@@ -18,6 +18,7 @@ TAXONOMY_PATH = BASE_DIR / "data" / "taxonomy" / "8_layers_definition.json"
 NODES_PATH = BASE_DIR / "data" / "seed" / "sample_nodes.json"
 EDGES_PATH = BASE_DIR / "data" / "seed" / "sample_edges.json"
 FINANCIALS_SNAPSHOT_PATH = BASE_DIR / "data" / "seed" / "financials_snapshot.json"
+RESTRICTIONS_PATH = BASE_DIR / "data" / "seed" / "geopolitical_restrictions.json"
 
 
 def _connect_sqlite(db_path: Path) -> sqlite3.Connection:
@@ -381,6 +382,35 @@ def init_database(db_path: Optional[Path] = None):
         conn.commit()
         print(f"[+] Imported {len(edges)} normalized supply-chain edges.")
 
+        # 4b. 匯入地緣政治出口管制法規引用 (Geopolitical Restrictions)
+        if not RESTRICTIONS_PATH.exists():
+            raise FileNotFoundError(
+                f"Geopolitical restrictions seed not found at {RESTRICTIONS_PATH}."
+            )
+        with open(RESTRICTIONS_PATH, "r", encoding="utf-8") as f:
+            restrictions = json.load(f)
+
+        for r in restrictions:
+            cursor.execute(
+                """
+                INSERT INTO geopolitical_restrictions (
+                    regulating_country, target_country, node_id,
+                    rule_name, threshold_description, effective_date
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    r["regulating_country"],
+                    r["target_country"],
+                    r["node_id"],
+                    r["rule_name"],
+                    r.get("threshold_description"),
+                    r["effective_date"],
+                ),
+            )
+        conn.commit()
+        print(f"[+] Imported {len(restrictions)} verifiable geopolitical export-control citations.")
+
         # 5. 外鍵完整性與單一真相驗證
         cursor.execute("PRAGMA foreign_key_check;")
         fk_errors = cursor.fetchall()
@@ -401,6 +431,8 @@ def init_database(db_path: Optional[Path] = None):
         cnt_linked = cursor.fetchone()[0]
         cursor.execute("SELECT count(*) FROM edges")
         cnt_edges = cursor.fetchone()[0]
+        cursor.execute("SELECT count(*) FROM geopolitical_restrictions")
+        cnt_restrictions = cursor.fetchone()[0]
 
         print("\n--- [自我驗證結果] ---")
         print(f"Total Layers:          {cnt_layers}")
@@ -409,6 +441,7 @@ def init_database(db_path: Optional[Path] = None):
         print(f"Total History Rows:    {cnt_hist}")
         print(f"Total Nodes:           {cnt_nodes} (linked to companies: {cnt_linked})")
         print(f"Total Edges:           {cnt_edges}")
+        print(f"Total Restrictions:    {cnt_restrictions}")
         print("Foreign Key Check:     0 violations")
         print("Database validation PASSED successfully.\n")
     finally:

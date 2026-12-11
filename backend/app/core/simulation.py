@@ -578,26 +578,93 @@ def _resolve_effective_margins(nd: Dict[str, Any], margin_basis: str) -> Tuple[f
     return eff_gm, eff_om
 
 
-def _log_simulation_to_db(result: Dict[str, Any], db_path: Optional[Path] = None) -> None:
-    """將單次模擬結果寫入 shock_simulation_logs 資料表以確保可稽核性"""
+def _log_simulation_to_db(
+    result: Dict[str, Any],
+    db_path: Optional[Path] = None,
+    scenario_type: str = "SINGLE_SUPPLY",
+    scenario_label: Optional[str] = None,
+) -> None:
+    """將單次/多點/切邊/反向需求模擬結果寫入 shock_simulation_logs 資料表以確保可稽核性"""
     conn: Optional[sqlite3.Connection] = None
     try:
         conn = get_db_connection(db_path)
         cursor = conn.cursor()
-        breakdown = [
-            {
-                "node_id": item["node_id"],
-                "severity_pct": item["severity_pct"],
-                "depth": item["depth"],
-                "revenue_at_risk_bil": item["revenue_at_risk_bil"],
-                "value_added_loss_bil": item["value_added_loss_bil"],
-                "operating_profit_loss_bil": item["operating_profit_loss_bil"],
-            }
-            for item in result["affected_nodes"]
-        ]
+
+        margin_basis = str(result.get("margin_basis") or "ttm")
+        duration_days = int(result.get("duration_days") or 90)
+        prop_depth = int(result.get("max_propagation_depth") or 0)
+
+        if scenario_type == "DEMAND_PULL":
+            triggers = result.get("demand_triggers") or []
+            trigger_node_id = triggers[0]["node_id"] if triggers else None
+            shock_mag = (
+                round(sum(float(t["contraction_pct"]) for t in triggers) / len(triggers), 2)
+                if triggers
+                else 0.0
+            )
+            total_va = float(result.get("total_bullwhip_va_loss_bil") or 0.0)
+            total_op = float(result.get("total_bullwhip_op_loss_bil") or 0.0)
+            breakdown = [
+                {
+                    "node_id": item["node_id"],
+                    "depth": item["depth"],
+                    "linear_order_drop_pct": item["linear_order_drop_pct"],
+                    "bullwhip_order_drop_pct": item["bullwhip_order_drop_pct"],
+                    "linear_va_loss_bil": item["linear_va_loss_bil"],
+                    "bullwhip_va_loss_bil": item["bullwhip_va_loss_bil"],
+                }
+                for item in result.get("affected_nodes", [])
+            ]
+        elif scenario_type in ("MULTI_SUPPLY", "EDGE_BLOCK"):
+            triggers = result.get("triggers") or []
+            blocked = result.get("blocked_edges") or []
+            trigger_node_id = triggers[0]["node_id"] if triggers else None
+            if triggers:
+                shock_mag = round(
+                    sum(float(t["shock_magnitude_pct"]) for t in triggers) / len(triggers), 2
+                )
+            elif blocked:
+                shock_mag = round(
+                    sum(float(b["block_pct"]) for b in blocked) / len(blocked), 2
+                )
+            else:
+                shock_mag = 0.0
+            total_va = float(result.get("total_value_added_loss_bil") or 0.0)
+            total_op = float(result.get("total_operating_profit_loss_bil") or 0.0)
+            breakdown = [
+                {
+                    "node_id": item["node_id"],
+                    "severity_pct": item["severity_pct"],
+                    "depth": item["depth"],
+                    "revenue_at_risk_bil": item["revenue_at_risk_bil"],
+                    "value_added_loss_bil": item["value_added_loss_bil"],
+                    "operating_profit_loss_bil": item["operating_profit_loss_bil"],
+                }
+                for item in result.get("affected_nodes", [])
+            ]
+        else:
+            trigger_node_id = result["trigger_node"]["node_id"]
+            shock_mag = float(result["shock_magnitude_pct"])
+            total_va = float(result["total_value_added_loss_bil"])
+            total_op = float(result["total_operating_profit_loss_bil"])
+            breakdown = [
+                {
+                    "node_id": item["node_id"],
+                    "severity_pct": item["severity_pct"],
+                    "depth": item["depth"],
+                    "revenue_at_risk_bil": item["revenue_at_risk_bil"],
+                    "value_added_loss_bil": item["value_added_loss_bil"],
+                    "operating_profit_loss_bil": item["operating_profit_loss_bil"],
+                }
+                for item in result["affected_nodes"]
+            ]
+
         cursor.execute(
             """
             INSERT INTO shock_simulation_logs (
+                scenario_type,
+                margin_basis,
+                scenario_label,
                 shock_trigger_node,
                 shock_magnitude_pct,
                 duration_days,
@@ -606,15 +673,18 @@ def _log_simulation_to_db(result: Dict[str, Any], db_path: Optional[Path] = None
                 total_operating_profit_loss_usd_bil,
                 result_breakdown
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                result["trigger_node"]["node_id"],
-                result["shock_magnitude_pct"],
-                result["duration_days"],
-                result["max_propagation_depth"],
-                result["total_value_added_loss_bil"],
-                result["total_operating_profit_loss_bil"],
+                scenario_type,
+                margin_basis,
+                scenario_label or result.get("scenario_label"),
+                trigger_node_id,
+                shock_mag,
+                duration_days,
+                prop_depth,
+                total_va,
+                total_op,
                 json.dumps(breakdown, ensure_ascii=False),
             ),
         )
@@ -1196,3 +1266,1501 @@ def calculate_systemic_risk_index(
         reverse=True,
     )
     return risk_rankings
+
+
+# ==============================================================================
+# Phase 3A Module 1: Geopolitical Restrictions, Multi-Origin & Edge-Blocking Engine
+# ==============================================================================
+
+
+def load_geopolitical_restrictions(
+    db_path: Optional[Path] = None,
+    node_id: Optional[str] = None,
+    regulating_country: Optional[str] = None,
+    target_country: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """
+    載入地緣政治與出口管制法規引用紀錄 (geopolitical_restrictions)，支援依節點與管轄國/目標國篩選。
+    """
+    target_db = Path(db_path) if db_path is not None else DB_PATH
+    if not target_db.exists():
+        return []
+
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = get_db_connection(target_db)
+        cursor = conn.cursor()
+        clauses: List[str] = []
+        params: List[Any] = []
+        if node_id:
+            clauses.append("gr.node_id = ?")
+            params.append(node_id)
+        if regulating_country:
+            clauses.append("UPPER(gr.regulating_country) = UPPER(?)")
+            params.append(regulating_country.strip())
+        if target_country:
+            clauses.append("UPPER(gr.target_country) = UPPER(?)")
+            params.append(target_country.strip())
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        cursor.execute(
+            f"""
+            SELECT
+                gr.restriction_id,
+                gr.regulating_country,
+                gr.target_country,
+                gr.node_id,
+                gr.rule_name,
+                gr.threshold_description,
+                gr.effective_date,
+                n.name_zh AS node_name_zh,
+                n.name_en AS node_name_en,
+                n.layer_id AS node_layer_id,
+                n.metadata AS node_metadata
+            FROM geopolitical_restrictions gr
+            LEFT JOIN nodes n ON gr.node_id = n.node_id
+            {where_sql}
+            ORDER BY gr.effective_date DESC, gr.restriction_id ASC
+            """,
+            params,
+        )
+        out: List[Dict[str, Any]] = []
+        for row in cursor.fetchall():
+            d = dict(row)
+            raw_meta = d.pop("node_metadata", None)
+            meta = {}
+            if isinstance(raw_meta, str):
+                try:
+                    meta = json.loads(raw_meta)
+                except Exception:
+                    meta = {}
+            elif isinstance(raw_meta, dict):
+                meta = raw_meta
+            d["node_short_en"] = meta.get("short_en", "")
+            out.append(d)
+        return out
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def _match_applied_restrictions(
+    graph: SupplyGraphCache,
+    trigger_node_ids: List[str],
+    blocked_edges: List[Tuple[str, str]],
+    db_path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """
+    從 geopolitical_restrictions 匹配與目前多點衝擊或雙邊切邊情境直接相關之真實出口管制法規引用。
+    """
+    all_rows = load_geopolitical_restrictions(db_path=db_path)
+    if not all_rows:
+        return []
+
+    trig_set = set(trigger_node_ids)
+    blocked_src_set = {u for u, _ in blocked_edges}
+    blocked_tgt_set = {v for _, v in blocked_edges}
+    blocked_nodes = blocked_src_set | blocked_tgt_set
+    blocked_tgt_countries = {
+        str(graph.nodes_data[v].get("headquarters_country") or (graph.nodes_data[v].get("metadata") or {}).get("country") or "").upper()
+        for v in blocked_tgt_set
+        if v in graph.nodes_data
+    }
+
+    matched: List[Dict[str, Any]] = []
+    seen_ids = set()
+    for r in all_rows:
+        rid = r["restriction_id"]
+        if rid in seen_ids:
+            continue
+        rnid = r.get("node_id")
+        rtgt = str(r.get("target_country") or "").upper()
+
+        is_hit = False
+        if blocked_edges and rnid in blocked_nodes:
+            if not blocked_tgt_countries or rtgt in blocked_tgt_countries:
+                is_hit = True
+        if not is_hit and rnid in trig_set:
+            is_hit = True
+
+        if is_hit:
+            seen_ids.add(rid)
+            matched.append(r)
+
+    return matched
+
+
+def simulate_multi_shock(
+    triggers: Optional[List[Dict[str, Any]]] = None,
+    blocked_edges: Optional[List[Dict[str, Any]]] = None,
+    duration_days: int = 90,
+    max_depth: int = 5,
+    margin_basis: str = "ttm",
+    correlation_mode: str = "common_factor",
+    scenario_label: Optional[str] = None,
+    graph: Optional[SupplyGraphCache] = None,
+    t_matrix_bundle: Optional[TransmissionContext] = None,
+    log_to_db: bool = True,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    執行多點外生斷鏈與雙邊切邊反事實模擬 (Multi-Origin + Bilateral Export-Control Edge Blocking)：
+    1. 同 MECE 次產業競爭供應商加總衝擊 (Within-Subsector Additive Disruption)：
+       當同一 MECE 次產業內多家競爭供應商同時受衝擊或遭切邊（如 Samsung Memory + SK Hynix，或 AMAT + Lam Research），
+       其正規化競爭份額貢獻採線性加總 min(1.0, sum_i contrib_i)，準確捕捉備援供應商同時流失之非線性跳升。
+    2. 跨次產業關聯模式 (Cross-Subsector Aggregation)：
+       - correlation_mode == 'common_factor' (預設，單一區域危機/聯合出口管制)：採 Fréchet-Hoeffding 共單調瓶頸 max_g，避免偽獨立膨脹。
+       - correlation_mode == 'independent' (真正獨立多災共發)：採 O-Ring 獨立聯集 1 - prod_g (1 - s_{g,j})，滿足 common_factor <= independent <= 100%。
+    3. 雙邊切邊出口管制反事實 (Bilateral Edge Blocking)：
+       切斷有向邊 e=(u->v) 幅度 block_pct 絕不減損供應商 u 對其他未受限客戶之產能 (例如 ASML->TSMC 嚴格維持 0% 受損)，
+       並同步計算：(a) 受限買方 v 及其下游斷鏈 VAaR / OPaR / RevRisk；(b) 出口商 u 直接喪失之營收、附加價值與營業利益 (exporter_losses)。
+    """
+    if graph is None:
+        graph = load_supply_graph(db_path)
+
+    if margin_basis not in ("ttm", "through_the_cycle"):
+        raise ValueError(f"不支援之 margin_basis: {margin_basis} (僅允許 'ttm' 或 'through_the_cycle')")
+    if correlation_mode not in ("common_factor", "independent"):
+        raise ValueError(f"不支援之 correlation_mode: {correlation_mode} (僅允許 'common_factor' 或 'independent')")
+
+    max_depth = max(0, int(max_depth))
+    duration_days = max(1, min(int(duration_days), 365))
+
+    if isinstance(t_matrix_bundle, TransmissionContext) and t_matrix_bundle.duration_days == duration_days:
+        ctx = t_matrix_bundle
+    else:
+        ctx = build_transmission_context(graph, duration_days=duration_days)
+
+    # 正規化並驗證多點觸發清單 (同節點重複時取最大衝擊幅度)
+    trigger_pct_by_id: Dict[str, float] = {}
+    for item in triggers or []:
+        nid = str(item["node_id"])
+        if nid not in graph.id_to_idx:
+            raise ValueError(f"節點不存在: {nid}")
+        mag = float(np.clip(float(item["shock_magnitude_pct"]), 0.0, 100.0))
+        if mag > trigger_pct_by_id.get(nid, 0.0):
+            trigger_pct_by_id[nid] = mag
+
+    # 正規化並驗證雙邊切邊清單 (同源同標重複時取最大切斷比例)
+    blocked_pct_by_pair: Dict[Tuple[str, str], float] = {}
+    for item in blocked_edges or []:
+        u = str(item["source_node_id"])
+        v = str(item["target_node_id"])
+        if u not in graph.id_to_idx:
+            raise ValueError(f"節點不存在: {u}")
+        if v not in graph.id_to_idx:
+            raise ValueError(f"節點不存在: {v}")
+        bp = float(np.clip(float(item["block_pct"]), 0.0, 100.0))
+        if bp > blocked_pct_by_pair.get((u, v), 0.0):
+            blocked_pct_by_pair[(u, v)] = bp
+
+    if not trigger_pct_by_id and not blocked_pct_by_pair:
+        raise ValueError("必須至少指定一個衝擊源 (triggers) 或一條切斷邊 (blocked_edges)")
+
+    n = len(graph.node_ids)
+    trigger_sev: Dict[int, float] = {
+        graph.id_to_idx[nid]: pct / 100.0 for nid, pct in trigger_pct_by_id.items() if pct > 0.0
+    }
+
+    # 建立切邊索引與實際匹配之圖譜邊資料 (同時供出口商營收損失與買方切邊衝擊使用)
+    raw_edges_by_pair: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    for e in graph.edges:
+        if e.get("relation_type") not in PROPAGATION_RELATION_TYPES:
+            continue
+        raw_edges_by_pair.setdefault((e["source_node_id"], e["target_node_id"]), []).append(e)
+
+    blocked_pair_frac: Dict[Tuple[int, int], float] = {}
+    blocked_edge_ids_set = set()
+    blocked_target_indices = set()
+    blocked_edges_summary: List[Dict[str, Any]] = []
+
+    for (u, v), bp in sorted(blocked_pct_by_pair.items()):
+        if bp <= 0.0:
+            continue
+        matched_raw = raw_edges_by_pair.get((u, v))
+        if not matched_raw:
+            raise ValueError(f"依賴邊不存在: {u} -> {v}")
+        u_idx = graph.id_to_idx[u]
+        v_idx = graph.id_to_idx[v]
+        blocked_pair_frac[(u_idx, v_idx)] = bp / 100.0
+        blocked_target_indices.add(v_idx)
+
+        u_nd = graph.nodes_data[u]
+        v_nd = graph.nodes_data[v]
+        u_meta = u_nd.get("metadata") or {}
+        v_meta = v_nd.get("metadata") or {}
+        for re_obj in matched_raw:
+            eid = re_obj.get("edge_id")
+            if eid is not None:
+                blocked_edge_ids_set.add(int(eid))
+            share_pct = float(
+                re_obj["supplier_revenue_share_pct"]
+                if re_obj.get("supplier_revenue_share_pct") is not None
+                else (re_obj.get("revenue_exposure_pct") or 0.0)
+            )
+            blocked_edges_summary.append(
+                {
+                    "edge_id": eid,
+                    "source_node_id": u,
+                    "source_name_zh": u_nd["name_zh"],
+                    "source_short_en": u_meta.get("short_en", ""),
+                    "source_country": u_nd.get("headquarters_country") or u_meta.get("country"),
+                    "target_node_id": v,
+                    "target_name_zh": v_nd["name_zh"],
+                    "target_short_en": v_meta.get("short_en", ""),
+                    "target_country": v_nd.get("headquarters_country") or v_meta.get("country"),
+                    "flow_channel": re_obj.get("flow_channel", "COMPONENT_BOM"),
+                    "block_pct": round(bp, 2),
+                    "supplier_revenue_share_pct": round(share_pct, 2),
+                }
+            )
+
+    # 1. 雙緩衝 Pareto 波前傳導 (支援多點起始、持久化切邊注入、同次產業加總與跨次產業 common_factor / independent)
+    target_comp_meta = ctx.target_comp_meta
+    frontier: List[List[WaveState]] = [[] for _ in range(n)]
+    changed_sources = set()
+
+    for t_idx, s_dir in trigger_sev.items():
+        nid = graph.node_ids[t_idx]
+        frontier[t_idx] = [
+            WaveState(
+                lag=0.0,
+                sev=s_dir,
+                depth=0,
+                path=(nid,),
+                cum_lt=0,
+                bottleneck_edge_id=None,
+            )
+        ]
+        changed_sources.add(t_idx)
+
+    active_edge_records: List[Tuple[int, int, int]] = []
+    dur_f = float(duration_days)
+
+    for step in range(1, max_depth + 1):
+        candidate_targets_set = set()
+        for src_u in changed_sources:
+            for pe_out in ctx.outgoing_parsed.get(src_u, ()):
+                if pe_out.dependency_weight > 0.0:
+                    candidate_targets_set.add(pe_out.tgt_idx)
+        if step == 1:
+            candidate_targets_set.update(blocked_target_indices)
+
+        if not candidate_targets_set:
+            break
+
+        next_frontier: List[List[WaveState]] = list(frontier)
+        next_changed_sources = set()
+
+        for tgt_idx in sorted(candidate_targets_set):
+            in_edges = ctx.incoming_by_target.get(tgt_idx)
+            if not in_edges:
+                continue
+
+            tgt_id = graph.node_ids[tgt_idx]
+            candidates: List[WaveState] = list(frontier[tgt_idx])
+            sub_comp_info = target_comp_meta.get(tgt_idx, {})
+
+            # group_comp[sub_k][src_idx] = list of (out_lag, contrib, raw_imp, parent_state, pe)
+            group_comp: Dict[str, Dict[int, List[Tuple[float, float, float, WaveState, ParsedEdge]]]] = {}
+            # group_noncomp[g_key] = list of WaveState
+            group_noncomp: Dict[str, List[WaveState]] = {}
+
+            for pe in in_edges:
+                if pe.dependency_weight <= 0.0:
+                    continue
+
+                b_uv = blocked_pair_frac.get((pe.src_idx, tgt_idx), 0.0)
+                parent_states = frontier[pe.src_idx]
+                if not parent_states and b_uv <= 0.0:
+                    continue
+
+                w_comp, num_comp = sub_comp_info.get(pe.subsector_key, (0.0, 0))
+                is_competitive_ces = (not pe.is_single_source) and (num_comp >= 2)
+                denom = max(w_comp, 1.0) if is_competitive_ces else 1.0
+
+                effective_parent_states: List[WaveState] = []
+                if b_uv > 0.0:
+                    # 切邊在 lag=0 直接作用於受限買方，不影響供應商對其他客戶之產能
+                    effective_parent_states.append(
+                        WaveState(
+                            lag=0.0,
+                            sev=b_uv,
+                            depth=0,
+                            path=(pe.src_id,),
+                            cum_lt=0,
+                            bottleneck_edge_id=None,
+                        )
+                    )
+                for st in parent_states:
+                    if st.depth >= max_depth or st.lag >= dur_f or st.sev <= 1e-12:
+                        continue
+                    if tgt_id in st.path:
+                        continue
+                    if b_uv > 0.0:
+                        if correlation_mode == "independent":
+                            comb_sev = 1.0 - (1.0 - b_uv) * (1.0 - st.sev)
+                        else:
+                            comb_sev = max(b_uv, st.sev)
+                        effective_parent_states.append(
+                            WaveState(
+                                lag=st.lag,
+                                sev=comb_sev,
+                                depth=st.depth,
+                                path=st.path,
+                                cum_lt=st.cum_lt,
+                                bottleneck_edge_id=st.bottleneck_edge_id,
+                            )
+                        )
+                    else:
+                        effective_parent_states.append(st)
+
+                for st in effective_parent_states:
+                    if st.depth >= max_depth or st.lag >= dur_f or st.sev <= 1e-12:
+                        continue
+                    if tgt_id in st.path:
+                        continue
+
+                    if st.lag <= 0.0:
+                        tau_e = pe.base_tau_no_lag
+                    else:
+                        tau_e, _ = compute_edge_transmission(
+                            dependency_weight=pe.dependency_weight,
+                            supplier_elasticity=pe.supplier_elasticity,
+                            is_single_source=pe.is_single_source,
+                            duration_days=duration_days,
+                            buyer_dio=pe.buyer_dio,
+                            lead_time_days=pe.lead_time_days,
+                            flow_channel=pe.flow_channel,
+                            upstream_lag_days=st.lag,
+                        )
+                    if tau_e <= 0.0:
+                        continue
+
+                    raw_imp = min(st.sev * tau_e, st.sev, 1.0)
+                    out_lag = st.lag + pe.hop_lag_days
+                    effective_imp = raw_imp / denom if is_competitive_ces else raw_imp
+
+                    if pe.edge_id is not None and effective_imp >= 0.005:
+                        if int(pe.edge_id) not in blocked_edge_ids_set:
+                            active_edge_records.append((int(pe.edge_id), pe.src_idx, tgt_idx))
+
+                    if not is_competitive_ces:
+                        g_key = (
+                            f"SINGLE_{pe.subsector_key}_{pe.src_idx}"
+                            if pe.is_single_source
+                            else f"SOLO_{pe.subsector_key}"
+                        )
+                        group_noncomp.setdefault(g_key, []).append(
+                            WaveState(
+                                lag=out_lag,
+                                sev=raw_imp,
+                                depth=st.depth + 1,
+                                path=st.path + (tgt_id,),
+                                cum_lt=st.cum_lt + pe.lead_time_days,
+                                bottleneck_edge_id=pe.edge_id,
+                            )
+                        )
+                    else:
+                        contrib = raw_imp / denom
+                        group_comp.setdefault(pe.subsector_key, {}).setdefault(pe.src_idx, []).append(
+                            (out_lag, contrib, raw_imp, st, pe)
+                        )
+
+            # 合成每個 MECE 群組之 Pareto 前緣
+            group_pareto: Dict[str, List[WaveState]] = {}
+
+            for g_key, g_list in group_noncomp.items():
+                pr = _prune_pareto_frontier(g_list)
+                if pr:
+                    group_pareto[g_key] = pr
+
+            for sub_k, src_map in group_comp.items():
+                cand_lags = sorted(
+                    {round(entry[0], 6) for entries in src_map.values() for entry in entries}
+                )
+                sub_states: List[WaveState] = []
+                for l_thresh in cand_lags:
+                    weighted_sum = 0.0
+                    dom_choice: Optional[Tuple[float, float, float, WaveState, ParsedEdge]] = None
+                    dom_key: Optional[Tuple[float, int, float, str]] = None
+
+                    for entries in src_map.values():
+                        eligible = [e for e in entries if round(e[0], 6) <= l_thresh]
+                        if not eligible:
+                            continue
+                        best_e = min(
+                            eligible,
+                            key=lambda e: (-e[1], e[3].depth, e[0], e[4].src_id),
+                        )
+                        weighted_sum += best_e[1]
+                        k_dom = (-best_e[1], best_e[3].depth, best_e[0], best_e[4].src_id)
+                        if dom_key is None or k_dom < dom_key:
+                            dom_key = k_dom
+                            dom_choice = best_e
+
+                    if dom_choice is None:
+                        continue
+                    # 同 MECE 次產業競爭供應商加總衝擊，嚴格封頂 1.0 (捕捉備援同時喪失)
+                    group_sev = float(np.clip(weighted_sum, 0.0, 1.0))
+                    dom_st = dom_choice[3]
+                    dom_pe = dom_choice[4]
+                    sub_states.append(
+                        WaveState(
+                            lag=l_thresh,
+                            sev=group_sev,
+                            depth=dom_st.depth + 1,
+                            path=dom_st.path + (tgt_id,),
+                            cum_lt=dom_st.cum_lt + dom_pe.lead_time_days,
+                            bottleneck_edge_id=dom_pe.edge_id,
+                        )
+                    )
+                pr_sub = _prune_pareto_frontier(sub_states)
+                if pr_sub:
+                    group_pareto[f"COMP_{sub_k}"] = pr_sub
+
+            # 跨次產業聚合：common_factor (共單調瓶頸 max_g) vs independent (O-Ring 獨立聯集 1 - prod_g(1 - s_g))
+            if correlation_mode == "common_factor":
+                for g_states in group_pareto.values():
+                    candidates.extend(g_states)
+            else:
+                direct_s = trigger_sev.get(tgt_idx, 0.0)
+                all_lags = {
+                    round(st.lag, 6) for g_states in group_pareto.values() for st in g_states
+                }
+                if direct_s > 0.0:
+                    all_lags.add(0.0)
+
+                for l_thresh in sorted(all_lags):
+                    surv = 1.0 - direct_s
+                    dom_state: Optional[WaveState] = None
+                    if direct_s > 0.0:
+                        dom_state = WaveState(
+                            lag=0.0,
+                            sev=direct_s,
+                            depth=0,
+                            path=(tgt_id,),
+                            cum_lt=0,
+                            bottleneck_edge_id=None,
+                        )
+
+                    for g_states in group_pareto.values():
+                        eligible_g = [st for st in g_states if round(st.lag, 6) <= l_thresh]
+                        if not eligible_g:
+                            continue
+                        best_g = eligible_g[-1]  # Pareto 前緣依 lag 升冪、sev 升冪排列，末項即為最大受損
+                        surv *= 1.0 - best_g.sev
+                        if dom_state is None or (
+                            -best_g.sev,
+                            best_g.depth,
+                            round(best_g.lag, 6),
+                            best_g.path,
+                        ) < (
+                            -dom_state.sev,
+                            dom_state.depth,
+                            round(dom_state.lag, 6),
+                            dom_state.path,
+                        ):
+                            dom_state = best_g
+
+                    if dom_state is None:
+                        continue
+                    combined_sev = float(np.clip(1.0 - surv, 0.0, 1.0))
+                    if combined_sev > 1e-12:
+                        candidates.append(
+                            WaveState(
+                                lag=l_thresh,
+                                sev=combined_sev,
+                                depth=dom_state.depth,
+                                path=dom_state.path,
+                                cum_lt=dom_state.cum_lt,
+                                bottleneck_edge_id=dom_state.bottleneck_edge_id,
+                            )
+                        )
+
+            pruned = _prune_pareto_frontier(candidates)
+            if not _frontiers_close(pruned, frontier[tgt_idx]):
+                next_changed_sources.add(tgt_idx)
+            next_frontier[tgt_idx] = pruned
+
+        frontier = next_frontier
+        changed_sources = next_changed_sources
+        if not changed_sources:
+            break
+
+    # 2. 讀出各節點最高衝擊狀態
+    s = np.zeros(n, dtype=np.float64)
+    best_path: Dict[int, List[str]] = {}
+    best_depth: Dict[int, int] = {}
+    best_cum_lt: Dict[int, int] = {}
+    best_cum_lag: Dict[int, float] = {}
+    bottleneck_edge_by_node: Dict[int, Optional[int]] = {}
+
+    for idx in range(n):
+        if not frontier[idx]:
+            continue
+        winner = min(
+            frontier[idx],
+            key=lambda st: (-st.sev, st.depth, round(st.lag, 6), st.path),
+        )
+        s[idx] = winner.sev
+        best_path[idx] = list(winner.path)
+        best_depth[idx] = winner.depth
+        best_cum_lt[idx] = winner.cum_lt
+        best_cum_lag[idx] = winner.lag
+        bottleneck_edge_by_node[idx] = winner.bottleneck_edge_id
+
+    affected_idx_set = {
+        idx for idx in range(n) if idx in trigger_sev or round(float(s[idx]) * 100.0, 2) >= 0.5
+    }
+    active_edge_ids_set = set()
+    bottleneck_edge_ids_set = set()
+
+    for idx in affected_idx_set:
+        beid = bottleneck_edge_by_node.get(idx)
+        if beid is not None:
+            if int(beid) not in blocked_edge_ids_set:
+                bottleneck_edge_ids_set.add(int(beid))
+                active_edge_ids_set.add(int(beid))
+
+    for eid, src_idx, tgt_idx in active_edge_records:
+        if src_idx in affected_idx_set and tgt_idx in affected_idx_set:
+            active_edge_ids_set.add(int(eid))
+
+    active_propagation_edge_ids = sorted(active_edge_ids_set)
+    bottleneck_edge_ids = sorted(bottleneck_edge_ids_set)
+    blocked_edge_ids = sorted(blocked_edge_ids_set)
+
+    # 3. 買方供給斷鏈損失彙整 (Own vs. Spillover VAaR / OPaR / Revenue at Risk)
+    affected_nodes: List[Dict[str, Any]] = []
+    total_rev_risk_bil = 0.0
+    own_rev_risk_bil = 0.0
+    total_va_loss_bil = 0.0
+    own_va_loss_bil = 0.0
+    total_op_loss_bil = 0.0
+    own_op_loss_bil = 0.0
+    time_fraction = duration_days / 365.0
+
+    for idx in range(n):
+        sev_pct = round(float(s[idx]) * 100.0, 2)
+        is_trigger = idx in trigger_sev
+        is_blocked_buyer = idx in blocked_target_indices and sev_pct >= 0.5
+        if not is_trigger and sev_pct < 0.5:
+            continue
+
+        nid = graph.node_ids[idx]
+        nd = graph.nodes_data[nid]
+        meta = nd.get("metadata") or {}
+
+        entity_scope = nd.get("entity_scope") or "CONSOLIDATED"
+        seg_ratio = float(nd["segment_revenue_ratio"] if nd.get("segment_revenue_ratio") is not None else 1.0)
+        ann_rev = float(nd["annual_revenue_usd_bil"] if nd.get("annual_revenue_usd_bil") is not None else 0.0)
+        eff_gm_pct, eff_om_pct = _resolve_effective_margins(nd, margin_basis=margin_basis)
+        dio = float(nd["inventory_days"] if nd.get("inventory_days") is not None else 0.0)
+        mcap = float(
+            nd["market_cap_usd_bil"]
+            if nd.get("market_cap_usd_bil") is not None
+            else (meta.get("market_cap_bil") or 0.0)
+        )
+
+        if entity_scope == "INTERNAL_DIVISION" or seg_ratio <= 0.0:
+            effective_seg_rev = 0.0
+            rev_risk = 0.0
+            va_loss = 0.0
+            op_loss = 0.0
+        else:
+            effective_seg_rev = ann_rev * seg_ratio
+            rev_risk = effective_seg_rev * time_fraction * float(s[idx])
+            va_loss = effective_seg_rev * (max(eff_gm_pct, 0.0) / 100.0) * time_fraction * float(s[idx])
+            op_loss = effective_seg_rev * (max(eff_om_pct, 0.0) / 100.0) * time_fraction * float(s[idx])
+
+        total_rev_risk_bil += rev_risk
+        total_va_loss_bil += va_loss
+        total_op_loss_bil += op_loss
+        if is_trigger:
+            own_rev_risk_bil += rev_risk
+            own_va_loss_bil += va_loss
+            own_op_loss_bil += op_loss
+
+        affected_nodes.append(
+            {
+                "node_id": nid,
+                "name_zh": nd["name_zh"],
+                "name_en": nd["name_en"],
+                "short_en": meta.get("short_en", ""),
+                "layer_id": nd["layer_id"],
+                "headquarters_country": nd.get("headquarters_country") or meta.get("country"),
+                "severity_pct": sev_pct,
+                "depth": best_depth.get(idx, 0),
+                "cumulative_lead_time_days": best_cum_lt.get(idx, 0),
+                "cumulative_lag_days": round(best_cum_lag.get(idx, 0.0), 1),
+                "is_trigger": is_trigger,
+                "is_blocked_buyer": is_blocked_buyer,
+                "path": best_path.get(idx, [nid]),
+                "entity_scope": entity_scope,
+                "segment_revenue_ratio": seg_ratio,
+                "annual_revenue_usd_bil": round(ann_rev, 2),
+                "effective_segment_revenue_bil": round(effective_seg_rev, 2),
+                "gross_margin_pct": round(eff_gm_pct, 2),
+                "operating_margin_pct": round(eff_om_pct, 2),
+                "inventory_days": round(dio, 1),
+                "market_cap_bil": round(mcap, 2),
+                "revenue_at_risk_bil": round(rev_risk, 3),
+                "value_added_loss_bil": round(va_loss, 3),
+                "operating_profit_loss_bil": round(op_loss, 3),
+                "est_value_loss_bil": round(va_loss, 3),
+                "metadata": meta,
+            }
+        )
+
+    affected_nodes.sort(
+        key=lambda x: (x["is_trigger"], x["is_blocked_buyer"], x["severity_pct"], x["value_added_loss_bil"]),
+        reverse=True,
+    )
+
+    spillover_rev_risk_bil = max(total_rev_risk_bil - own_rev_risk_bil, 0.0)
+    spillover_va_loss_bil = max(total_va_loss_bil - own_va_loss_bil, 0.0)
+    spillover_op_loss_bil = max(total_op_loss_bil - own_op_loss_bil, 0.0)
+    spillover_multiplier = (
+        round(total_va_loss_bil / own_va_loss_bil, 4) if own_va_loss_bil > 1e-6 else None
+    )
+
+    # 4. 出口商直接受損 (Exporter Foregone Revenue / VAaR / OPaR from Blocked Edges)
+    exporter_agg: Dict[str, Dict[str, Any]] = {}
+    for b_entry in blocked_edges_summary:
+        u = b_entry["source_node_id"]
+        rec = exporter_agg.setdefault(
+            u,
+            {
+                "node_id": u,
+                "blocked_targets": [],
+                "effective_share_frac": 0.0,
+            },
+        )
+        eff_frac = (b_entry["supplier_revenue_share_pct"] / 100.0) * (b_entry["block_pct"] / 100.0)
+        rec["effective_share_frac"] += eff_frac
+        rec["blocked_targets"].append(
+            {
+                "edge_id": b_entry["edge_id"],
+                "target_node_id": b_entry["target_node_id"],
+                "target_name_zh": b_entry["target_name_zh"],
+                "target_short_en": b_entry["target_short_en"],
+                "block_pct": b_entry["block_pct"],
+                "supplier_revenue_share_pct": b_entry["supplier_revenue_share_pct"],
+            }
+        )
+
+    exporter_losses: List[Dict[str, Any]] = []
+    total_exp_rev = 0.0
+    total_exp_va = 0.0
+    total_exp_op = 0.0
+
+    for u, rec in exporter_agg.items():
+        nd = graph.nodes_data[u]
+        meta = nd.get("metadata") or {}
+        entity_scope = nd.get("entity_scope") or "CONSOLIDATED"
+        seg_ratio = float(nd["segment_revenue_ratio"] if nd.get("segment_revenue_ratio") is not None else 1.0)
+        ann_rev = float(nd["annual_revenue_usd_bil"] if nd.get("annual_revenue_usd_bil") is not None else 0.0)
+        eff_gm_pct, eff_om_pct = _resolve_effective_margins(nd, margin_basis=margin_basis)
+        clamped_share_frac = min(1.0, max(0.0, float(rec["effective_share_frac"])))
+
+        if entity_scope == "INTERNAL_DIVISION" or seg_ratio <= 0.0:
+            rev_fg = 0.0
+            va_fg = 0.0
+            op_fg = 0.0
+        else:
+            seg_rev_u = ann_rev * seg_ratio
+            rev_fg = seg_rev_u * clamped_share_frac * time_fraction
+            va_fg = rev_fg * (max(eff_gm_pct, 0.0) / 100.0)
+            op_fg = rev_fg * (max(eff_om_pct, 0.0) / 100.0)
+
+        total_exp_rev += rev_fg
+        total_exp_va += va_fg
+        total_exp_op += op_fg
+
+        exporter_losses.append(
+            {
+                "node_id": u,
+                "name_zh": nd["name_zh"],
+                "name_en": nd["name_en"],
+                "short_en": meta.get("short_en", ""),
+                "layer_id": nd["layer_id"],
+                "headquarters_country": nd.get("headquarters_country") or meta.get("country"),
+                "entity_scope": entity_scope,
+                "segment_revenue_ratio": seg_ratio,
+                "blocked_targets": rec["blocked_targets"],
+                "total_blocked_share_pct": round(clamped_share_frac * 100.0, 2),
+                "revenue_foregone_bil": round(rev_fg, 3),
+                "value_added_foregone_bil": round(va_fg, 3),
+                "operating_profit_foregone_bil": round(op_fg, 3),
+            }
+        )
+
+    exporter_losses.sort(
+        key=lambda x: (x["revenue_foregone_bil"], x["value_added_foregone_bil"], x["node_id"]),
+        reverse=True,
+    )
+
+    # 5. 各層級彙總
+    layer_summary: Dict[int, Dict[str, Any]] = {}
+    for item in affected_nodes:
+        lid = item["layer_id"]
+        if lid not in layer_summary:
+            layer_summary[lid] = {
+                "layer_id": lid,
+                "count": 0,
+                "avg_severity_pct": 0.0,
+                "total_severity": 0.0,
+                "revenue_at_risk_bil": 0.0,
+                "value_added_loss_bil": 0.0,
+            }
+        layer_summary[lid]["count"] += 1
+        layer_summary[lid]["total_severity"] += item["severity_pct"]
+        layer_summary[lid]["revenue_at_risk_bil"] += item["revenue_at_risk_bil"]
+        layer_summary[lid]["value_added_loss_bil"] += item["value_added_loss_bil"]
+
+    for s_obj in layer_summary.values():
+        total_sev = s_obj.pop("total_severity", 0.0)
+        s_obj["avg_severity_pct"] = round(total_sev / s_obj["count"], 2)
+        s_obj["revenue_at_risk_bil"] = round(s_obj["revenue_at_risk_bil"], 3)
+        s_obj["value_added_loss_bil"] = round(s_obj["value_added_loss_bil"], 3)
+
+    # 正規化觸發源摘要與對應法規引用
+    trigger_summaries: List[Dict[str, Any]] = []
+    for nid, pct in sorted(trigger_pct_by_id.items()):
+        nd = graph.nodes_data[nid]
+        gm_eff, om_eff = _resolve_effective_margins(nd, margin_basis=margin_basis)
+        summary = _build_trigger_node_summary(nd, gm_eff, om_eff)
+        summary["shock_magnitude_pct"] = round(pct, 2)
+        trigger_summaries.append(summary)
+
+    applied_restrictions = _match_applied_restrictions(
+        graph=graph,
+        trigger_node_ids=list(trigger_pct_by_id.keys()),
+        blocked_edges=list(blocked_pct_by_pair.keys()),
+        db_path=db_path,
+    )
+
+    scenario_type = "EDGE_BLOCK" if (blocked_edges_summary and not trigger_summaries) else "MULTI_SUPPLY"
+    max_prop_depth = max((x["depth"] for x in affected_nodes), default=0)
+
+    result = {
+        "scenario_type": scenario_type,
+        "scenario_label": scenario_label,
+        "correlation_mode": correlation_mode,
+        "duration_days": duration_days,
+        "margin_basis": margin_basis,
+        "max_depth": max_depth,
+        "triggers": trigger_summaries,
+        "blocked_edges": blocked_edges_summary,
+        "blocked_edge_ids": blocked_edge_ids,
+        "active_propagation_edge_ids": active_propagation_edge_ids,
+        "bottleneck_edge_ids": bottleneck_edge_ids,
+        "applied_restrictions": applied_restrictions,
+        "affected_count": len(affected_nodes),
+        "total_revenue_at_risk_bil": round(total_rev_risk_bil, 2),
+        "own_revenue_at_risk_bil": round(own_rev_risk_bil, 2),
+        "spillover_revenue_at_risk_bil": round(spillover_rev_risk_bil, 2),
+        "total_value_added_loss_bil": round(total_va_loss_bil, 2),
+        "own_value_added_loss_bil": round(own_va_loss_bil, 2),
+        "spillover_value_added_loss_bil": round(spillover_va_loss_bil, 2),
+        "spillover_multiplier": spillover_multiplier,
+        "total_operating_profit_loss_bil": round(total_op_loss_bil, 2),
+        "own_operating_profit_loss_bil": round(own_op_loss_bil, 2),
+        "spillover_operating_profit_loss_bil": round(spillover_op_loss_bil, 2),
+        "exporter_losses": exporter_losses,
+        "total_exporter_revenue_foregone_bil": round(total_exp_rev, 2),
+        "total_exporter_va_foregone_bil": round(total_exp_va, 2),
+        "total_exporter_op_foregone_bil": round(total_exp_op, 2),
+        "max_propagation_depth": max_prop_depth,
+        "layer_summary": sorted(layer_summary.values(), key=lambda x: x["layer_id"]),
+        "affected_nodes": affected_nodes,
+    }
+
+    if log_to_db:
+        _log_simulation_to_db(
+            result,
+            db_path=db_path,
+            scenario_type=scenario_type,
+            scenario_label=scenario_label,
+        )
+
+    return result
+
+
+# ==============================================================================
+# Phase 3A Module 2: Backward Leontief Demand Contraction & Bullwhip Simulator
+# ==============================================================================
+
+
+def _apply_bullwhip_channel(
+    q_buyer: float,
+    flow_channel: str,
+    buyer_dio: float,
+    duration_days: int,
+    bullwhip_lambda: float,
+    capex_accelerator: float,
+) -> Tuple[float, float]:
+    """
+    依實體傳導通道計算單邊反向長鞭效應放大後之訂單跌幅 (strictly in [q_buyer, 1.0])：
+    - CONSUMABLE_OPEX / COMPONENT_BOM:
+        Lee et al. (1997) 有界去庫存乘數 m_uv = clip(1 + lambda * min(DIO_v / T, 1.0), 1.0, 1.5)
+    - CAPEX_EQUIPMENT:
+        Clark 資本財加速因子 (capex_accelerator in [1.0, 1.8]) 僅作用於 75% 新機台出貨營收，
+        保留 25% 既裝機台維運/備品剛性下限 (線性 1.0x)，嚴格滿足 q <= 0.75*min(1, acc*q) + 0.25*q <= 1.0。
+    - RND_IP_LICENSE / CAPEX_INFRA:
+        不放大 (1.0x)。
+    """
+    q = float(np.clip(q_buyer, 0.0, 1.0))
+    if q <= 0.0:
+        return 0.0, 1.0
+
+    ch = flow_channel if flow_channel in VALID_FLOW_CHANNELS else "COMPONENT_BOM"
+    if ch in ("CONSUMABLE_OPEX", "COMPONENT_BOM"):
+        dio = max(float(buyer_dio), 0.0)
+        lam = float(np.clip(bullwhip_lambda, 0.0, 0.5))
+        m_uv = float(np.clip(1.0 + lam * min(dio / max(float(duration_days), 1.0), 1.0), 1.0, 1.5))
+        eff_drop = float(np.clip(m_uv * q, q, 1.0))
+        return eff_drop, eff_drop / q
+
+    if ch == "CAPEX_EQUIPMENT":
+        acc = float(np.clip(capex_accelerator, 1.0, 1.8))
+        new_tool_drop = min(1.0, acc * q)
+        installed_base_drop = q
+        eff_drop = float(np.clip(0.75 * new_tool_drop + 0.25 * installed_base_drop, q, 1.0))
+        return eff_drop, eff_drop / q
+
+    # RND_IP_LICENSE / CAPEX_INFRA: unamplified 1.0x
+    return q, 1.0
+
+
+def simulate_demand_shock(
+    demand_triggers: List[Dict[str, Any]],
+    duration_days: int = 90,
+    max_depth: int = 5,
+    margin_basis: str = "ttm",
+    bullwhip_lambda: float = 0.35,
+    capex_accelerator: float = 1.5,
+    scenario_label: Optional[str] = None,
+    graph: Optional[SupplyGraphCache] = None,
+    log_to_db: bool = True,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    執行反向 Leontief 需求砍單與長鞭效應雙軌並列模擬 (Backward Demand Pull: Side-by-Side Linear vs. Bullwhip)：
+    - 沿反向邊 (target -> source) 以經驗證守恆係數 r_uv = supplier_revenue_share_pct(u->v) / 100.0 (SUM_v r_uv <= 1.0) 向上游傳導。
+    - 單次運算同步輸出兩套對照解：
+      1. 純線性 Leontief 需求拉動 (linear_*)：q_lin(u) = min(1.0, sum_v r_uv * q_lin(v))，
+         嚴格保證 0 <= linear_order_drop_pct <= max_trigger_contraction_pct (零人為放大)。
+      2. 長鞭去庫存 + Clark CapEx 加速 (bullwhip_*)：
+         依 flow_channel 套用 Lee et al. (1997) 去庫存乘數、25% 既裝維運下限之 CapEx 加速因子，
+         嚴格保證 0 <= linear_order_drop_pct <= bullwhip_order_drop_pct <= 100.0。
+    """
+    if graph is None:
+        graph = load_supply_graph(db_path)
+
+    if margin_basis not in ("ttm", "through_the_cycle"):
+        raise ValueError(f"不支援之 margin_basis: {margin_basis} (僅允許 'ttm' 或 'through_the_cycle')")
+    if not (0.0 <= float(bullwhip_lambda) <= 0.5):
+        raise ValueError("bullwhip_lambda 必須介於 0.0 與 0.5 之間")
+    if not (1.0 <= float(capex_accelerator) <= 1.8):
+        raise ValueError("capex_accelerator 必須介於 1.0 與 1.8 之間")
+
+    max_depth = max(0, int(max_depth))
+    duration_days = max(1, min(int(duration_days), 365))
+    bullwhip_lambda_f = float(bullwhip_lambda)
+    capex_accelerator_f = float(capex_accelerator)
+
+    trigger_pct_by_id: Dict[str, float] = {}
+    for item in demand_triggers or []:
+        nid = str(item["node_id"])
+        if nid not in graph.id_to_idx:
+            raise ValueError(f"節點不存在: {nid}")
+        cp = float(np.clip(float(item["contraction_pct"]), 0.0, 100.0))
+        if cp > trigger_pct_by_id.get(nid, 0.0):
+            trigger_pct_by_id[nid] = cp
+
+    if not trigger_pct_by_id:
+        raise ValueError("必須至少指定一個需求砍單來源節點 (demand_triggers)")
+
+    n = len(graph.node_ids)
+    direct_drop: Dict[int, float] = {
+        graph.id_to_idx[nid]: pct / 100.0 for nid, pct in trigger_pct_by_id.items() if pct > 0.0
+    }
+    if not direct_drop:
+        raise ValueError("需求砍單幅度必須大於 0%")
+
+    max_trigger_frac = max(direct_drop.values())
+
+    # 建構每個供應商 u 的出向營收佔比邊清單 (供反向 target -> source 拉動使用)，強制驗證 SUM_v r_uv <= 1.0
+    supplier_out_edges: Dict[int, List[Dict[str, Any]]] = {}
+    buyer_to_suppliers: Dict[int, List[int]] = {}
+    for e in graph.edges:
+        if e.get("relation_type") not in PROPAGATION_RELATION_TYPES:
+            continue
+        u = e["source_node_id"]
+        v = e["target_node_id"]
+        if u not in graph.id_to_idx or v not in graph.id_to_idx or u == v:
+            continue
+        share_pct = float(
+            e["supplier_revenue_share_pct"]
+            if e.get("supplier_revenue_share_pct") is not None
+            else (e.get("revenue_exposure_pct") or 0.0)
+        )
+        r_uv = max(0.0, share_pct / 100.0)
+        if r_uv <= 0.0:
+            continue
+        u_idx = graph.id_to_idx[u]
+        v_idx = graph.id_to_idx[v]
+        tgt_nd = graph.nodes_data[v]
+        buyer_dio = float(tgt_nd["inventory_days"] if tgt_nd.get("inventory_days") is not None else 60.0)
+        flow_ch = str(e.get("flow_channel") or "COMPONENT_BOM")
+        if flow_ch not in VALID_FLOW_CHANNELS:
+            flow_ch = "COMPONENT_BOM"
+        supplier_out_edges.setdefault(u_idx, []).append(
+            {
+                "edge_id": e.get("edge_id"),
+                "u_idx": u_idx,
+                "v_idx": v_idx,
+                "u_id": u,
+                "v_id": v,
+                "r_uv": r_uv,
+                "flow_channel": flow_ch,
+                "buyer_dio": buyer_dio,
+            }
+        )
+        buyer_to_suppliers.setdefault(v_idx, []).append(u_idx)
+
+    # 若人工合成測試圖違反單一供應商加總 <= 1.0，自動列正規化以維持行次隨機性 (真實資料庫原即 <= 1.0)
+    for u_idx, elist in supplier_out_edges.items():
+        row_sum = sum(x["r_uv"] for x in elist)
+        if row_sum > 1.0 + 1e-9:
+            for x in elist:
+                x["r_uv"] = x["r_uv"] / row_sum
+
+    # 雙緩衝反向傳導 (嚴格遵守 max_depth)
+    q_lin = np.zeros(n, dtype=np.float64)
+    q_bw = np.zeros(n, dtype=np.float64)
+    best_path: Dict[int, List[str]] = {}
+    best_depth: Dict[int, int] = {}
+    dom_edge_by_node: Dict[int, Optional[int]] = {}
+    changed_buyers = set()
+
+    for idx, d0 in direct_drop.items():
+        q_lin[idx] = d0
+        q_bw[idx] = d0
+        best_path[idx] = [graph.node_ids[idx]]
+        best_depth[idx] = 0
+        dom_edge_by_node[idx] = None
+        changed_buyers.add(idx)
+
+    active_demand_edge_records: List[Tuple[int, int, int]] = []
+
+    for _step in range(1, max_depth + 1):
+        if not changed_buyers:
+            break
+
+        candidate_suppliers = set()
+        for b_idx in changed_buyers:
+            for u_idx in buyer_to_suppliers.get(b_idx, ()):
+                candidate_suppliers.add(u_idx)
+
+        if not candidate_suppliers:
+            break
+
+        next_lin = np.copy(q_lin)
+        next_bw = np.copy(q_bw)
+        next_path = dict(best_path)
+        next_depth = dict(best_depth)
+        next_dom_edge = dict(dom_edge_by_node)
+        next_changed = set()
+
+        for u_idx in sorted(candidate_suppliers):
+            u_id = graph.node_ids[u_idx]
+            out_list = supplier_out_edges.get(u_idx, ())
+            sum_lin = 0.0
+            sum_bw = 0.0
+            dom_buyer_key: Optional[Tuple[float, int, str]] = None
+            dom_buyer_idx: Optional[int] = None
+            dom_edge_id: Optional[int] = None
+
+            for edge_info in out_list:
+                v_idx = edge_info["v_idx"]
+                r_uv = edge_info["r_uv"]
+                qv_lin = float(q_lin[v_idx])
+                qv_bw = float(q_bw[v_idx])
+                if qv_bw <= 1e-12 and qv_lin <= 1e-12:
+                    continue
+
+                if qv_lin > 0.0:
+                    sum_lin += r_uv * qv_lin
+
+                if qv_bw > 0.0:
+                    amp_drop, _ = _apply_bullwhip_channel(
+                        q_buyer=qv_bw,
+                        flow_channel=edge_info["flow_channel"],
+                        buyer_dio=edge_info["buyer_dio"],
+                        duration_days=duration_days,
+                        bullwhip_lambda=bullwhip_lambda_f,
+                        capex_accelerator=capex_accelerator_f,
+                    )
+                    contrib_bw = r_uv * amp_drop
+                    sum_bw += contrib_bw
+
+                    if edge_info["edge_id"] is not None and contrib_bw >= 0.005:
+                        active_demand_edge_records.append((int(edge_info["edge_id"]), u_idx, v_idx))
+
+                    v_path = best_path.get(v_idx)
+                    v_depth = best_depth.get(v_idx, max_depth)
+                    if v_path is not None and v_depth < max_depth and u_id not in v_path:
+                        cand_key = (-contrib_bw, v_depth + 1, edge_info["v_id"])
+                        if dom_buyer_key is None or cand_key < dom_buyer_key:
+                            dom_buyer_key = cand_key
+                            dom_buyer_idx = v_idx
+                            dom_edge_id = (
+                                int(edge_info["edge_id"]) if edge_info["edge_id"] is not None else None
+                            )
+
+            d_dir = direct_drop.get(u_idx, 0.0)
+            new_lin = float(np.clip(max(d_dir, min(sum_lin, 1.0)), 0.0, max_trigger_frac))
+            new_bw = float(np.clip(max(d_dir, new_lin, sum_bw), new_lin, 1.0))
+
+            if abs(new_lin - q_lin[u_idx]) > 1e-9 or abs(new_bw - q_bw[u_idx]) > 1e-9:
+                next_changed.add(u_idx)
+            next_lin[u_idx] = new_lin
+            next_bw[u_idx] = new_bw
+
+            if u_idx not in direct_drop and dom_buyer_idx is not None:
+                if u_idx not in next_path or new_bw > q_bw[u_idx] + 1e-9:
+                    next_path[u_idx] = best_path[dom_buyer_idx] + [u_id]
+                    next_depth[u_idx] = best_depth[dom_buyer_idx] + 1
+                    next_dom_edge[u_idx] = dom_edge_id
+
+        q_lin = next_lin
+        q_bw = next_bw
+        best_path = next_path
+        best_depth = next_depth
+        dom_edge_by_node = next_dom_edge
+        changed_buyers = next_changed
+
+    # 篩選受影響節點與活躍反向需求傳導邊（同時納入每個受波及節點的主導拉動邊，杜絕多邊加總 >=0.5% 卻在畫布呈孤立點）
+    affected_idx_set = {
+        idx for idx in range(n) if idx in direct_drop or round(float(q_bw[idx]) * 100.0, 2) >= 0.5
+    }
+    active_demand_edge_set = {
+        eid
+        for eid, u_idx, v_idx in active_demand_edge_records
+        if u_idx in affected_idx_set and v_idx in affected_idx_set
+    }
+    for idx in affected_idx_set:
+        deid = dom_edge_by_node.get(idx)
+        if deid is not None:
+            active_demand_edge_set.add(deid)
+    active_demand_edge_ids = sorted(active_demand_edge_set)
+
+    is_multi_buyer = len(direct_drop) >= 2
+    time_fraction = duration_days / 365.0
+
+    affected_nodes: List[Dict[str, Any]] = []
+    tot_lin_rev = 0.0
+    tot_bw_rev = 0.0
+    tot_lin_va = 0.0
+    tot_bw_va = 0.0
+    tot_lin_op = 0.0
+    tot_bw_op = 0.0
+    amp_ratios_upstream: List[float] = []
+
+    for idx in range(n):
+        is_trigger = idx in direct_drop
+        ql_raw = float(q_lin[idx])
+        qb_raw = float(q_bw[idx])
+        if not is_trigger and ql_raw <= 1e-12 and qb_raw <= 1e-12:
+            continue
+
+        nid = graph.node_ids[idx]
+        nd = graph.nodes_data[nid]
+        meta = nd.get("metadata") or {}
+        entity_scope = nd.get("entity_scope") or "CONSOLIDATED"
+        seg_ratio = float(nd["segment_revenue_ratio"] if nd.get("segment_revenue_ratio") is not None else 1.0)
+        ann_rev = float(nd["annual_revenue_usd_bil"] if nd.get("annual_revenue_usd_bil") is not None else 0.0)
+        eff_gm_pct, eff_om_pct = _resolve_effective_margins(nd, margin_basis=margin_basis)
+
+        if is_trigger:
+            effective_seg_rev = ann_rev * seg_ratio if entity_scope != "INTERNAL_DIVISION" else 0.0
+            lin_rev = bw_rev = lin_va = bw_va = lin_op = bw_op = 0.0
+        elif entity_scope == "INTERNAL_DIVISION" or seg_ratio <= 0.0:
+            effective_seg_rev = 0.0
+            lin_rev = bw_rev = lin_va = bw_va = lin_op = bw_op = 0.0
+        else:
+            effective_seg_rev = ann_rev * seg_ratio
+            lin_rev = effective_seg_rev * time_fraction * ql_raw
+            bw_rev = effective_seg_rev * time_fraction * qb_raw
+            gm_pos = max(eff_gm_pct, 0.0) / 100.0
+            om_pos = max(eff_om_pct, 0.0) / 100.0
+            lin_va = lin_rev * gm_pos
+            bw_va = bw_rev * gm_pos
+            lin_op = lin_rev * om_pos
+            bw_op = bw_rev * om_pos
+
+        # 全網無偏總額於 UI 0.5% 顯示門檻之前彙總，確保純線性 Leontief 總額對長鞭參數 (lambda/capex) 嚴格不變且隨 duration_days 嚴格線性
+        tot_lin_rev += lin_rev
+        tot_bw_rev += bw_rev
+        tot_lin_va += lin_va
+        tot_bw_va += bw_va
+        tot_lin_op += lin_op
+        tot_bw_op += bw_op
+
+        lin_pct = round(ql_raw * 100.0, 2)
+        bw_pct = round(qb_raw * 100.0, 2)
+        # 數值精度防護：確保四捨五入後仍嚴格滿足 0 <= linear <= bullwhip <= 100
+        if bw_pct < lin_pct:
+            bw_pct = lin_pct
+        if not is_trigger and bw_pct < 0.5:
+            continue
+
+        dio = float(nd["inventory_days"] if nd.get("inventory_days") is not None else 0.0)
+        elas = float(nd["elasticity_score"] if nd.get("elasticity_score") is not None else 0.3)
+
+        amp_ratio = round(bw_pct / lin_pct, 3) if lin_pct > 1e-6 else 1.0
+        if amp_ratio < 1.0:
+            amp_ratio = 1.0
+
+        if is_trigger:
+            realloc_note = "需求發起端（終端砍單 / CapEx 下修來源）；金額損失聚焦上游供應鏈承壓實體，不將買方 CapEx 縮減誤計為自身營收流失。"
+        elif entity_scope == "INTERNAL_DIVISION" or seg_ratio <= 0.0:
+            realloc_note = "內部晶片部門 (INTERNAL_DIVISION)：作為需求傳導中繼節點，金額損失設為 $0B 以避免與母公司重複計算。"
+        else:
+            if is_multi_buyer:
+                realloc_note = "多買方同步收縮：跨客戶產能轉單空間高度受限，上游去庫存與資本財加速效應易全面顯現。"
+            elif elas <= 0.20:
+                realloc_note = "單一買方砍單：該節點屬高剛性稀缺產能瓶頸，實務上可部分轉單予競爭買家以緩和淨營收衝擊。"
+            else:
+                realloc_note = "單一買方砍單：存在部分產能重新配置緩衝，惟短期稼動率下滑與存貨去化仍構成利潤壓力。"
+
+        if not is_trigger and lin_pct > 0.0:
+            amp_ratios_upstream.append(amp_ratio)
+
+        affected_nodes.append(
+            {
+                "node_id": nid,
+                "name_zh": nd["name_zh"],
+                "name_en": nd["name_en"],
+                "short_en": meta.get("short_en", ""),
+                "layer_id": nd["layer_id"],
+                "headquarters_country": nd.get("headquarters_country") or meta.get("country"),
+                "is_trigger": is_trigger,
+                "depth": best_depth.get(idx, 0),
+                "path": best_path.get(idx, [nid]),
+                "entity_scope": entity_scope,
+                "segment_revenue_ratio": seg_ratio,
+                "inventory_days": round(dio, 1),
+                "gross_margin_pct": round(eff_gm_pct, 2),
+                "operating_margin_pct": round(eff_om_pct, 2),
+                "linear_order_drop_pct": lin_pct,
+                "bullwhip_order_drop_pct": bw_pct,
+                "amplification_ratio": amp_ratio,
+                "linear_revenue_loss_bil": round(lin_rev, 3),
+                "bullwhip_revenue_loss_bil": round(bw_rev, 3),
+                "linear_va_loss_bil": round(lin_va, 3),
+                "bullwhip_va_loss_bil": round(bw_va, 3),
+                "linear_op_loss_bil": round(lin_op, 3),
+                "bullwhip_op_loss_bil": round(bw_op, 3),
+                "reallocation_note": realloc_note,
+                "metadata": meta,
+            }
+        )
+
+    affected_nodes.sort(
+        key=lambda x: (x["is_trigger"], x["bullwhip_order_drop_pct"], x["bullwhip_va_loss_bil"]),
+        reverse=True,
+    )
+
+    # 層級並列彙總 (Linear vs. Bullwhip)
+    layer_summary: Dict[int, Dict[str, Any]] = {}
+    for item in affected_nodes:
+        lid = item["layer_id"]
+        if lid not in layer_summary:
+            layer_summary[lid] = {
+                "layer_id": lid,
+                "count": 0,
+                "sum_lin_drop": 0.0,
+                "sum_bw_drop": 0.0,
+                "linear_revenue_loss_bil": 0.0,
+                "bullwhip_revenue_loss_bil": 0.0,
+                "linear_va_loss_bil": 0.0,
+                "bullwhip_va_loss_bil": 0.0,
+                "linear_op_loss_bil": 0.0,
+                "bullwhip_op_loss_bil": 0.0,
+            }
+        ls = layer_summary[lid]
+        ls["count"] += 1
+        ls["sum_lin_drop"] += item["linear_order_drop_pct"]
+        ls["sum_bw_drop"] += item["bullwhip_order_drop_pct"]
+        ls["linear_revenue_loss_bil"] += item["linear_revenue_loss_bil"]
+        ls["bullwhip_revenue_loss_bil"] += item["bullwhip_revenue_loss_bil"]
+        ls["linear_va_loss_bil"] += item["linear_va_loss_bil"]
+        ls["bullwhip_va_loss_bil"] += item["bullwhip_va_loss_bil"]
+        ls["linear_op_loss_bil"] += item["linear_op_loss_bil"]
+        ls["bullwhip_op_loss_bil"] += item["bullwhip_op_loss_bil"]
+
+    for ls in layer_summary.values():
+        cnt = max(ls["count"], 1)
+        ls["avg_linear_drop_pct"] = round(ls.pop("sum_lin_drop") / cnt, 2)
+        ls["avg_bullwhip_drop_pct"] = round(ls.pop("sum_bw_drop") / cnt, 2)
+        ls["linear_revenue_loss_bil"] = round(ls["linear_revenue_loss_bil"], 3)
+        ls["bullwhip_revenue_loss_bil"] = round(ls["bullwhip_revenue_loss_bil"], 3)
+        ls["linear_va_loss_bil"] = round(ls["linear_va_loss_bil"], 3)
+        ls["bullwhip_va_loss_bil"] = round(ls["bullwhip_va_loss_bil"], 3)
+        ls["linear_op_loss_bil"] = round(ls["linear_op_loss_bil"], 3)
+        ls["bullwhip_op_loss_bil"] = round(ls["bullwhip_op_loss_bil"], 3)
+
+    avg_bullwhip_amp = (
+        round(sum(amp_ratios_upstream) / len(amp_ratios_upstream), 3)
+        if amp_ratios_upstream
+        else 1.0
+    )
+    va_bullwhip_amp = round(tot_bw_va / tot_lin_va, 3) if tot_lin_va > 1e-6 else 1.0
+
+    trigger_summaries: List[Dict[str, Any]] = []
+    for nid, pct in sorted(trigger_pct_by_id.items()):
+        nd = graph.nodes_data[nid]
+        gm_eff, om_eff = _resolve_effective_margins(nd, margin_basis=margin_basis)
+        summary = _build_trigger_node_summary(nd, gm_eff, om_eff)
+        summary["contraction_pct"] = round(pct, 2)
+        trigger_summaries.append(summary)
+
+    if is_multi_buyer:
+        externality_disclaimer = (
+            "【外部性與產能重配警示｜同步全行業收縮】當多家終端巨頭同步下修資本支出或砍單時，"
+            "上游晶圓代工、HBM 與設備廠跨客戶轉單 (Capacity Reallocation) 空間極度有限，實際衝擊更貼近右側「長鞭去庫存 + CapEx 加速」情境；"
+            "資本設備 (CAPEX_EQUIPMENT) 已納入 25% 既裝機台維運/備品剛性下限以防止極端歸零失真。"
+        )
+    else:
+        externality_disclaimer = (
+            "【外部性與產能重配警示｜單一買方砍單】當僅單一終端大客戶砍單時，高剛性稀缺產能（如台積電先進製程、SK Hynix HBM、ASML）"
+            "實務上可將釋出產能部分重新配置予競爭對手，故實際淨損失可能低於左側純線性 Leontief 理論上限；"
+            "右側「長鞭效應」反映通路/組裝廠去庫存 (Lee et al. 1997) 與設備廠新機拉貨放緩之短期下修峰值。"
+        )
+
+    max_prop_depth = max((x["depth"] for x in affected_nodes), default=0)
+
+    result = {
+        "scenario_type": "DEMAND_PULL",
+        "scenario_label": scenario_label,
+        "duration_days": duration_days,
+        "margin_basis": margin_basis,
+        "max_depth": max_depth,
+        "bullwhip_lambda": round(bullwhip_lambda_f, 3),
+        "capex_accelerator": round(capex_accelerator_f, 3),
+        "max_trigger_contraction_pct": round(max_trigger_frac * 100.0, 2),
+        "demand_triggers": trigger_summaries,
+        "affected_count": len(affected_nodes),
+        "upstream_affected_count": max(len(affected_nodes) - len(trigger_summaries), 0),
+        "total_linear_revenue_loss_bil": round(tot_lin_rev, 2),
+        "total_bullwhip_revenue_loss_bil": round(tot_bw_rev, 2),
+        "total_linear_va_loss_bil": round(tot_lin_va, 2),
+        "total_bullwhip_va_loss_bil": round(tot_bw_va, 2),
+        "total_linear_op_loss_bil": round(tot_lin_op, 2),
+        "total_bullwhip_op_loss_bil": round(tot_bw_op, 2),
+        "avg_bullwhip_amplification": avg_bullwhip_amp,
+        "va_bullwhip_amplification": va_bullwhip_amp,
+        "max_propagation_depth": max_prop_depth,
+        "active_demand_edge_ids": active_demand_edge_ids,
+        "externality_disclaimer": externality_disclaimer,
+        "layer_summary": sorted(layer_summary.values(), key=lambda x: x["layer_id"]),
+        "affected_nodes": affected_nodes,
+    }
+
+    if log_to_db:
+        _log_simulation_to_db(
+            result,
+            db_path=db_path,
+            scenario_type="DEMAND_PULL",
+            scenario_label=scenario_label,
+        )
+
+    return result
+
+
+# ==============================================================================
+# Built-in Econometric Scenario Presets (4 Geopolitical + 2 Demand Pull)
+# ==============================================================================
+
+
+def get_simulation_presets(db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """
+    動態依據資料庫節點、邊與出口管制表建構 6 大內建計量情境預設劇本：
+    - 4 大地緣反事實 / 多點切邊劇本 (taiwan_strait_crisis, japan_l1_materials_embargo, us_nl_jp_china_bis_cutoff, korea_memory_shock)
+    - 2 大反向需求砍單劇本 (hyperscaler_capex_cut, apple_consumer_order_cut)
+    """
+    graph = load_supply_graph(db_path=db_path)
+    restrictions = load_geopolitical_restrictions(db_path=db_path)
+    restricted_node_ids = {r["node_id"] for r in restrictions if r.get("node_id")}
+
+    # 1. 台海危機：動態撈取所有總部位於 TW 之 24 家企業
+    tw_node_ids = sorted(
+        nid
+        for nid, nd in graph.nodes_data.items()
+        if str(nd.get("headquarters_country") or (nd.get("metadata") or {}).get("country") or "").upper() == "TW"
+    )
+
+    # 2. 日本 L1 關鍵材料與載板禁運 (9 家)
+    jp_l1_targets = [
+        "COMP_SHIN_ETSU",
+        "COMP_SUMCO",
+        "COMP_JSR",
+        "COMP_TOK",
+        "COMP_STELLA_CHEMIFA",
+        "COMP_HOYA",
+        "COMP_AJINOMOTO",
+        "COMP_IBIDEN",
+        "COMP_SHINKO",
+    ]
+    jp_l1_valid = [nid for nid in jp_l1_targets if nid in graph.nodes_data]
+
+    # 3. 美荷日對中 BIS 聯合出口管制 (切邊模式：精準切斷 US/NL/JP -> CN 受管制邊集)
+    bis_blocked_edges: List[Dict[str, Any]] = []
+    seen_bis_pairs = set()
+    for e in graph.edges:
+        if e.get("relation_type") not in PROPAGATION_RELATION_TYPES:
+            continue
+        u = e["source_node_id"]
+        v = e["target_node_id"]
+        if (u, v) in seen_bis_pairs or u not in graph.nodes_data or v not in graph.nodes_data:
+            continue
+        u_nd = graph.nodes_data[u]
+        v_nd = graph.nodes_data[v]
+        u_c = str(u_nd.get("headquarters_country") or (u_nd.get("metadata") or {}).get("country") or "").upper()
+        v_c = str(v_nd.get("headquarters_country") or (v_nd.get("metadata") or {}).get("country") or "").upper()
+        if u_c not in ("US", "NL", "JP") or v_c != "CN":
+            continue
+        u_geo = str(u_nd.get("geopolitical_status") or "CLEAN")
+        v_geo = str(v_nd.get("geopolitical_status") or "CLEAN")
+        is_regulated_edge = (
+            u in restricted_node_ids
+            or v in restricted_node_ids
+            or u_geo in ("EXPORT_CONTROLLED", "ENTITY_LIST")
+            or v_geo in ("EXPORT_CONTROLLED", "ENTITY_LIST")
+        )
+        if not is_regulated_edge:
+            continue
+        seen_bis_pairs.add((u, v))
+        bis_blocked_edges.append(
+            {
+                "source_node_id": u,
+                "target_node_id": v,
+                "block_pct": 100.0,
+            }
+        )
+    bis_blocked_edges.sort(key=lambda x: (x["source_node_id"], x["target_node_id"]))
+
+    # 4. 韓系記憶體雙巨頭衝擊
+    kr_memory_valid = [
+        nid for nid in ("COMP_SAMSUNG_MEMORY", "COMP_SK_HYNIX") if nid in graph.nodes_data
+    ]
+
+    # 5 & 6. 反向需求砍單劇本
+    hyperscaler_valid = [
+        nid
+        for nid in ("COMP_MICROSOFT", "COMP_AMAZON", "COMP_GOOGLE", "COMP_META")
+        if nid in graph.nodes_data
+    ]
+    apple_valid = ["COMP_APPLE"] if "COMP_APPLE" in graph.nodes_data else []
+
+    geopolitical_presets = [
+        {
+            "preset_id": "taiwan_strait_crisis",
+            "category": "geopolitical",
+            "mode": "multi_shock",
+            "title_zh": f"台海危機（台灣 {len(tw_node_ids)} 家企業多點共震）",
+            "title_en": f"Taiwan Strait Crisis ({len(tw_node_ids)} TW Entities Co-Shock)",
+            "description": f"模擬台灣全體 {len(tw_node_ids)} 家供應鏈關鍵企業（台積電、日月光、欣興、台達電、鴻海、廣達、緯穎等）同時遭遇 80% 產能中斷，採共因子瓶頸 (common_factor) 避免偽獨立重複膨脹。",
+            "correlation_mode": "common_factor",
+            "duration_days": 90,
+            "max_depth": 5,
+            "margin_basis": "ttm",
+            "triggers": [{"node_id": nid, "shock_magnitude_pct": 80.0} for nid in tw_node_ids],
+            "blocked_edges": [],
+        },
+        {
+            "preset_id": "japan_l1_materials_embargo",
+            "category": "geopolitical",
+            "mode": "multi_shock",
+            "title_zh": "日本 L1 關鍵材料與載板禁運",
+            "title_en": "Japan L1 Critical Materials & Substrate Embargo",
+            "description": "信越、SUMCO、JSR、TOK、Stella Chemifa、Hoya、味之素與 ABF 載板廠揖斐電/新光電氣同時中斷 70%，觸發同次產業矽晶圓/光阻/ABF 備援同時消失效應。",
+            "correlation_mode": "common_factor",
+            "duration_days": 90,
+            "max_depth": 5,
+            "margin_basis": "ttm",
+            "triggers": [{"node_id": nid, "shock_magnitude_pct": 70.0} for nid in jp_l1_valid],
+            "blocked_edges": [],
+        },
+        {
+            "preset_id": "us_nl_jp_china_bis_cutoff",
+            "category": "geopolitical",
+            "mode": "edge_blocking",
+            "title_zh": "美荷日對中 BIS 聯合出口管制（雙邊切邊）",
+            "title_en": "US/NL/JP Joint BIS Export-Control Cutoff to China",
+            "description": f"雙邊切邊反事實模式：精準切斷美荷日受管制設備/EDA/材料對中芯、長鑫與長電之 {len(bis_blocked_edges)} 條出口邊；美荷日供應商對台積電等非中客戶產能 0% 受損，同步量化中方斷料損失與美荷日出口營收受損。",
+            "correlation_mode": "common_factor",
+            "duration_days": 90,
+            "max_depth": 5,
+            "margin_basis": "ttm",
+            "triggers": [],
+            "blocked_edges": bis_blocked_edges,
+        },
+        {
+            "preset_id": "korea_memory_shock",
+            "category": "geopolitical",
+            "mode": "multi_shock",
+            "title_zh": "韓系記憶體雙巨頭衝擊（三星 + SK 海力士）",
+            "title_en": "Korea Dual Memory Shock (Samsung Memory + SK Hynix)",
+            "description": "同屬 L7_DRAM_HBM_MEMORY 次產業之三星記憶體與 SK 海力士同時中斷 60%，演示同次產業競爭供應商備援消失之加總衝擊跳升。",
+            "correlation_mode": "common_factor",
+            "duration_days": 90,
+            "max_depth": 5,
+            "margin_basis": "ttm",
+            "triggers": [{"node_id": nid, "shock_magnitude_pct": 60.0} for nid in kr_memory_valid],
+            "blocked_edges": [],
+        },
+    ]
+
+    demand_presets = [
+        {
+            "preset_id": "hyperscaler_capex_cut",
+            "category": "demand",
+            "mode": "demand_shock",
+            "title_zh": "四大雲端巨頭集體下修 AI CapEx (-25%)",
+            "title_en": "Big-4 Hyperscaler Synchronized AI CapEx Cut (-25%)",
+            "description": "Microsoft、Amazon AWS、Google Cloud 與 Meta 同步下修 25% AI 資本支出，並列對照純線性 Leontief 需求拉動與長鞭去庫存/設備 CapEx 加速效應。",
+            "duration_days": 90,
+            "max_depth": 5,
+            "margin_basis": "ttm",
+            "bullwhip_lambda": 0.35,
+            "capex_accelerator": 1.5,
+            "demand_triggers": [{"node_id": nid, "contraction_pct": 25.0} for nid in hyperscaler_valid],
+        },
+        {
+            "preset_id": "apple_consumer_order_cut",
+            "category": "demand",
+            "mode": "demand_shock",
+            "title_zh": "蘋果消費電子終端砍單 (-20%)",
+            "title_en": "Apple Consumer Hardware Order Cut (-20%)",
+            "description": "Apple 終端硬體訂單下修 20%，沿鴻海/和碩/大立光/Apple Silicon 逆向傳導至台積電、封測、記憶體與上游材料設備，並附單一買方產能轉單外部性說明。",
+            "duration_days": 90,
+            "max_depth": 5,
+            "margin_basis": "ttm",
+            "bullwhip_lambda": 0.35,
+            "capex_accelerator": 1.5,
+            "demand_triggers": [{"node_id": nid, "contraction_pct": 20.0} for nid in apple_valid],
+        },
+    ]
+
+    return {
+        "geopolitical": geopolitical_presets,
+        "demand": demand_presets,
+        "all": geopolitical_presets + demand_presets,
+    }

@@ -139,6 +139,9 @@ CREATE TABLE IF NOT EXISTS geopolitical_restrictions (
 -- 7. 網絡衝擊傳導模擬日誌 (Network Shock Simulation Logs)
 CREATE TABLE IF NOT EXISTS shock_simulation_logs (
     simulation_id SERIAL PRIMARY KEY,
+    scenario_type VARCHAR(30) DEFAULT 'SINGLE_SUPPLY', -- 'SINGLE_SUPPLY' | 'MULTI_SUPPLY' | 'EDGE_BLOCK' | 'DEMAND_PULL'
+    margin_basis VARCHAR(30) DEFAULT 'ttm',  -- 'ttm' | 'through_the_cycle'
+    scenario_label VARCHAR(120),             -- 預設劇本或自訂情境標籤
     shock_trigger_node VARCHAR(50) REFERENCES nodes(node_id),
     shock_magnitude_pct NUMERIC(5, 2),       -- 衝擊幅度 (e.g. 產能中斷 50%)
     duration_days INTEGER DEFAULT 90,        -- 斷鏈持續天數 T_shock (e.g. 30 / 90 / 180)
@@ -149,7 +152,7 @@ CREATE TABLE IF NOT EXISTS shock_simulation_logs (
     executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 索引優化：圖論邊與企業財報查詢加速
+-- 索引優化：圖論邊、出口管制與企業財報查詢加速
 CREATE INDEX IF NOT EXISTS idx_edges_source ON edges(source_node_id);
 CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(target_node_id);
 CREATE INDEX IF NOT EXISTS idx_nodes_layer ON nodes(layer_id);
@@ -159,3 +162,5 @@ CREATE INDEX IF NOT EXISTS idx_companies_country ON companies(headquarters_count
 CREATE INDEX IF NOT EXISTS idx_companies_geopolitics ON companies(geopolitical_status);
 CREATE INDEX IF NOT EXISTS idx_fin_history_company ON company_financial_history(company_id);
 CREATE INDEX IF NOT EXISTS idx_fin_history_node ON company_financial_history(node_id);
+CREATE INDEX IF NOT EXISTS idx_geo_restrictions_node ON geopolitical_restrictions(node_id);
+CREATE INDEX IF NOT EXISTS idx_geo_restrictions_countries ON geopolitical_restrictions(regulating_country, target_country);

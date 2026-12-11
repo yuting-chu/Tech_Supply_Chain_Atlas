@@ -13,12 +13,26 @@ import {
   Subsector,
   AtlasNode,
   AtlasEdge,
-  AffectedNode,
+  CanvasShockOverlay,
+  DemandShockSimulationResponse,
+  MultiShockSimulationResponse,
   ShockSimulationResponse,
+  SimulationMode,
   ViewMode,
   InvestorFilter,
   MarginBasis,
 } from './types/atlas';
+import type {
+  DemandShockParams,
+  MultiShockParams,
+  StudioTab,
+} from './components/ShockModal/ShockModal';
+import {
+  buildDemandShockOverlay,
+  buildMultiShockOverlay,
+  buildSimulationBanner,
+  buildSingleShockOverlay,
+} from './utils/simulationOverlay';
 import {
   Database,
   GitBranch,
@@ -31,6 +45,8 @@ import {
   Flame,
   AlertTriangle,
   RefreshCw,
+  Scissors,
+  ArrowDownLeft,
 } from 'lucide-react';
 import { formatNodeNames } from './utils/formatters';
 
@@ -63,12 +79,20 @@ export default function App() {
   // 視角模式 (Explore / Beginner / Career / Investor)
   const [viewMode, setViewMode] = useState<ViewMode>('EXPLORE');
 
-  // 衝擊模擬 & 系統性風險排行狀態
+  // 衝擊模擬 (單點 / 多點切邊 / 反向需求長鞭) & 系統性風險排行狀態
   const [isShockModalOpen, setIsShockModalOpen] = useState(false);
+  const [shockModalInitialTab, setShockModalInitialTab] = useState<StudioTab | undefined>(undefined);
   const [isSystemicRiskOpen, setIsSystemicRiskOpen] = useState(false);
+  const [simulationMode, setSimulationMode] = useState<SimulationMode | null>(null);
   const [simulationResult, setSimulationResult] = useState<ShockSimulationResponse | null>(null);
+  const [multiSimulationResult, setMultiSimulationResult] =
+    useState<MultiShockSimulationResponse | null>(null);
+  const [demandSimulationResult, setDemandSimulationResult] =
+    useState<DemandShockSimulationResponse | null>(null);
   const [simulationMaxDepth, setSimulationMaxDepth] = useState<number>(5);
-  const [shockMap, setShockMap] = useState<Record<string, AffectedNode>>({});
+  const [shockMap, setShockMap] = useState<Record<string, CanvasShockOverlay>>({});
+  const [activeSimEdgeIds, setActiveSimEdgeIds] = useState<number[] | undefined>(undefined);
+  const [blockedSimEdgeIds, setBlockedSimEdgeIds] = useState<number[] | undefined>(undefined);
   const [shockInitialNodeId, setShockInitialNodeId] = useState<string>('COMP_TSMC');
 
   // 初學者導覽狀態
@@ -122,9 +146,14 @@ export default function App() {
   }, []);
 
   const clearShockOverlay = useCallback(() => {
+    setSimulationMode(null);
     setSimulationResult(null);
+    setMultiSimulationResult(null);
+    setDemandSimulationResult(null);
     setSimulationMaxDepth(5);
     setShockMap({});
+    setActiveSimEdgeIds(undefined);
+    setBlockedSimEdgeIds(undefined);
   }, []);
 
   // 目前可見層級之節點子集 (供模式符合數精準對應畫布真實顯示)
@@ -434,7 +463,7 @@ export default function App() {
     return nodes.filter((n) => matchesInvestorFilter(n, selectedInvestorFilter)).length;
   }, [nodes, selectedInvestorFilter]);
 
-  // 衝擊模擬控制 (完整傳遞 max_depth 與 margin_basis，並隔離其他視角模式)
+  // 1. 單點衝擊模擬控制 (完整傳遞 max_depth 與 margin_basis，並清除衝突模式)
   const handleRunSimulation = useCallback(
     async (
       nodeId: string,
@@ -462,14 +491,15 @@ export default function App() {
         const json = await res.json();
         if (json?.data) {
           const data: ShockSimulationResponse = json.data;
+          setSimulationMode('SINGLE_SUPPLY');
           setSimulationResult(data);
+          setMultiSimulationResult(null);
+          setDemandSimulationResult(null);
           setSimulationMaxDepth(maxDepth);
           setShockInitialNodeId(nodeId);
-          const map: Record<string, AffectedNode> = {};
-          data.affected_nodes.forEach((n) => {
-            map[n.node_id] = n;
-          });
-          setShockMap(map);
+          setShockMap(buildSingleShockOverlay(data));
+          setActiveSimEdgeIds(data.active_propagation_edge_ids);
+          setBlockedSimEdgeIds(undefined);
           setSelectedSubsector(null);
           setSelectedMajor('ALL');
           setSelectedInvestorFilter('ALL');
@@ -485,8 +515,87 @@ export default function App() {
     []
   );
 
+  // 2. 地緣反事實 / 多點共震 / 雙邊切邊模擬控制
+  const handleRunMultiShock = useCallback(
+    async (params: MultiShockParams): Promise<MultiShockSimulationResponse | null> => {
+      try {
+        const res = await fetch('/api/v1/simulate/multi-shock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params),
+        });
+        if (!res.ok) {
+          console.error('Multi-shock simulation HTTP error:', res.status);
+          return null;
+        }
+        const json = await res.json();
+        if (json?.data) {
+          const data: MultiShockSimulationResponse = json.data;
+          setSimulationMode(data.scenario_type);
+          setSimulationResult(null);
+          setMultiSimulationResult(data);
+          setDemandSimulationResult(null);
+          setSimulationMaxDepth(params.max_depth);
+          setShockMap(buildMultiShockOverlay(data));
+          setActiveSimEdgeIds(data.active_propagation_edge_ids);
+          setBlockedSimEdgeIds(data.blocked_edge_ids);
+          setSelectedSubsector(null);
+          setSelectedMajor('ALL');
+          setSelectedInvestorFilter('ALL');
+          setSelectedLayers(ALL_LAYERS);
+          setViewMode('EXPLORE');
+          return data;
+        }
+      } catch (err) {
+        console.error('Multi-shock simulation failed', err);
+      }
+      return null;
+    },
+    []
+  );
+
+  // 3. 反向 Leontief 需求砍單與長鞭並列模擬控制
+  const handleRunDemandShock = useCallback(
+    async (params: DemandShockParams): Promise<DemandShockSimulationResponse | null> => {
+      try {
+        const res = await fetch('/api/v1/simulate/demand-shock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params),
+        });
+        if (!res.ok) {
+          console.error('Demand-shock simulation HTTP error:', res.status);
+          return null;
+        }
+        const json = await res.json();
+        if (json?.data) {
+          const data: DemandShockSimulationResponse = json.data;
+          setSimulationMode('DEMAND_PULL');
+          setSimulationResult(null);
+          setMultiSimulationResult(null);
+          setDemandSimulationResult(data);
+          setSimulationMaxDepth(params.max_depth);
+          setShockMap(buildDemandShockOverlay(data));
+          setActiveSimEdgeIds(data.active_demand_edge_ids);
+          setBlockedSimEdgeIds(undefined);
+          setSelectedSubsector(null);
+          setSelectedMajor('ALL');
+          setSelectedInvestorFilter('ALL');
+          setSelectedLayers(ALL_LAYERS);
+          setViewMode('EXPLORE');
+          return data;
+        }
+      } catch (err) {
+        console.error('Demand-shock simulation failed', err);
+      }
+      return null;
+    },
+    []
+  );
+
   const handleOpenShockWithNode = (nodeId: string) => {
     setShockInitialNodeId(nodeId);
+    setShockModalInitialTab('single');
     setIsShockModalOpen(true);
   };
 
@@ -713,24 +822,40 @@ export default function App() {
 
           <div className="h-4 w-px bg-slate-800 mx-0.5" />
 
-          {/* 衝擊模擬狀態條 (移除 as any，使用強型別 TriggerNodeSummary 並防止 1280px 橫向溢位) */}
-          {simulationResult && (() => {
-            const tNames = formatNodeNames(simulationResult.trigger_node);
-            const basisTag =
-              simulationResult.margin_basis === 'through_the_cycle' ? '·TTC' : '';
-            const summaryText = `${tNames.combined} (-${simulationResult.shock_magnitude_pct}% · ${simulationResult.duration_days || 90}d${basisTag})`;
+          {/* 衝擊模擬狀態條 (涵蓋單點 / 多點 / 雙邊切邊 / 反向需求長鞭，防 1280px 橫向溢位) */}
+          {(() => {
+            const banner = buildSimulationBanner(
+              simulationResult,
+              multiSimulationResult,
+              demandSimulationResult
+            );
+            if (!banner) return null;
+            const isDemand = banner.mode === 'DEMAND_PULL';
+            const isEdgeBlock = banner.mode === 'EDGE_BLOCK';
+            const badgeStyle = isDemand
+              ? 'bg-indigo-950/85 border-indigo-700 text-indigo-200'
+              : isEdgeBlock
+              ? 'bg-purple-950/85 border-purple-700 text-purple-200'
+              : 'bg-rose-950/80 border-rose-800 text-rose-300';
             return (
               <div
                 data-testid="header-shock-badge"
-                title={summaryText}
-                className="flex items-center gap-1 px-2 py-1 rounded-md bg-rose-950/80 border border-rose-800 text-rose-300 text-[11px] shrink-0"
+                data-simulation-mode={banner.mode}
+                title={banner.tooltip}
+                className={`flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] shrink-0 ${badgeStyle}`}
               >
-                <Zap className="w-3.5 h-3.5 text-rose-400 animate-pulse shrink-0" />
-                <span className="font-semibold truncate max-w-[68px] 2xl:max-w-[150px]">
-                  {tNames.zhName}
+                {isDemand ? (
+                  <ArrowDownLeft className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                ) : isEdgeBlock ? (
+                  <Scissors className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                ) : (
+                  <Zap className="w-3.5 h-3.5 text-rose-400 animate-pulse shrink-0" />
+                )}
+                <span className="font-semibold truncate max-w-[64px] 2xl:max-w-[130px]">
+                  {banner.shortTitle}
                 </span>
-                <span className="font-mono text-[10px] whitespace-nowrap">
-                  (-{simulationResult.shock_magnitude_pct}%·{simulationResult.duration_days || 90}d{basisTag})
+                <span className="font-mono text-[10px] whitespace-nowrap hidden xl:inline max-w-[116px] 2xl:max-w-[160px] truncate">
+                  ({banner.compactMeta})
                 </span>
                 <button
                   type="button"
@@ -755,11 +880,14 @@ export default function App() {
             <span className="hidden md:inline">系統性風險榜</span>
           </button>
 
-          {/* 單點斷鏈衝擊模擬器按鈕 */}
+          {/* 模擬工作室按鈕 */}
           <button
             type="button"
             data-testid="open-shock-modal-btn"
-            onClick={() => setIsShockModalOpen(true)}
+            onClick={() => {
+              setShockModalInitialTab(undefined);
+              setIsShockModalOpen(true);
+            }}
             className="flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md shadow-rose-900/30 transition-all whitespace-nowrap"
           >
             <Zap className="w-3.5 h-3.5 shrink-0" />
@@ -866,7 +994,9 @@ export default function App() {
               selectedNode={selectedNode}
               onSelectNode={setSelectedNode}
               shockMap={shockMap}
-              activePropagationEdgeIds={simulationResult?.active_propagation_edge_ids}
+              simulationMode={simulationMode}
+              activePropagationEdgeIds={activeSimEdgeIds}
+              blockedEdgeIds={blockedSimEdgeIds}
               isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
               selectedMajor={selectedMajor}
               isInvestorMode={viewMode === 'INVESTOR'}
@@ -923,10 +1053,16 @@ export default function App() {
             isOpen={isShockModalOpen}
             onClose={handleCloseShockModal}
             nodes={nodes}
+            edges={edges}
             layers={layers}
             initialNodeId={shockInitialNodeId}
+            initialTab={shockModalInitialTab}
             onRunSimulation={handleRunSimulation}
+            onRunMultiShock={handleRunMultiShock}
+            onRunDemandShock={handleRunDemandShock}
             activeSimulation={simulationResult}
+            activeMultiSimulation={multiSimulationResult}
+            activeDemandSimulation={demandSimulationResult}
             activeMaxDepth={simulationMaxDepth}
             onResetSimulation={clearShockOverlay}
             onFocusNode={handleFocusNodeById}

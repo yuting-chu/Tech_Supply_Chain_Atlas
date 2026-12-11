@@ -1,0 +1,282 @@
+[
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_APPLIED_MATERIALS",
+    "rule_name": "US BIS Oct 2022 SME & Advanced Fab Rule (87 FR 62186)",
+    "threshold_description": "限制出口用於中國大陸生產 <=16/14nm 非平面邏輯晶片、<=18nm 半間距 DRAM 或 >=128 層 NAND Flash 之 PVD/CVD/磊晶/蝕刻/CMP 設備與技術服務 (EAR 15 CFR 744.23 / ECCN 3B090)。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_LAM_RESEARCH",
+    "rule_name": "US BIS Oct 2022 SME & Advanced Fab Rule (87 FR 62186)",
+    "threshold_description": "限制對中國大陸先進製程晶圓廠（邏輯 <=16/14nm、DRAM <=18nm、NAND >=128 層）出口高深寬比蝕刻與薄膜沉積設備及維護備品 (EAR 15 CFR 744.23)。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_KLA",
+    "rule_name": "US BIS Oct 2022 SME & Advanced Fab Rule (87 FR 62186)",
+    "threshold_description": "管制對中國大陸先進節點晶圓廠（邏輯 <=16/14nm、DRAM <=18nm、NAND >=128 層）出口光學與電子束晶圓量測/製程缺陷檢測機台與現場工程支援。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_AXCELIS",
+    "rule_name": "US BIS Oct 2022 SME & Advanced Fab Rule (87 FR 62186)",
+    "threshold_description": "高能與大電流離子植入機出口至中國大陸特定先進邏輯 (<=16/14nm)、DRAM (<=18nm) 及 128 層以上 NAND 設施須經美國商務部 BIS 許可審查 (EAR 15 CFR 744.23)。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_SYNOPSYS",
+    "rule_name": "US BIS GAAFET ECAD & Oct 2022 Advanced IC Rule (87 FR 49981 / 87 FR 62186)",
+    "threshold_description": "管制專為開發全環繞閘極 (GAAFET) 架構設計之 ECAD/EDA 軟體 (ECCN 3D001/3E001，2022 年 8 月 87 FR 49981 納管) 及 2022 年 10 月規則對中國大陸實體清單/<=16/14nm 先進邏輯設施之軟體授權與更新。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_CADENCE",
+    "rule_name": "US BIS GAAFET ECAD & Oct 2022 Advanced IC Rule (87 FR 49981 / 87 FR 62186)",
+    "threshold_description": "限制 GAAFET 先進電晶體結構 ECAD/EDA 設計驗證軟體 (ECCN 3D001/3E001，87 FR 49981) 及 2022 年 10 月規則對中國大陸先進節點與實體清單客戶之授權與技術支援。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_NVIDIA",
+    "rule_name": "US BIS Oct 2022 Advanced Computing Rule (87 FR 62186)",
+    "threshold_description": "新增 ECCN 3A090/4A090 管制門檻（雙向傳輸頻寬 >=600 GB/s 且符合算力門檻），禁止 A100/H100 等高階 AI 加速器無證出口至中國大陸與澳門。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_AMD",
+    "rule_name": "US BIS Oct 2022 Advanced Computing Rule (87 FR 62186)",
+    "threshold_description": "ECCN 3A090 算力與互連頻寬門檻限制 Instinct MI250/MI300 系列資料中心 AI 加速器出口至中國大陸與澳門。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_SMIC",
+    "rule_name": "US BIS Entity List & Oct 2022 Advanced Logic Controls (87 FR 62186)",
+    "threshold_description": "中芯國際名列美國商務部實體清單 (Entity List)，對生產 <=16/14nm 非平面邏輯晶片（含先前 <=10nm 條款）所需美國原產及外國直接產品採取推定拒絕 (Presumption of Denial)。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_YMTC",
+    "rule_name": "US BIS Oct 2022 NAND >=128L Rule & Entity List (87 FR 62186 / 87 FR 77505)",
+    "threshold_description": "長江存儲受 2022 年 10 月 >=128 層 3D NAND 設備終端用途管制約束，並於 2022 年 12 月 16 日生效列入 BIS 實體清單（87 FR 77505，12 月 15 日公告），嚴格封鎖美國設備與技術支援。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_CXMT",
+    "rule_name": "US BIS Oct 2022 DRAM <=18nm End-Use Controls (87 FR 62186)",
+    "threshold_description": "中國大陸生產 <=18nm 半間距 DRAM 之晶圓廠受 EAR 15 CFR 744.23 終端用途許可管制，限制取得美系先進蝕刻、沉積與量測設備。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_HUAWEI_HISILICON",
+    "rule_name": "US BIS Entity List Footnote 1 FDPR (15 CFR 734.9(e))",
+    "threshold_description": "海思半導體適用實體清單註腳 1 外國直接產品規則 (FDPR)，禁止任何使用美系 EDA 軟體或製造設備生產之外國晶片未經許可供應華為/海思，並於 2022 年 10 月新規進一步強化。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_HUAWEI_ICT",
+    "rule_name": "US BIS Entity List Footnote 1 FDPR (15 CFR 734.9(e))",
+    "threshold_description": "華為技術名列 BIS 實體清單並適用註腳 1 FDPR，嚴格限制先進邏輯代工、EDA 軟體、高階 AI 算力與先進製造設備取得。",
+    "effective_date": "2022-10-07"
+  },
+  {
+    "regulating_country": "JP",
+    "target_country": "CN",
+    "node_id": "COMP_TOKYO_ELECTRON",
+    "rule_name": "Japan METI 23 SME Export Control Items (FEFTA 2023)",
+    "threshold_description": "日本經濟產業省 (METI) 修訂《外匯及外國貿易法》出口貿易管理令，將 EUV/ArFi 塗布顯影機 (Track)、先進蝕刻、薄膜沉積與清洗機等 23 項半導體設備納入對非白名單國（含中國）個別許可審查。",
+    "effective_date": "2023-07-23"
+  },
+  {
+    "regulating_country": "JP",
+    "target_country": "CN",
+    "node_id": "COMP_SCREEN",
+    "rule_name": "Japan METI 23 SME Export Control Items (FEFTA 2023)",
+    "threshold_description": "日本 METI 23 項半導體設備出口管制清單涵蓋 3 類先進單晶圓清洗與表面處理設備，對中國大陸出口須申請個別許可證。",
+    "effective_date": "2023-07-23"
+  },
+  {
+    "regulating_country": "JP",
+    "target_country": "CN",
+    "node_id": "COMP_NIKON",
+    "rule_name": "Japan METI 23 SME Export Control Items (FEFTA 2023)",
+    "threshold_description": "日本 METI 23 項管制清單將先進 ArF 浸潤式微影設備（<=193nm 光源與高解析度規格）納入個別出口許可審查。",
+    "effective_date": "2023-07-23"
+  },
+  {
+    "regulating_country": "JP",
+    "target_country": "CN",
+    "node_id": "COMP_LASERTEC",
+    "rule_name": "Japan METI 23 SME Export Control Items (FEFTA 2023)",
+    "threshold_description": "日本 METI 23 項管制清單將 EUV 空白光罩與圖案化 EUV 光罩內部缺陷檢測機台（ACTIS/MATRICS 系列）納入個別出口許可管制。",
+    "effective_date": "2023-07-23"
+  },
+  {
+    "regulating_country": "JP",
+    "target_country": "CN",
+    "node_id": "COMP_DISCO",
+    "rule_name": "Japan METI 23 SME Export Control Items (FEFTA 2023)",
+    "threshold_description": "日本 FEFTA/METI 先進半導體製造與封裝製程設備出口審查機制涵蓋先進晶圓減薄、雷射切割及高階封裝加工設備之出口合規審查。",
+    "effective_date": "2023-07-23"
+  },
+  {
+    "regulating_country": "JP",
+    "target_country": "CN",
+    "node_id": "COMP_ADVANTEST",
+    "rule_name": "Japan METI 23 SME Export Control Items (FEFTA 2023)",
+    "threshold_description": "日本 FEFTA/METI 先進半導體設備與檢測出口管制體系對出口至受管制先進製程設施之高階 SoC/HBM 晶圓級檢測與測試機台實施許可審查。",
+    "effective_date": "2023-07-23"
+  },
+  {
+    "regulating_country": "JP",
+    "target_country": "CN",
+    "node_id": "COMP_HOYA",
+    "rule_name": "Japan METI 23 SME Export Control Items (FEFTA 2023)",
+    "threshold_description": "日本 METI 2023 年先進半導體出口管制涵蓋 EUV 光罩基板 (EUV Mask Blanks) 與極紫外光罩檢測相關關鍵製程項目之個別出口審查。",
+    "effective_date": "2023-07-23"
+  },
+  {
+    "regulating_country": "NL",
+    "target_country": "CN",
+    "node_id": "COMP_ASML",
+    "rule_name": "Netherlands Advanced SME Licensing Order (Stcrt. 2023, 18212)",
+    "threshold_description": "荷蘭政府於 2023 年 6 月 30 日頒布《先進半導體製造設備部長級條例》（Stcrt. 2023, 18212，2023 年 9 月 1 日生效），除既有 EUV 全面禁運外，正式將 TWINSCAN NXT:2000i 及更先進浸潤式 DUV 微影設備納入國家出口許可管制。",
+    "effective_date": "2023-09-01"
+  },
+  {
+    "regulating_country": "NL",
+    "target_country": "CN",
+    "node_id": "COMP_ASMI",
+    "rule_name": "Netherlands Advanced SME Licensing Order (Stcrt. 2023, 18212)",
+    "threshold_description": "荷蘭《先進半導體製造設備部長級條例》（Stcrt. 2023, 18212，2023 年 9 月 1 日生效）要求特定先進原子層沉積 (ALD) 與磊晶沉積 (Epitaxy) 設備出口至歐盟以外非豁免地區（含中國）須取得荷蘭國家出口許可。",
+    "effective_date": "2023-09-01"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_NVIDIA",
+    "rule_name": "US BIS Oct 2023 Updated Advanced Computing Rule (88 FR 73458)",
+    "threshold_description": "改以總運算效能 (TPP >=4800 或 TPP >=1600 搭配高運算密度 PD) 取代純頻寬門檻，正式封鎖降規版 A800/H800/L40S，並將許可管制擴及 Country Group D:1/D:4/D:5 防堵轉運。",
+    "effective_date": "2023-10-17"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_AMD",
+    "rule_name": "US BIS Oct 2023 Updated Advanced Computing Rule (88 FR 73458)",
+    "threshold_description": "ECCN 3A090.a/.b 新增 TPP 與運算密度 (Performance Density) 門檻並擴及 Country Group D:5 國家，全面管制 Instinct MI300/MI325 高階 AI 加速器對中出口。",
+    "effective_date": "2023-10-17"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_ASML",
+    "rule_name": "US BIS Oct 2023 Updated SME & 0% De Minimis Rule (88 FR 73424)",
+    "threshold_description": "美國商務部 BIS 針對特定先進浸潤式 DUV 微影設備（如 TWINSCAN NXT:1980Di）套用 0% 美國成分最低門檻 (De Minimis)，限制無證出口至受管制中國大陸先進晶圓廠。",
+    "effective_date": "2023-10-17"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_APPLIED_MATERIALS",
+    "rule_name": "US BIS Oct 2023 Updated SME Controls (88 FR 73424)",
+    "threshold_description": "擴大 ECCN 3B001/3B002 先進沉積、蝕刻與離子佈植等 SME 技術規格管制，並將管控目的地擴展至 Country Group D:5（含中國大陸與澳門）。",
+    "effective_date": "2023-10-17"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_LAM_RESEARCH",
+    "rule_name": "US BIS Oct 2023 Updated SME Controls (88 FR 73424)",
+    "threshold_description": "收緊極低溫/原子層蝕刻與選擇性沉積設備技術門檻 (ECCN 3B001)，並將出口許可範圍擴展至全體 Country Group D:5 及澳門。",
+    "effective_date": "2023-10-17"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_KLA",
+    "rule_name": "US BIS Oct 2023 Updated SME Controls (88 FR 73424)",
+    "threshold_description": "強化圖案化晶圓缺陷檢測與先進微影量測機台 (ECCN 3B001/3B002) 出口管制並擴及 Country Group D:5 防堵規避。",
+    "effective_date": "2023-10-17"
+  },
+  {
+    "regulating_country": "NL",
+    "target_country": "CN",
+    "node_id": "COMP_ASML",
+    "rule_name": "Netherlands Expanded DUV Licensing Order (Stcrt. 2024, 29008)",
+    "threshold_description": "荷蘭政府修訂國家出口管制條例（Stcrt. 2024, 29008，2024 年 9 月 6 日公告、9 月 7 日生效），將 TWINSCAN NXT:1970i 與 NXT:1980i 浸潤式 DUV 系統及相關備品維運納入荷蘭本國出口許可管轄。",
+    "effective_date": "2024-09-06"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_SK_HYNIX",
+    "rule_name": "US BIS Dec 2024 HBM Control & FDPR (89 FR 96790)",
+    "threshold_description": "新增 ECCN 3A090.c 與 HBM 外國直接產品規則 (HBM FDPR)，管制記憶體頻寬密度 > 2 GB/s/mm² 之高頻寬記憶體（涵蓋 HBM2/HBM2E/HBM3/HBM3E）對中國大陸出口與再出口。",
+    "effective_date": "2024-12-02"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_SAMSUNG_MEMORY",
+    "rule_name": "US BIS Dec 2024 HBM Control & FDPR (89 FR 96790)",
+    "threshold_description": "依 ECCN 3A090.c 與 HBM FDPR，限制頻寬密度 > 2 GB/s/mm² 之 HBM2 及以上高頻寬記憶體堆疊對中國大陸實體出口與再出口。",
+    "effective_date": "2024-12-02"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_MICRON",
+    "rule_name": "US BIS Dec 2024 HBM Control Package (89 FR 96790)",
+    "threshold_description": "依 ECCN 3A090.c 規定，記憶體頻寬密度超過 2 GB/s/mm² 之 HBM 產品出口至中國大陸與澳門須取得 BIS 出口許可。",
+    "effective_date": "2024-12-02"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_NAURA",
+    "rule_name": "US BIS Dec 2024 140-Entity List & SME FDPR (89 FR 96830)",
+    "threshold_description": "北方華創與其他 139 家中國半導體設備/晶圓廠實體於 2024 年 12 月 2 日列入 BIS 實體清單並適用註腳 5 SME FDPR，嚴格限制美系與含美技術外國零組件供應。",
+    "effective_date": "2024-12-02"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_SMIC",
+    "rule_name": "US BIS Dec 2024 24-Item SME & Software Package (89 FR 96790)",
+    "threshold_description": "新增 24 類半導體製造設備（蝕刻、沉積、退火、量測與先進封裝設備）與 3 類先進製程 TCAD/EDA 軟體工具管制，並新增 SME FDPR 強化對中國先進晶圓製造之出口封鎖。",
+    "effective_date": "2024-12-02"
+  },
+  {
+    "regulating_country": "US",
+    "target_country": "CN",
+    "node_id": "COMP_TERADYNE",
+    "rule_name": "US BIS Dec 2024 SME & Advanced Test Package (89 FR 96790)",
+    "threshold_description": "強化高階半導體測試與檢測設備及關鍵元件出口至 BIS 實體清單（含 140 家新增實體與註腳 5 設施）之許可審查規範。",
+    "effective_date": "2024-12-02"
+  }
+]

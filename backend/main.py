@@ -15,9 +15,16 @@ from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from app.core.simulation import calculate_systemic_risk_index, simulate_supply_shock
+from app.core.simulation import (
+    calculate_systemic_risk_index,
+    get_simulation_presets,
+    load_geopolitical_restrictions,
+    simulate_demand_shock,
+    simulate_multi_shock,
+    simulate_supply_shock,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +91,7 @@ _CATALOG_FINGERPRINT_QUERIES: Tuple[Tuple[str, str], ...] = (
     ("company_financial_history", "SELECT * FROM company_financial_history ORDER BY history_id ASC"),
     ("nodes", "SELECT * FROM nodes ORDER BY node_id ASC"),
     ("edges", "SELECT * FROM edges ORDER BY edge_id ASC"),
+    ("geopolitical_restrictions", "SELECT * FROM geopolitical_restrictions ORDER BY restriction_id ASC"),
 )
 
 
@@ -712,6 +720,154 @@ def run_shock_simulation(req: ShockRequest):
     except Exception:
         logger.exception("Shock simulation failed for trigger_node=%s", req.node_id)
         raise HTTPException(status_code=500, detail="衝擊模擬運算發生內部錯誤，請稍後再試")
+
+
+def _query_restrictions_payload(
+    node_id: Optional[str],
+    regulating_country: Optional[str],
+    target_country: Optional[str],
+) -> Dict[str, Any]:
+    rows = load_geopolitical_restrictions(
+        db_path=DB_PATH,
+        node_id=node_id,
+        regulating_country=regulating_country,
+        target_country=target_country,
+    )
+    reg_countries = sorted({r["regulating_country"] for r in rows if r.get("regulating_country")})
+    tgt_countries = sorted({r["target_country"] for r in rows if r.get("target_country")})
+    return {
+        "data": rows,
+        "summary": {
+            "total_restrictions": len(rows),
+            "regulating_countries": reg_countries,
+            "target_countries": tgt_countries,
+        },
+    }
+
+
+@app.get("/api/v1/restrictions")
+def get_geopolitical_restrictions(
+    request: Request,
+    node_id: Optional[str] = Query(None, description="依企業節點 ID 篩選 (e.g. COMP_ASML)"),
+    regulating_country: Optional[str] = Query(None, description="依管制發起國篩選 (e.g. US, NL, JP)"),
+    target_country: Optional[str] = Query(None, description="依受管制目標國篩選 (e.g. CN)"),
+):
+    """取得可溯源之真實地緣政治出口管制法規清單 (支援快取與 ETag/304)"""
+    norm_reg = regulating_country.strip().upper() if regulating_country else None
+    norm_tgt = target_country.strip().upper() if target_country else None
+    norm_nid = node_id.strip() if node_id else None
+    return _cached_json_response(
+        request=request,
+        namespace="restrictions",
+        params_key=(norm_nid, norm_reg, norm_tgt),
+        producer=lambda: _query_restrictions_payload(norm_nid, norm_reg, norm_tgt),
+        cache_control="public, max-age=60, must-revalidate",
+    )
+
+
+@app.get("/api/v1/simulate/presets")
+def get_presets(request: Request):
+    """取得 4 大地緣反事實 / 多點切邊與 2 大反向需求砍單預設情境劇本 (動態對應資料庫實體節點與邊)"""
+    return _cached_json_response(
+        request=request,
+        namespace="simulate_presets",
+        params_key=(),
+        producer=lambda: {"status": "success", "data": get_simulation_presets(db_path=DB_PATH)},
+        cache_control="public, max-age=60, must-revalidate",
+    )
+
+
+class MultiShockTriggerItem(BaseModel):
+    node_id: str = Field(..., min_length=1, description="外生衝擊源節點 ID")
+    shock_magnitude_pct: float = Field(..., ge=1.0, le=100.0, description="產能中斷百分比 (1.0 ~ 100.0)")
+
+
+class BlockedEdgeItem(BaseModel):
+    source_node_id: str = Field(..., min_length=1, description="遭切斷出口邊之供應商節點 ID")
+    target_node_id: str = Field(..., min_length=1, description="遭切斷進口邊之受限買方節點 ID")
+    block_pct: float = Field(100.0, ge=1.0, le=100.0, description="出口管制切斷比例 (1.0 ~ 100.0)")
+
+
+class MultiShockRequest(BaseModel):
+    triggers: List[MultiShockTriggerItem] = Field(default_factory=list, max_length=101)
+    blocked_edges: List[BlockedEdgeItem] = Field(default_factory=list, max_length=400)
+    duration_days: int = Field(90, ge=1, le=365, description="衝擊/禁運持續天數 T_shock")
+    max_depth: int = Field(5, ge=1, le=10, description="最大傳導階數")
+    margin_basis: Literal["ttm", "through_the_cycle"] = Field("ttm", description="利潤率評估口徑")
+    correlation_mode: Literal["common_factor", "independent"] = Field(
+        "common_factor",
+        description="跨次產業關聯模式：'common_factor' (共因子瓶頸 max_g) 或 'independent' (獨立多災聯集 1-prod)",
+    )
+    scenario_label: Optional[str] = Field(None, max_length=120, description="情境標籤")
+
+    @model_validator(mode="after")
+    def check_non_empty_shock_inputs(self) -> "MultiShockRequest":
+        if not self.triggers and not self.blocked_edges:
+            raise ValueError("triggers 與 blocked_edges 不可同時為空，須至少指定一項衝擊條件")
+        return self
+
+
+@app.post("/api/v1/simulate/multi-shock")
+def run_multi_shock_simulation(req: MultiShockRequest):
+    """
+    執行多點同時衝擊與雙邊出口管制切邊反事實模擬 (Within-Subsector Additive + Bilateral Edge-Blocking + Exporter Foregone Sales)
+    """
+    try:
+        result = simulate_multi_shock(
+            triggers=[t.model_dump() for t in req.triggers],
+            blocked_edges=[b.model_dump() for b in req.blocked_edges],
+            duration_days=req.duration_days,
+            max_depth=req.max_depth,
+            margin_basis=req.margin_basis,
+            correlation_mode=req.correlation_mode,
+            scenario_label=req.scenario_label,
+            db_path=DB_PATH,
+        )
+        return {"status": "success", "data": result}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception:
+        logger.exception("Multi-shock simulation failed (scenario_label=%s)", req.scenario_label)
+        raise HTTPException(status_code=500, detail="多點與切邊衝擊模擬發生內部錯誤，請稍後再試")
+
+
+class DemandTriggerItem(BaseModel):
+    node_id: str = Field(..., min_length=1, description="需求砍單發起買方節點 ID")
+    contraction_pct: float = Field(..., ge=1.0, le=100.0, description="終端需求或 CapEx 下修幅度 (1.0 ~ 100.0)")
+
+
+class DemandShockRequest(BaseModel):
+    demand_triggers: List[DemandTriggerItem] = Field(..., min_length=1, max_length=101)
+    duration_days: int = Field(90, ge=1, le=365, description="砍單持續天數")
+    max_depth: int = Field(5, ge=1, le=10, description="最大逆向傳導階數")
+    margin_basis: Literal["ttm", "through_the_cycle"] = Field("ttm", description="利潤率評估口徑")
+    bullwhip_lambda: float = Field(0.35, ge=0.0, le=0.5, description="Lee et al. (1997) 去庫存放大係數 (0.0 ~ 0.5)")
+    capex_accelerator: float = Field(1.5, ge=1.0, le=1.8, description="Clark 資本設備加速因子 (1.0 ~ 1.8，含 25% 維運下限)")
+    scenario_label: Optional[str] = Field(None, max_length=120, description="情境標籤")
+
+
+@app.post("/api/v1/simulate/demand-shock")
+def run_demand_shock_simulation(req: DemandShockRequest):
+    """
+    執行反向 Leontief 需求砍單與長鞭效應雙軌並列模擬 (Side-by-Side Linear Pull vs. Bullwhip Pull)
+    """
+    try:
+        result = simulate_demand_shock(
+            demand_triggers=[t.model_dump() for t in req.demand_triggers],
+            duration_days=req.duration_days,
+            max_depth=req.max_depth,
+            margin_basis=req.margin_basis,
+            bullwhip_lambda=req.bullwhip_lambda,
+            capex_accelerator=req.capex_accelerator,
+            scenario_label=req.scenario_label,
+            db_path=DB_PATH,
+        )
+        return {"status": "success", "data": result}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception:
+        logger.exception("Demand-shock simulation failed (scenario_label=%s)", req.scenario_label)
+        raise HTTPException(status_code=500, detail="反向需求砍單模擬發生內部錯誤，請稍後再試")
 
 
 @app.get("/api/v1/simulate/systemic-risk")

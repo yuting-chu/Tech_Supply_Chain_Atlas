@@ -55,7 +55,7 @@ body {
 }
 
 [data-hover-active="true"]
-  .atlas-edge-group:not([data-hover-edge="related"]):not([data-shock-edge="true"]) {
+  .atlas-edge-group:not([data-hover-edge="related"]):not([data-shock-edge="true"]):not([data-blocked-edge="true"]):not([data-demand-edge="true"]) {
   opacity: 0.035 !important;
 }
 
