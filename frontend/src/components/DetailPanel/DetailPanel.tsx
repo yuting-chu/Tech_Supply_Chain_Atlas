@@ -3,7 +3,9 @@ import {
   AtlasNode,
   AtlasEdge,
   CanvasShockOverlay,
+  InvestorFilter,
   Layer,
+  LayoutOrder,
   Subsector,
   RelationType,
   FlowChannel,
@@ -13,6 +15,7 @@ import {
 import { LAYER_CAREER_PROFILES, MajorCategory, MAJOR_CATEGORIES } from '../../data/careerData';
 import { resolveNodeFinancialProfile } from '../../data/investorData';
 import { formatNodeNames, getHHIBadgeStyle } from '../../utils/formatters';
+import { buildShareableUrl, copyTextToClipboard } from '../../utils/urlState';
 import {
   X,
   AlertTriangle,
@@ -33,6 +36,7 @@ import {
   Scissors,
   ArrowDownLeft,
   Scale,
+  Share2,
 } from 'lucide-react';
 
 interface DetailPanelProps {
@@ -49,6 +53,8 @@ interface DetailPanelProps {
   isCareerMode?: boolean;
   selectedMajor?: MajorCategory | 'ALL';
   isInvestorMode?: boolean;
+  investorFilter?: InvestorFilter;
+  layoutOrder?: LayoutOrder;
 }
 
 const FLOW_RELATIONS: readonly RelationType[] = ['SUPPLIES_TO', 'LICENSES_TO', 'CO_DEVELOPS'];
@@ -300,7 +306,11 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   isCareerMode = false,
   selectedMajor = 'ALL',
   isInvestorMode = false,
+  investorFilter = 'ALL',
+  layoutOrder = 'INDUSTRY',
 }) => {
+  const [copiedLink, setCopiedLink] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyTimerRef = useRef<number | null>(null);
   const [historyRows, setHistoryRows] = useState<FinancialHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -312,9 +322,20 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const [restrictionsLoading, setRestrictionsLoading] = useState<boolean>(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // 切換企業節點時重置側邊面板捲軸至頂端
+  // 切換企業節點時重置側邊面板捲軸與複製狀態
   useEffect(() => {
     scrollContainerRef.current?.scrollTo({ top: 0 });
+    setCopiedLink('idle');
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
   }, [node?.id]);
 
   // Memoize 節點查詢字典與上下游直接關聯，避免父層重繪時反覆遍歷 359 條邊
@@ -643,17 +664,64 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           </div>
         )}
 
-        {/* 觸發衝擊按鈕 */}
-        {onTriggerShock && (
+        {/* 觸發衝擊與分享連結按鈕 */}
+        <div className="flex items-center gap-2">
+          {onTriggerShock && (
+            <button
+              type="button"
+              onClick={() => onTriggerShock(node.id)}
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 rounded-lg text-rose-300 font-semibold text-xs transition-all shadow-sm"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              模擬斷鏈衝擊
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => onTriggerShock(node.id)}
-            className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 rounded-lg text-rose-300 font-semibold text-xs transition-all shadow-sm"
+            data-testid="detail-copy-link-btn"
+            onClick={async () => {
+              const base =
+                typeof window !== 'undefined'
+                  ? `${window.location.origin}${window.location.pathname}`
+                  : '/';
+              const url = buildShareableUrl(base, {
+                mode: isInvestorMode ? 'investor' : isCareerMode ? 'career' : undefined,
+                node: node.id,
+                filter: isInvestorMode && investorFilter !== 'ALL' ? investorFilter : undefined,
+                major: isCareerMode && selectedMajor !== 'ALL' ? selectedMajor : undefined,
+                layout: layoutOrder === 'TOPOLOGY' ? 'TOPOLOGY' : undefined,
+              });
+              const ok = await copyTextToClipboard(url);
+              setCopiedLink(ok ? 'copied' : 'failed');
+              if (copyTimerRef.current !== null) {
+                window.clearTimeout(copyTimerRef.current);
+              }
+              copyTimerRef.current = window.setTimeout(() => {
+                setCopiedLink('idle');
+                copyTimerRef.current = null;
+              }, 2200);
+            }}
+            className="flex items-center justify-center gap-1.5 py-2 px-2.5 bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-200 font-semibold text-xs transition-all shrink-0"
+            title="複製此企業節點之深層分享連結"
           >
-            <Zap className="w-3.5 h-3.5" />
-            以此節點模擬斷鏈衝擊 (Simulate Shock)
+            {copiedLink === 'copied' ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-emerald-300">已複製</span>
+              </>
+            ) : copiedLink === 'failed' ? (
+              <>
+                <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                <span className="text-amber-300">複製失敗</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5 text-sky-400" />
+                複製分享連結
+              </>
+            )}
           </button>
-        )}
+        </div>
 
         {/* 計量與財務關鍵指標卡片 */}
         <div className="grid grid-cols-2 gap-2">

@@ -7,19 +7,25 @@ from collections import OrderedDict
 import hashlib
 import json
 import logging
+import math
 import os
 import sqlite3
 import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Path as FastAPIPath, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 
 from app.core.simulation import (
+    analyze_portfolio_xray,
     calculate_systemic_risk_index,
+    delete_simulation_history,
+    get_portfolio_presets,
+    get_simulation_history_detail,
     get_simulation_presets,
+    list_simulation_history,
     load_geopolitical_restrictions,
     simulate_demand_shock,
     simulate_multi_shock,
@@ -68,7 +74,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=ALLOW_CREDENTIALS,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["ETag"],
 )
@@ -909,6 +915,143 @@ def get_systemic_risk_rankings(
             margin_basis,
         )
         raise HTTPException(status_code=500, detail="系統性風險評估發生內部錯誤，請稍後再試")
+
+
+# ==============================================================================
+# Phase 3B Module 3: Portfolio Indirect Single-Source Exposure X-Ray Endpoints
+# ==============================================================================
+
+
+@app.get("/api/v1/portfolio/presets")
+def get_portfolio_preset_templates(request: Request):
+    """取得 3 組內建代表性投資組合預設範本 (支援快取與 ETag/304)"""
+    return _cached_json_response(
+        request=request,
+        namespace="portfolio_presets",
+        params_key=(),
+        producer=lambda: {"status": "success", "data": get_portfolio_presets(db_path=DB_PATH)},
+        cache_control="public, max-age=60, must-revalidate",
+    )
+
+
+class PortfolioHoldingItem(BaseModel):
+    node_id: str = Field(..., min_length=1, description="持股企業節點 ID (e.g. 'COMP_NVIDIA')")
+    weight_pct: float = Field(..., gt=0.0, le=1e12, description="持股權重 (> 0，自動正規化)")
+
+    @model_validator(mode="after")
+    def validate_holding_item(self) -> "PortfolioHoldingItem":
+        self.node_id = self.node_id.strip()
+        if not self.node_id:
+            raise ValueError("node_id 不可為空白")
+        if not math.isfinite(self.weight_pct):
+            raise ValueError("weight_pct 必須為有限正數")
+        return self
+
+
+class PortfolioXRayRequest(BaseModel):
+    holdings: List[PortfolioHoldingItem] = Field(..., min_length=1, max_length=101)
+    shock_magnitude_pct: float = Field(50.0, gt=0.0, le=100.0, description="基準斷鏈衝擊幅度 (0, 100]")
+    duration_days: int = Field(90, ge=1, le=365, description="斷鏈持續天數 T_shock")
+    max_depth: int = Field(5, ge=1, le=10, description="最大傳導階數")
+    margin_basis: Literal["ttm", "through_the_cycle"] = Field("ttm", description="利潤率口徑")
+
+    @model_validator(mode="after")
+    def validate_unique_holdings(self) -> "PortfolioXRayRequest":
+        if not math.isfinite(self.shock_magnitude_pct):
+            raise ValueError("shock_magnitude_pct 必須為有限數值")
+        seen = set()
+        duplicates = []
+        for item in self.holdings:
+            if item.node_id in seen:
+                duplicates.append(item.node_id)
+            seen.add(item.node_id)
+        if duplicates:
+            raise ValueError(f"持股清單包含重複節點: {', '.join(sorted(set(duplicates)))}")
+        return self
+
+
+@app.post("/api/v1/portfolio/xray")
+def run_portfolio_xray(req: PortfolioXRayRequest):
+    """
+    執行投資組合間接單一瓶頸曝險 X 光掃描：
+    複用共單調 Ghosh 引擎掃描全網 101 個候選瓶頸與 11 國穿透風險，輸出隱藏間接瓶頸與帳面/穿透國別對比。
+    """
+    try:
+        result = analyze_portfolio_xray(
+            holdings=[h.model_dump() for h in req.holdings],
+            shock_magnitude_pct=req.shock_magnitude_pct,
+            duration_days=req.duration_days,
+            max_depth=req.max_depth,
+            margin_basis=req.margin_basis,
+            db_path=DB_PATH,
+        )
+        return {"status": "success", "data": result}
+    except ValueError as e:
+        msg = str(e)
+        status_code = 404 if "不存在" in msg else 422
+        raise HTTPException(status_code=status_code, detail=msg)
+    except Exception:
+        logger.exception("Portfolio X-Ray analysis failed (holdings_count=%d)", len(req.holdings))
+        raise HTTPException(status_code=500, detail="投資組合 X 光掃描發生內部錯誤，請稍後再試")
+
+
+# ==============================================================================
+# Phase 3B Module 4: Simulation History API (shock_simulation_logs)
+# ==============================================================================
+
+
+@app.get("/api/v1/simulate/history")
+def get_simulation_history_list(
+    limit: int = Query(25, ge=1, le=100, description="回傳最近筆數 (1~100)"),
+    scenario_type: Optional[
+        Literal["SINGLE_SUPPLY", "MULTI_SUPPLY", "EDGE_BLOCK", "DEMAND_PULL"]
+    ] = Query(None, description="依模擬情境類型篩選"),
+    margin_basis: Optional[Literal["ttm", "through_the_cycle"]] = Query(
+        None, description="依利潤率口徑篩選"
+    ),
+):
+    """取得最近持久化之斷鏈/地緣/需求模擬歷史紀錄清單（最新優先）"""
+    try:
+        payload = list_simulation_history(
+            limit=limit,
+            scenario_type=scenario_type,
+            margin_basis=margin_basis,
+            db_path=DB_PATH,
+        )
+        return {"status": "success", **payload}
+    except Exception:
+        logger.exception("Failed to list simulation history")
+        raise HTTPException(status_code=500, detail="讀取模擬歷史紀錄失敗，請稍後再試")
+
+
+@app.get("/api/v1/simulate/history/{simulation_id}")
+def get_simulation_history_item(
+    simulation_id: int = FastAPIPath(..., ge=1, description="模擬紀錄 ID"),
+):
+    """取得單筆持久化模擬紀錄之完整結構化明細（支援畫布重播與情境 A/B 對照）"""
+    try:
+        detail = get_simulation_history_detail(simulation_id=simulation_id, db_path=DB_PATH)
+    except Exception:
+        logger.exception("Failed to fetch simulation history detail (id=%s)", simulation_id)
+        raise HTTPException(status_code=500, detail="讀取模擬紀錄明細失敗，請稍後再試")
+    if detail is None:
+        raise HTTPException(status_code=404, detail=f"模擬歷史紀錄不存在: {simulation_id}")
+    return {"status": "success", "data": detail}
+
+
+@app.delete("/api/v1/simulate/history/{simulation_id}")
+def delete_simulation_history_item(
+    simulation_id: int = FastAPIPath(..., ge=1, description="欲刪除之模擬紀錄 ID"),
+):
+    """刪除指定 simulation_id 之模擬歷史紀錄"""
+    try:
+        deleted = delete_simulation_history(simulation_id=simulation_id, db_path=DB_PATH)
+    except Exception:
+        logger.exception("Failed to delete simulation history item (id=%s)", simulation_id)
+        raise HTTPException(status_code=500, detail="刪除模擬歷史紀錄失敗，請稍後再試")
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"模擬歷史紀錄不存在: {simulation_id}")
+    return {"status": "success", "deleted_simulation_id": simulation_id}
 
 
 if __name__ == "__main__":

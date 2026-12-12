@@ -26,6 +26,8 @@
 - **地緣反事實 / 多點共震與雙邊切邊 (`POST /api/v1/simulate/multi-shock`)**：支援同 MECE 次產業多供應商加總衝擊（捕捉備援同時喪失）、`common_factor` ($\max_g$) 與 `independent` ($1-\prod_g$) 跨次產業切換、以及雙邊出口管制切邊（切斷 `u → v` 絕不減損供應商對非受限客戶之產能，同步輸出買方斷料 VAaR 與出口商直接損失 `exporter_losses`）；內建台海危機（24 家）、日本 L1 材料與載板禁運（9 家）、美荷日對中 BIS 聯合切邊（18 條邊）與韓系記憶體雙巨頭 4 大預設劇本。
 - **反向 Leontief 需求砍單與長鞭並列模擬 (`POST /api/v1/simulate/demand-shock`)**：沿反向邊以守恆營收佔比 $r_{uv}$ ($\sum_v r_{uv} \le 1$) 同步計算**純線性 Leontief 拉動** ($0 \le q_{\text{lin}} \le \max d_0$) 與**長鞭效應**（Lee et al. 1997 去庫存乘數 + 含 25% 既裝維運下限之 Clark CapEx 加速因子），內建四大雲端巨頭 AI CapEx 下修 (-25%) 與蘋果砍單 (-20%) 兩大劇本，並附產能轉單外部性警示。
 - **Own vs. Spillover VAaR / OPaR / Revenue at Risk**：拆解衝擊源自身損失與下游外溢損失，支援 **TTM (最新四季)** 與 **Through-the-Cycle (3Y–4Y 跨景氣均值)** 雙口徑即時切換。
+- **投資組合間接曝險 X 光掃描 (`POST /api/v1/portfolio/xray` & `GET /api/v1/portfolio/presets`)**：完全複用共單調 Ghosh 引擎與預載稀疏傳導上下文，自動正規化持股權重（計算投組 HHI）並遍歷全網 101 個候選瓶頸與 11 國共同因子衝擊，嚴格區分「未直接持有之隱藏間接瓶頸 (`hidden_chokepoints`)」與「帳面國別權重 (Surface) vs. 計量穿透國別風險 (Look-Through)」，內建美股 AI 核心三巨頭、費城半導體精選與台灣半導體供應鏈核心 3 組範本。
+- **持久化模擬歷史稽核與重播 API (`GET / DELETE /api/v1/simulate/history`)**：所有單點、多點、切邊與反向需求模擬自動將結構化 `result_breakdown`（含 `request_params`、總計指標與逐節點明細）寫入 `shock_simulation_logs`，支援最新優先查詢、類型/口徑篩選、一鍵畫布重播與歷史清理。
 
 ### 3. React Flow v12 互動全景畫布與多視角分析工具
 - **雙向 Sugiyama 重心自動排版 + 拓撲序切換**：執行 3 趟雙向（L→R + R→L）跨欄重心掃描，支援一鍵切換 **產業分類序 (`L1→L8`)** 與 **物理供給拓撲序 (`L1→L2→L3→L5→L4→L6→L7→L8`)**，使台積電→IC 設計商之實體晶圓流向順向右行。
@@ -35,7 +37,7 @@
   - **求職導航**：跨理工與經濟/商管/外語/法律 8 大學門之企業招募對照與職缺技能樹。
   - **投資人透視**：精準分離 **毛利 ≥ 50%**、**單一客戶 ≥ 20%**、**實體清單 (Entity List)**、**出口管制 (Export Controlled)** 與 **CHIPS 法案受惠**五大獨立濾鏡。
   - **節點深度洞察面板 (`DetailPanel`)**：整合 3Y–4Y 年度財報 SVG 折線柱狀趨勢圖與明細表、次產業 HHI 與同業營益率溢價、`IDM` 徽章、資料新鮮度時間戳、真實出口管制法規引用 (`GET /api/v1/restrictions`)，以及完整解鎖 373 條邊之 `qualitative_notes` 與 `flow_channel` 標籤。
-  - **三頁籤計量模擬工作室 (`ShockModal`) 與畫布視覺模式**：整合「單點供給斷鏈」、「地緣反事實 / 多點切邊」（紫虛線切邊與出口商營收受損表）與「反向需求砍單 · Leontief 長鞭」（冷靛紫逆向波與線性 vs 長鞭並列對照表），並支援 `LayerNav` 可收合與全視窗 `Ctrl+K` 搜尋。
+  - **四頁籤計量模擬工作室 (`ShockModal`)、情境 A/B 對照與投組 X 光 (`PortfolioXRayDrawer`)**：整合「單點供給斷鏈」、「地緣反事實 / 多點切邊」（紫虛線切邊與出口商營收受損表）、「反向需求砍單 · Leontief 長鞭」（冷靛紫逆向波與線性 vs 長鞭並列對照表），以及第 4 頁籤「**情境 A/B 對照與紀錄**」（一鍵釘選任意兩組模擬計算 $\Delta \text{VAaR} / \Delta \text{OPaR}$ 與逐企業聯集差異表，並載入或重播歷史模擬紀錄）；另提供延遲載入之 **投組 X 光抽屜**、**URL 深層分享連結**（如 `?mode=shock&node=COMP_TSMC&shock=50&days=90&basis=ttc` 與 `?mode=preset&preset=us_nl_jp_china_bis_cutoff`）及 **Excel 繁體中文安全 UTF-8 BOM CSV（含公式注入防護）/ JSON 報表匯出**。
 
 ---
 

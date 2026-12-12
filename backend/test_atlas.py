@@ -22,12 +22,17 @@ FINANCIALS_SNAPSHOT = REPO_ROOT / "data" / "seed" / "financials_snapshot.json"
 
 from app.core.simulation import (
     SupplyGraphCache,
+    analyze_portfolio_xray,
     build_transmission_context,
     build_transmission_matrix,
     calculate_systemic_risk_index,
     compute_edge_transmission,
+    delete_simulation_history,
     get_db_connection,
+    get_portfolio_presets,
+    get_simulation_history_detail,
     get_simulation_presets,
+    list_simulation_history,
     load_geopolitical_restrictions,
     load_supply_graph,
     simulate_demand_shock,
@@ -2123,6 +2128,463 @@ class TestPhase3AFastAPIEndpoints(unittest.TestCase):
                 )
             self.assertEqual(r500d.status_code, 500)
             self.assertNotIn(secret, r500d.text)
+
+
+class TestPhase3BPortfolioXRayAndHistoryEngine(unittest.TestCase):
+    """Phase 3B Module 3 (投組間接曝險 X 光) 與 Module 4 (模擬歷史紀錄持久化) 深度計量驗證"""
+
+    def test_portfolio_presets_validity_and_coverage(self):
+        """驗證 get_portfolio_presets 回傳 3 組內建有效投資組合範本"""
+        presets = get_portfolio_presets(db_path=DB_PATH)
+        self.assertEqual(
+            [p["preset_id"] for p in presets],
+            ["us_ai_big3", "phlx_semi_proxy", "taiwan_semi_core"],
+        )
+        graph = load_supply_graph(DB_PATH)
+        for p in presets:
+            self.assertTrue(bool(p["title_zh"]))
+            self.assertTrue(bool(p["title_en"]))
+            self.assertGreaterEqual(len(p["holdings"]), 3)
+            total_w = sum(h["weight_pct"] for h in p["holdings"])
+            self.assertAlmostEqual(total_w, 100.0, places=2)
+            for h in p["holdings"]:
+                self.assertIn(h["node_id"], graph.id_to_idx)
+                self.assertTrue(bool(h["name_zh"]))
+                self.assertTrue(bool(h["headquarters_country"]))
+
+    def test_us_ai_big3_surface_vs_lookthrough_and_hidden_chokepoints(self):
+        """驗證美股 AI 三巨頭：帳面 US=100% vs 穿透 TW/JP/NL/KR 顯著曝險，TSMC 居隱藏瓶頸首位且嚴格遵守數值邊界"""
+        holdings = [
+            {"node_id": "COMP_NVIDIA", "weight_pct": 40.0},
+            {"node_id": "COMP_APPLE", "weight_pct": 30.0},
+            {"node_id": "COMP_MICROSOFT", "weight_pct": 30.0},
+        ]
+        res = analyze_portfolio_xray(
+            holdings=holdings,
+            shock_magnitude_pct=50.0,
+            duration_days=90,
+            max_depth=5,
+            margin_basis="ttm",
+            db_path=DB_PATH,
+        )
+
+        # 1. HHI 精確公式: 40^2 + 30^2 + 30^2 = 3400.0
+        self.assertAlmostEqual(res["portfolio_hhi"], 3400.0, places=2)
+        self.assertEqual(res["portfolio_hhi_tier"], "HIGHLY_CONCENTRATED")
+
+        # 2. 帳面國別權重：100% US
+        self.assertEqual(len(res["surface_country_exposure"]), 1)
+        self.assertEqual(res["surface_country_exposure"][0]["country"], "US")
+        self.assertAlmostEqual(res["surface_country_exposure"][0]["weight_pct"], 100.0, places=2)
+
+        # 3. 計量穿透國別曝險：US 以外之 TW / JP / NL / KR 均具顯著純間接曝險，且相對份額加總 ~= 100%
+        lt_by_c = {c["country"]: c for c in res["lookthrough_country_exposure"]}
+        self.assertEqual(len(lt_by_c), 11, "應完整掃描全網 11 個總部國別")
+        self.assertAlmostEqual(lt_by_c["US"]["surface_weight_pct"], 100.0, places=2)
+        self.assertAlmostEqual(lt_by_c["US"]["indirect_weighted_severity_pct"], 0.0, places=3)
+        for hidden_country in ("TW", "JP", "NL", "KR"):
+            self.assertEqual(lt_by_c[hidden_country]["surface_weight_pct"], 0.0)
+            self.assertGreater(
+                lt_by_c[hidden_country]["indirect_weighted_severity_pct"],
+                5.0,
+                f"美股 AI 三巨頭對 {hidden_country} 應具顯著間接穿透曝險",
+            )
+            self.assertEqual(
+                lt_by_c[hidden_country]["portfolio_weighted_severity_pct"],
+                lt_by_c[hidden_country]["indirect_weighted_severity_pct"],
+            )
+        share_sum = sum(c["relative_risk_share_pct"] for c in res["lookthrough_country_exposure"])
+        self.assertAlmostEqual(share_sum, 100.0, delta=0.2)
+
+        # 4. 隱藏瓶頸清單：嚴格排除直接持股，TSMC 位居首位且標記為單一獨家瓶頸
+        direct_ids = {"COMP_NVIDIA", "COMP_APPLE", "COMP_MICROSOFT"}
+        hidden = res["hidden_chokepoints"]
+        self.assertGreater(len(hidden), 15)
+        self.assertEqual(hidden[0]["node_id"], "COMP_TSMC")
+        self.assertTrue(hidden[0]["is_single_source_chokepoint"])
+        self.assertEqual(hidden[0]["affected_holdings_count"], 3)
+        self.assertFalse(hidden[0]["is_direct_holding"])
+
+        for cp in hidden:
+            self.assertNotIn(cp["node_id"], direct_ids, "hidden_chokepoints 不可包含直接持股")
+            self.assertGreater(cp["indirect_weighted_severity_pct"], 0.0)
+            self.assertLessEqual(cp["indirect_weighted_severity_pct"], 50.0)
+            self.assertLessEqual(cp["portfolio_weighted_severity_pct"], 50.0)
+
+        # 5. top_all_risks 包含直接持股且嚴格有界 [0, shock_magnitude_pct]
+        all_ids = {r["node_id"] for r in res["top_all_risks"]}
+        self.assertTrue(direct_ids.issubset(all_ids))
+        for r in res["top_all_risks"]:
+            self.assertGreaterEqual(r["portfolio_weighted_severity_pct"], 0.0)
+            self.assertLessEqual(r["portfolio_weighted_severity_pct"], 50.0)
+            self.assertGreaterEqual(
+                r["portfolio_weighted_severity_pct"] + 1e-6,
+                r["indirect_weighted_severity_pct"],
+            )
+
+    def test_portfolio_xray_weight_normalization_invariance_and_margin_basis(self):
+        """驗證非 100% 權重自動正規化縮放不變性、單一持股邊界與 TTM vs TTC 切換"""
+        h_base = [
+            {"node_id": "COMP_NVIDIA", "weight_pct": 40.0},
+            {"node_id": "COMP_APPLE", "weight_pct": 30.0},
+            {"node_id": "COMP_MICROSOFT", "weight_pct": 30.0},
+        ]
+        h_scaled = [
+            {"node_id": "COMP_NVIDIA", "weight_pct": 8.0},
+            {"node_id": "COMP_APPLE", "weight_pct": 6.0},
+            {"node_id": "COMP_MICROSOFT", "weight_pct": 6.0},
+        ]
+        r_base = analyze_portfolio_xray(h_base, shock_magnitude_pct=40.0, duration_days=90, margin_basis="ttm", db_path=DB_PATH)
+        r_scaled = analyze_portfolio_xray(h_scaled, shock_magnitude_pct=40.0, duration_days=90, margin_basis="ttm", db_path=DB_PATH)
+        r_ttc = analyze_portfolio_xray(h_base, shock_magnitude_pct=40.0, duration_days=90, margin_basis="through_the_cycle", db_path=DB_PATH)
+
+        self.assertTrue(r_scaled["parameters"]["was_weight_normalized"])
+        self.assertAlmostEqual(r_scaled["portfolio_hhi"], r_base["portfolio_hhi"], places=2)
+        self.assertEqual(
+            [h["normalized_weight_pct"] for h in r_scaled["holdings"]],
+            [h["normalized_weight_pct"] for h in r_base["holdings"]],
+        )
+        self.assertEqual(
+            r_scaled["hidden_chokepoints"][0]["indirect_weighted_severity_pct"],
+            r_base["hidden_chokepoints"][0]["indirect_weighted_severity_pct"],
+        )
+
+        # TTM vs TTC: 物理受損比例一致，加權附加價值損失因利潤率口徑不同而變化
+        self.assertEqual(
+            r_ttc["hidden_chokepoints"][0]["indirect_weighted_severity_pct"],
+            r_base["hidden_chokepoints"][0]["indirect_weighted_severity_pct"],
+        )
+        self.assertNotEqual(
+            r_ttc["hidden_chokepoints"][0]["portfolio_weighted_va_loss_bil"],
+            r_base["hidden_chokepoints"][0]["portfolio_weighted_va_loss_bil"],
+        )
+
+        # 單一持股 (100% TSMC) -> HHI = 10000，ASML 必列於隱藏瓶頸
+        r_single = analyze_portfolio_xray([{"node_id": "COMP_TSMC", "weight_pct": 25.0}], db_path=DB_PATH)
+        self.assertAlmostEqual(r_single["portfolio_hhi"], 10000.0, places=2)
+        hidden_ids = {c["node_id"] for c in r_single["hidden_chokepoints"]}
+        self.assertIn("COMP_ASML", hidden_ids)
+        self.assertNotIn("COMP_TSMC", hidden_ids)
+
+        # 非法輸入應拋出 ValueError (含 None / bool / 非數值字串不得拋出 TypeError)
+        for bad in (
+            [],
+            [{"node_id": "COMP_TSMC", "weight_pct": 0.0}],
+            [{"node_id": "COMP_TSMC", "weight_pct": None}],
+            [{"node_id": "COMP_TSMC", "weight_pct": True}],
+            [{"node_id": "COMP_TSMC", "weight_pct": "abc"}],
+            [{"node_id": "COMP_TSMC", "weight_pct": 50.0}, {"node_id": "COMP_TSMC", "weight_pct": 50.0}],
+            [{"node_id": "COMP_UNKNOWN_XYZ", "weight_pct": 100.0}],
+        ):
+            with self.assertRaises(ValueError):
+                analyze_portfolio_xray(bad, db_path=DB_PATH)
+
+    def test_simulation_history_persistence_and_crud_in_temp_db(self):
+        """驗證三種模擬寫入結構化 result_breakdown、最新優先排序、篩選與刪除 (全暫存庫隔離)"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            temp_db = Path(tmpdir) / "atlas_p3b_hist.db"
+            shutil.copy2(DB_PATH, temp_db)
+
+            s1 = simulate_supply_shock("COMP_TSMC", 50.0, duration_days=90, margin_basis="ttm", log_to_db=True, db_path=temp_db)
+            s2 = simulate_supply_shock("COMP_TSMC", 50.0, duration_days=90, margin_basis="through_the_cycle", log_to_db=True, db_path=temp_db)
+            m1 = simulate_multi_shock(
+                triggers=[],
+                blocked_edges=[{"source_node_id": "COMP_ASML", "target_node_id": "COMP_SMIC", "block_pct": 100.0}],
+                duration_days=90,
+                scenario_label="test_asml_cut",
+                log_to_db=True,
+                db_path=temp_db,
+            )
+            d1 = simulate_demand_shock(
+                demand_triggers=[{"node_id": "COMP_APPLE", "contraction_pct": 20.0}],
+                duration_days=90,
+                scenario_label="test_apple_cut",
+                log_to_db=True,
+                db_path=temp_db,
+            )
+
+            ids = [s1["simulation_id"], s2["simulation_id"], m1["simulation_id"], d1["simulation_id"]]
+            self.assertTrue(all(isinstance(i, int) and i > 0 for i in ids))
+
+            listing = list_simulation_history(limit=10, db_path=temp_db)
+            returned_ids = [x["simulation_id"] for x in listing["data"]]
+            self.assertEqual(returned_ids[:4], list(reversed(ids)), "歷史清單須嚴格依最新優先 (DESC) 排序")
+
+            only_ttc = list_simulation_history(margin_basis="through_the_cycle", db_path=temp_db)
+            self.assertEqual(len(only_ttc["data"]), 1)
+            self.assertEqual(only_ttc["data"][0]["simulation_id"], s2["simulation_id"])
+
+            only_demand = list_simulation_history(scenario_type="DEMAND_PULL", db_path=temp_db)
+            self.assertEqual(len(only_demand["data"]), 1)
+            self.assertEqual(only_demand["data"][0]["scenario_label"], "test_apple_cut")
+
+            detail = get_simulation_history_detail(d1["simulation_id"], db_path=temp_db)
+            self.assertIsNotNone(detail)
+            bd = detail["result_breakdown"]
+            self.assertEqual(bd["scenario_type"], "DEMAND_PULL")
+            self.assertIn("request_params", bd)
+            self.assertIn("totals", bd)
+            self.assertIn("nodes", bd)
+            self.assertIn("simulation_result", bd)
+            self.assertGreater(len(bd["nodes"]), 10)
+
+            self.assertTrue(delete_simulation_history(d1["simulation_id"], db_path=temp_db))
+            self.assertFalse(delete_simulation_history(d1["simulation_id"], db_path=temp_db))
+            self.assertIsNone(get_simulation_history_detail(d1["simulation_id"], db_path=temp_db))
+
+            # 回歸測試：舊版 schema_version=1 (純陣列 result_breakdown) 與壞損 JSON 均不崩潰且正確補算 revenue_at_risk
+            conn = get_db_connection(temp_db)
+            conn.execute(
+                """
+                INSERT INTO shock_simulation_logs (
+                    scenario_type, margin_basis, scenario_label, shock_trigger_node,
+                    shock_magnitude_pct, duration_days, propagation_depth,
+                    total_estimated_impact_usd_bil, total_operating_profit_loss_usd_bil, result_breakdown
+                ) VALUES ('SINGLE_SUPPLY', 'ttm', NULL, 'COMP_TSMC', 50.0, 90, 1, 19.5, 16.0, ?)
+                """,
+                (
+                    json.dumps(
+                        [
+                            {"node_id": "COMP_TSMC", "severity_pct": 50.0, "depth": 0, "revenue_at_risk_bil": 11.0, "value_added_loss_bil": 6.5, "operating_profit_loss_bil": 5.0},
+                            {"node_id": "COMP_NVIDIA", "severity_pct": 36.2, "depth": 1, "revenue_at_risk_bil": 18.0, "value_added_loss_bil": 13.0, "operating_profit_loss_bil": 11.0},
+                        ]
+                    ),
+                ),
+            )
+            legacy_id = int(conn.execute("SELECT last_insert_rowid()").fetchone()[0])
+            conn.execute(
+                """
+                INSERT INTO shock_simulation_logs (
+                    scenario_type, margin_basis, scenario_label, shock_trigger_node,
+                    shock_magnitude_pct, duration_days, propagation_depth,
+                    total_estimated_impact_usd_bil, total_operating_profit_loss_usd_bil, result_breakdown
+                ) VALUES ('EDGE_BLOCK', 'ttm', NULL, NULL, 100.0, 90, 1, 1.0, 0.5, '{corrupted')
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            legacy_list = list_simulation_history(limit=20, db_path=temp_db)["data"]
+            legacy_entry = next(x for x in legacy_list if x["simulation_id"] == legacy_id)
+            self.assertFalse(legacy_entry["has_replay_payload"])
+            self.assertEqual(legacy_entry["affected_count"], 2)
+            self.assertAlmostEqual(legacy_entry["total_revenue_at_risk_bil"], 29.0, places=2)
+            legacy_detail = get_simulation_history_detail(legacy_id, db_path=temp_db)
+            self.assertEqual(legacy_detail["result_breakdown"]["schema_version"], 1)
+            self.assertEqual(len(legacy_detail["result_breakdown"]["nodes"]), 2)
+
+
+@unittest.skipIf(not HAS_FASTAPI_TESTCLIENT, "fastapi/httpx 未安裝於當前環境，略過 Phase 3B ASGI HTTP API 測試")
+class TestPhase3BFastAPIEndpoints(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import main
+        from fastapi.testclient import TestClient
+
+        cls.main = main
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        cls.temp_db = Path(cls._tmpdir.name) / "atlas_p3b_api_test.db"
+        shutil.copy2(DB_PATH, cls.temp_db)
+
+        cls._orig_db_path = main.DB_PATH
+        main.DB_PATH = cls.temp_db
+        main.clear_api_caches()
+        cls.client = TestClient(main.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.close()
+        cls.main.DB_PATH = cls._orig_db_path
+        cls.main.clear_api_caches()
+        cls._tmpdir.cleanup()
+
+    def setUp(self):
+        self.main.clear_api_caches()
+
+    def test_api_portfolio_presets_etag_304_and_xray_endpoint(self):
+        """驗證 GET /api/v1/portfolio/presets (ETag/304) 與 POST /api/v1/portfolio/xray (200/422/404/500)"""
+        r_pre = self.client.get("/api/v1/portfolio/presets")
+        self.assertEqual(r_pre.status_code, 200)
+        etag = r_pre.headers.get("etag")
+        self.assertTrue(bool(etag))
+        self.assertEqual(self.client.get("/api/v1/portfolio/presets", headers={"If-None-Match": etag}).status_code, 304)
+
+        presets = r_pre.json()["data"]
+        self.assertEqual(len(presets), 3)
+        self.assertEqual(
+            {p["preset_id"] for p in presets},
+            {"us_ai_big3", "phlx_semi_proxy", "taiwan_semi_core"},
+        )
+
+        # 執行 us_ai_big3 並驗證表面 100% US 與隱藏 TSMC 瓶頸
+        us_ai = next(p for p in presets if p["preset_id"] == "us_ai_big3")
+        r_xray = self.client.post(
+            "/api/v1/portfolio/xray",
+            json={
+                "holdings": [{"node_id": h["node_id"], "weight_pct": h["weight_pct"]} for h in us_ai["holdings"]],
+                "shock_magnitude_pct": 50.0,
+                "duration_days": 90,
+                "max_depth": 5,
+                "margin_basis": "ttm",
+            },
+        )
+        self.assertEqual(r_xray.status_code, 200, r_xray.text)
+        data = r_xray.json()["data"]
+        self.assertEqual(data["surface_country_exposure"], [{"country": "US", "weight_pct": 100.0, "holding_count": 3}])
+        self.assertEqual(data["hidden_chokepoints"][0]["node_id"], "COMP_TSMC")
+        lt_map = {c["country"]: c for c in data["lookthrough_country_exposure"]}
+        self.assertGreater(lt_map["TW"]["indirect_weighted_severity_pct"], 0.0)
+        self.assertGreater(lt_map["JP"]["indirect_weighted_severity_pct"], 0.0)
+
+        # 回歸測試：大額正權重 (如美金部位 999999 / 750000 / 750000) 應正常自動正規化回傳 200
+        r_large = self.client.post(
+            "/api/v1/portfolio/xray",
+            json={
+                "holdings": [
+                    {"node_id": "COMP_NVIDIA", "weight_pct": 1000000.0},
+                    {"node_id": "COMP_APPLE", "weight_pct": 750000.0},
+                    {"node_id": "COMP_MICROSOFT", "weight_pct": 750000.0},
+                ],
+                "shock_magnitude_pct": 50.0,
+                "duration_days": 90,
+            },
+        )
+        self.assertEqual(r_large.status_code, 200, r_large.text)
+        self.assertAlmostEqual(r_large.json()["data"]["portfolio_hhi"], 3400.0, places=2)
+        self.assertEqual(r_large.json()["data"]["hidden_chokepoints"][0]["node_id"], "COMP_TSMC")
+
+        # 422 邊界驗證 (空持股、負權重、重複節點含空白填充、越界參數)
+        bad_payloads = [
+            {"holdings": []},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 0.0}]},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": -10.0}]},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 50.0}, {"node_id": "COMP_NVIDIA", "weight_pct": 50.0}]},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 50.0}, {"node_id": " COMP_NVIDIA ", "weight_pct": 50.0}]},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 100.0}], "shock_magnitude_pct": 0.0},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 100.0}], "shock_magnitude_pct": 101.0},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 100.0}], "duration_days": 0},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 100.0}], "duration_days": 400},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 100.0}], "max_depth": 0},
+            {"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 100.0}], "margin_basis": "bad"},
+        ]
+        for payload in bad_payloads:
+            self.assertEqual(
+                self.client.post("/api/v1/portfolio/xray", json=payload).status_code,
+                422,
+                f"非法 portfolio/xray 請求應回傳 422: {payload}",
+            )
+
+        # 404 未知節點
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/portfolio/xray",
+                json={"holdings": [{"node_id": "COMP_DOES_NOT_EXIST", "weight_pct": 100.0}]},
+            ).status_code,
+            404,
+        )
+
+        # 500 異常遮罩
+        secret = "SECRET_XRAY_TRACE_112233"
+        with patch.object(self.main, "analyze_portfolio_xray", side_effect=RuntimeError(secret)):
+            with self.assertLogs("main", level="ERROR"):
+                r500 = self.client.post(
+                    "/api/v1/portfolio/xray",
+                    json={"holdings": [{"node_id": "COMP_NVIDIA", "weight_pct": 100.0}]},
+                )
+            self.assertEqual(r500.status_code, 500)
+            self.assertNotIn(secret, r500.text)
+
+    def test_api_simulation_history_list_detail_delete_and_filters(self):
+        """驗證 GET/DELETE /api/v1/simulate/history 完整生命週期、篩選、404/422 與 CORS DELETE 授權"""
+        r_s1 = self.client.post(
+            "/api/v1/simulate/shock",
+            json={"node_id": "COMP_TSMC", "shock_pct": 50.0, "duration_days": 90, "max_depth": 5, "margin_basis": "ttm"},
+        )
+        r_s2 = self.client.post(
+            "/api/v1/simulate/shock",
+            json={"node_id": "COMP_TSMC", "shock_pct": 50.0, "duration_days": 90, "max_depth": 5, "margin_basis": "through_the_cycle"},
+        )
+        r_m = self.client.post(
+            "/api/v1/simulate/multi-shock",
+            json={
+                "triggers": [{"node_id": "COMP_SAMSUNG_MEMORY", "shock_magnitude_pct": 60.0}, {"node_id": "COMP_SK_HYNIX", "shock_magnitude_pct": 60.0}],
+                "blocked_edges": [],
+                "duration_days": 90,
+                "scenario_label": "korea_memory_shock",
+            },
+        )
+        r_d = self.client.post(
+            "/api/v1/simulate/demand-shock",
+            json={
+                "demand_triggers": [{"node_id": "COMP_APPLE", "contraction_pct": 20.0}],
+                "duration_days": 90,
+                "scenario_label": "apple_consumer_order_cut",
+            },
+        )
+        for resp in (r_s1, r_s2, r_m, r_d):
+            self.assertEqual(resp.status_code, 200)
+            self.assertIsInstance(resp.json()["data"].get("simulation_id"), int)
+
+        id_s1 = r_s1.json()["data"]["simulation_id"]
+        id_s2 = r_s2.json()["data"]["simulation_id"]
+        id_m = r_m.json()["data"]["simulation_id"]
+        id_d = r_d.json()["data"]["simulation_id"]
+
+        # 清單最新優先
+        h_all = self.client.get("/api/v1/simulate/history", params={"limit": 10})
+        self.assertEqual(h_all.status_code, 200)
+        items = h_all.json()["data"]
+        self.assertEqual([x["simulation_id"] for x in items[:4]], [id_d, id_m, id_s2, id_s1])
+        self.assertTrue(all(x["has_replay_payload"] for x in items[:4]))
+        tsmc_item = next(x for x in items if x["simulation_id"] == id_s1)
+        self.assertIn("台", tsmc_item["trigger_name_zh"])
+        self.assertTrue(bool(tsmc_item["trigger_name_en"]))
+
+        # 篩選 scenario_type 與 margin_basis
+        h_ttc = self.client.get("/api/v1/simulate/history", params={"margin_basis": "through_the_cycle"})
+        self.assertEqual(h_ttc.status_code, 200)
+        self.assertTrue(all(x["margin_basis"] == "through_the_cycle" for x in h_ttc.json()["data"]))
+        self.assertIn(id_s2, [x["simulation_id"] for x in h_ttc.json()["data"]])
+
+        h_multi = self.client.get("/api/v1/simulate/history", params={"scenario_type": "MULTI_SUPPLY"})
+        self.assertEqual(h_multi.status_code, 200)
+        self.assertTrue(all(x["scenario_type"] == "MULTI_SUPPLY" for x in h_multi.json()["data"]))
+        self.assertEqual(h_multi.json()["data"][0].get("correlation_mode"), "common_factor")
+
+        # 查詢單筆完整結構化明細
+        h_det = self.client.get(f"/api/v1/simulate/history/{id_s2}")
+        self.assertEqual(h_det.status_code, 200)
+        det = h_det.json()["data"]
+        self.assertEqual(det["simulation_id"], id_s2)
+        self.assertEqual(det["result_breakdown"]["margin_basis"], "through_the_cycle")
+        self.assertEqual(det["result_breakdown"]["request_params"]["node_id"], "COMP_TSMC")
+        self.assertIsInstance(det["result_breakdown"]["simulation_result"]["affected_nodes"], list)
+
+        # 422 / 404 防護
+        self.assertEqual(self.client.get("/api/v1/simulate/history", params={"limit": 0}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/simulate/history", params={"limit": 101}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/simulate/history", params={"scenario_type": "INVALID"}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/simulate/history/0").status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/simulate/history/999999").status_code, 404)
+        self.assertEqual(self.client.delete("/api/v1/simulate/history/999999").status_code, 404)
+
+        # DELETE 刪除成功後再查回傳 404
+        r_del = self.client.delete(f"/api/v1/simulate/history/{id_d}")
+        self.assertEqual(r_del.status_code, 200)
+        self.assertEqual(r_del.json()["deleted_simulation_id"], id_d)
+        self.assertEqual(self.client.get(f"/api/v1/simulate/history/{id_d}").status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/v1/simulate/history/{id_d}").status_code, 404)
+
+        # CORS preflight 驗證允許 DELETE 方法
+        r_opt = self.client.options(
+            f"/api/v1/simulate/history/{id_s1}",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "DELETE",
+            },
+        )
+        self.assertEqual(r_opt.status_code, 200)
+        self.assertIn("DELETE", r_opt.headers.get("access-control-allow-methods", ""))
 
 
 if __name__ == "__main__":

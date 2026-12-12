@@ -196,6 +196,7 @@ export interface TriggerNodeSummary {
 }
 
 export interface ShockSimulationResponse {
+  simulation_id?: number;
   trigger_node: TriggerNodeSummary;
   shock_magnitude_pct: number;
   duration_days: number;
@@ -337,6 +338,7 @@ export interface MultiAffectedNode extends AffectedNode {
 }
 
 export interface MultiShockSimulationResponse {
+  simulation_id?: number;
   scenario_type: 'MULTI_SUPPLY' | 'EDGE_BLOCK';
   scenario_label?: string | null;
   correlation_mode: CorrelationMode;
@@ -426,6 +428,7 @@ export interface DemandLayerSummary {
 }
 
 export interface DemandShockSimulationResponse {
+  simulation_id?: number;
   scenario_type: 'DEMAND_PULL';
   scenario_label?: string | null;
   duration_days: number;
@@ -522,4 +525,198 @@ export interface CanvasShockOverlay {
   linear_revenue_loss_bil?: number;
   bullwhip_revenue_loss_bil?: number;
   reallocation_note?: string;
+}
+
+// ============================================================================
+// Phase 3B Module 3: Portfolio Indirect Single-Source Exposure X-Ray
+// ============================================================================
+
+export interface PortfolioHoldingInput {
+  node_id: string;
+  weight_pct: number;
+}
+
+export interface PortfolioPresetHolding extends PortfolioHoldingInput {
+  name_zh: string;
+  name_en: string;
+  short_en?: string;
+  layer_id: number;
+  ticker?: string | null;
+  headquarters_country: string;
+}
+
+export interface PortfolioPreset {
+  preset_id: string;
+  title_zh: string;
+  title_en: string;
+  description: string;
+  holdings: PortfolioPresetHolding[];
+}
+
+export interface PortfolioHoldingNormalized {
+  node_id: string;
+  name_zh: string;
+  name_en: string;
+  short_en?: string;
+  layer_id: number;
+  ticker?: string | null;
+  headquarters_country: string;
+  input_weight_pct: number;
+  normalized_weight_pct: number;
+  weight_fraction: number;
+}
+
+export interface PortfolioHoldingImpact {
+  holding_id: string;
+  name_zh: string;
+  name_en: string;
+  short_en?: string;
+  layer_id: number;
+  weight_pct: number;
+  severity_pct: number;
+  weighted_contribution_pct: number;
+  depth: number;
+  bottleneck_path: string[];
+  is_direct_holding: boolean;
+  value_added_loss_bil: number;
+  operating_profit_loss_bil: number;
+}
+
+export interface PortfolioChokepointEntry {
+  node_id: string;
+  name_zh: string;
+  name_en: string;
+  short_en?: string;
+  layer_id: number;
+  entity_scope?: EntityScope;
+  ticker?: string | null;
+  headquarters_country: string;
+  elasticity_score?: number | null;
+  global_market_share_pct?: number | null;
+  is_direct_holding: boolean;
+  direct_holding_weight_pct: number;
+  is_single_source_chokepoint: boolean;
+  portfolio_weighted_severity_pct: number;
+  indirect_weighted_severity_pct: number;
+  affected_holdings_count: number;
+  indirect_affected_holdings_count: number;
+  portfolio_weighted_va_loss_bil: number;
+  portfolio_weighted_op_loss_bil: number;
+  systemic_spillover_va_loss_bil: number;
+  holding_impacts: PortfolioHoldingImpact[];
+}
+
+export interface SurfaceCountryExposure {
+  country: string;
+  weight_pct: number;
+  holding_count: number;
+}
+
+export interface LookThroughCountryExposure {
+  country: string;
+  country_node_count: number;
+  surface_weight_pct: number;
+  portfolio_weighted_severity_pct: number;
+  direct_weighted_severity_pct: number;
+  indirect_weighted_severity_pct: number;
+  affected_holdings_count: number;
+  indirect_affected_holdings_count: number;
+  relative_risk_share_pct: number;
+}
+
+export interface PortfolioXRayResponse {
+  parameters: {
+    shock_magnitude_pct: number;
+    duration_days: number;
+    max_depth: number;
+    margin_basis: MarginBasis;
+    raw_weight_sum_pct: number;
+    was_weight_normalized: boolean;
+  };
+  holdings: PortfolioHoldingNormalized[];
+  summary: {
+    holdings_count: number;
+    portfolio_hhi: number;
+    portfolio_hhi_tier: HHITier;
+    hidden_chokepoints_count: number;
+    single_source_hidden_count: number;
+    top_hidden_chokepoint?: string | null;
+    top_hidden_chokepoint_name_zh?: string | null;
+    top_hidden_indirect_severity_pct: number;
+    surface_countries_count: number;
+    lookthrough_exposed_countries_count: number;
+  };
+  portfolio_hhi: number;
+  portfolio_hhi_tier: HHITier;
+  surface_country_exposure: SurfaceCountryExposure[];
+  lookthrough_country_exposure: LookThroughCountryExposure[];
+  hidden_chokepoints: PortfolioChokepointEntry[];
+  top_all_risks: PortfolioChokepointEntry[];
+}
+
+// ============================================================================
+// Phase 3B Module 4: Simulation History & Scenario A/B Comparison
+// ============================================================================
+
+export interface SimulationHistorySummary {
+  simulation_id: number;
+  scenario_type: SimulationMode;
+  margin_basis: MarginBasis;
+  scenario_label?: string | null;
+  shock_trigger_node?: string | null;
+  trigger_name_zh?: string | null;
+  trigger_name_en?: string | null;
+  trigger_short_en?: string;
+  trigger_layer_id?: number | null;
+  shock_magnitude_pct: number;
+  duration_days: number;
+  propagation_depth: number;
+  affected_count: number;
+  total_value_added_loss_bil: number;
+  total_operating_profit_loss_bil: number;
+  total_revenue_at_risk_bil: number;
+  total_linear_va_loss_bil?: number | null;
+  total_bullwhip_va_loss_bil?: number | null;
+  total_exporter_revenue_foregone_bil?: number | null;
+  trigger_count?: number | null;
+  blocked_edge_count?: number | null;
+  correlation_mode?: CorrelationMode | null;
+  has_replay_payload: boolean;
+  request_params?: Record<string, unknown>;
+  executed_at: string;
+}
+
+export interface SimulationHistoryBreakdown {
+  schema_version?: number;
+  scenario_type?: SimulationMode;
+  margin_basis?: MarginBasis;
+  scenario_label?: string | null;
+  request_params?: Record<string, unknown>;
+  totals?: Record<string, unknown>;
+  affected_count?: number;
+  nodes?: Array<Record<string, unknown>>;
+  simulation_result?:
+    | ShockSimulationResponse
+    | MultiShockSimulationResponse
+    | DemandShockSimulationResponse
+    | null;
+}
+
+export interface SimulationHistoryDetail {
+  simulation_id: number;
+  scenario_type: SimulationMode;
+  margin_basis: MarginBasis;
+  scenario_label?: string | null;
+  shock_trigger_node?: string | null;
+  trigger_name_zh?: string | null;
+  trigger_name_en?: string | null;
+  trigger_short_en?: string;
+  trigger_layer_id?: number | null;
+  shock_magnitude_pct: number;
+  duration_days: number;
+  propagation_depth: number;
+  total_value_added_loss_bil: number;
+  total_operating_profit_loss_bil: number;
+  executed_at: string;
+  result_breakdown: SimulationHistoryBreakdown;
 }

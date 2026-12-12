@@ -123,3 +123,30 @@ $$\text{HHI}_g = \sum_{k \in g} s_k^2 \quad \text{s.t.} \quad \sum_{k \in g} s_k
      $$q_{\text{eff}}(v) = 0.75\min(1,\; \gamma\, q_{\text{bw}}(v)) + 0.25\, q_{\text{bw}}(v)$$
    - `RND_IP_LICENSE` / `CAPEX_INFRA`：不放大 ($1.0\times$)。
    - 對全網每一節點嚴格保證 $0 \le q_{\text{lin}}(u) \le q_{\text{bw}}(u) \le 100\%$，並附「單一買方產能轉單 vs 同步全行業收縮」之外部性警示。
+
+---
+
+## 7. 投資組合間接曝險 X 光與穿透國別脆弱度 (Phase 3B Module 3)
+
+針對機構與二級市場投資人常見之「**表面國別分散假象**」（例如 100% 持有美股 NVIDIA、Apple、Microsoft，帳面美國權重 100%，實際高度共同依賴台灣晶圓代工、日本特化材料與荷蘭 EUV 微影設備），`analyze_portfolio_xray` 嚴格複用既有 Ghosh 共單調波前與 `simulate_multi_shock` 引擎，零任意啟發權重：
+
+1. **權重自動正規化與持股集中度 (HHI)**：
+   對任意正權重持股集合 $H = \{(h, W_h)\}_{h=1}^m$（禁止重複與未知節點），正規化為 $w_h = W_h / \sum_{j \in H} W_j$（滿足 $\sum_{h \in H} w_h = 1$），並計算投資組合集中度：
+   $$\text{HHI}_P = \sum_{h \in H} (100\, w_h)^2 \in (0,\; 10000]$$
+2. **全網 101 候選瓶頸掃描與間接外溢分離**：
+   共享單次預建構之 `TransmissionContext`，對全網每一個上游候選衝擊源 $k \in V$ 執行基準幅度 $s_0 \in (0, 100]$、持續期間 $T_{\text{shock}}$ 之單點供給衝擊模擬，得各持股受損率 $s_{k \to h} \in [0, s_0]$：
+   - **總投組加權受損率**：$\bar{s}_k = \sum_{h \in H} w_h\, s_{k \to h} \in [0,\; s_0]$
+   - **純間接外溢受損率**：$\bar{s}_k^{\text{ind}} = \sum_{h \in H,\; h \neq k} w_h\, s_{k \to h} \in [0,\; \bar{s}_k]$
+   - **隱藏間接瓶頸 (`hidden_chokepoints`)**：嚴格篩選 $k \notin H \land \bar{s}_k^{\text{ind}} > 0$，依 $\bar{s}_k^{\text{ind}}$ 降冪排序，並將出發邊 $(p_0 \to p_1)$ 屬資料庫真實 `is_single_source = True` 邊之瓶頸標記為 `is_single_source_chokepoint = True`。
+   - 同步依 `margin_basis` (`ttm` | `through_the_cycle`) 計算加權附加價值與營業利益損失：$\sum_{h \in H} w_h\, \text{VAaR}_{k \to h}$、$\sum_{h \in H} w_h\, \text{OPaR}_{k \to h}$。
+3. **帳面國別權重 (Surface) vs. 計量穿透國別曝險 (Look-Through)**：
+   - **帳面曝險 (`surface_country_exposure`)**：$\text{Surface}(C) = \sum_{h \in H,\; \text{HQ}(h) = C} 100\, w_h$（精確加總 100%）。
+   - **穿透曝險 (`lookthrough_country_exposure`)**：對資料庫全體 11 個總部國別 $C \in \{\text{US}, \text{TW}, \text{JP}, \text{KR}, \text{NL}, \text{CN}, \text{DE}, \text{UK}, \text{FR}, \text{CH}, \text{CA}\}$，以該國全體企業節點執行 `simulate_multi_shock(..., correlation_mode='common_factor')`（避免同國多節點偽獨立膨脹），得各國總穿透受損 $\bar{s}_C$、純間接穿透受損 $\bar{s}_C^{\text{ind}} = \sum_{h \in H,\; \text{HQ}(h) \neq C} w_h\, s_{C \to h}$，以及歸一化相對風險份額：
+     $$\text{RelativeRiskShare}(C) = \frac{\bar{s}_C}{\sum_{C'} \bar{s}_{C'}} \times 100\%$$
+
+---
+
+## 8. 情境 A vs. B 差異分解與可稽核歷史重播 (Phase 3B Module 4)
+
+- **跨情境統一差異矩陣 (`scenarioDiff.ts`)**：支援將任意兩組模擬（如 `TTM vs. TTC`、`台海危機 vs. 日本材料禁運`、`純線性 Leontief vs. 長鞭效應` 或歷史紀錄快照）釘選為情境 $A$ 與情境 $B$，於節點聯集 $V_A \cup V_B$ 上精確計算總體與逐企業增量 $\Delta X = X_B - X_A$（涵蓋 $\Delta \text{VAaR}$、$\Delta \text{OPaR}$、$\Delta \text{RevRisk}$、$\Delta \text{Severity (pp)}$ 與節點出現集合 `BOTH / ONLY_A / ONLY_B`），並依 $|\Delta \text{VAaR}|$ 降冪排序。
+- **結構化稽核持久層 (`shock_simulation_logs`)**：每次模擬寫入 `schema_version = 2` 之結構化 `result_breakdown` JSON（包含 `scenario_type`、`margin_basis`、`scenario_label`、`request_params`、`totals`、`nodes` 與完整 `simulation_result`），確保歷史查詢、情境載入與畫布重播 100% 無損再現。

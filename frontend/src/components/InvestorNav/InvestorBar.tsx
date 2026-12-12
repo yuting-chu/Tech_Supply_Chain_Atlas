@@ -9,6 +9,7 @@ import {
   DollarSign,
   Check,
   Info,
+  ScanSearch,
 } from 'lucide-react';
 
 interface InvestorBarProps {
@@ -20,6 +21,7 @@ interface InvestorBarProps {
   allMatchingCount?: number;
   totalCount?: number;
   onShowAllLayers?: () => void;
+  onOpenPortfolioXRay?: () => void;
 }
 
 export const InvestorBar: React.FC<InvestorBarProps> = ({
@@ -31,6 +33,7 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
   allMatchingCount,
   totalCount,
   onShowAllLayers,
+  onOpenPortfolioXRay,
 }) => {
   const isLayerSubset =
     visibleTotalCount !== undefined &&
@@ -157,6 +160,19 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
             )}
             CHIPS 法案受惠
           </button>
+
+          {onOpenPortfolioXRay && (
+            <button
+              type="button"
+              data-testid="investor-open-portfolio-xray-btn"
+              onClick={onOpenPortfolioXRay}
+              className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-semibold transition-all bg-cyan-950/80 hover:bg-cyan-900/90 text-cyan-200 border border-cyan-700/80"
+              title="開啟投資組合間接曝險 X 光掃描"
+            >
+              <ScanSearch className="w-3.5 h-3.5 text-cyan-400" />
+              投組 X 光
+            </button>
+          )}
 
           <button
             type="button"

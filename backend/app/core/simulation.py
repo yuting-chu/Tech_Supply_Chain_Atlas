@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import sqlite3
 from collections import deque
 from dataclasses import dataclass, field
@@ -583,8 +584,9 @@ def _log_simulation_to_db(
     db_path: Optional[Path] = None,
     scenario_type: str = "SINGLE_SUPPLY",
     scenario_label: Optional[str] = None,
-) -> None:
-    """將單次/多點/切邊/反向需求模擬結果寫入 shock_simulation_logs 資料表以確保可稽核性"""
+    request_params: Optional[Dict[str, Any]] = None,
+) -> Optional[int]:
+    """將單次/多點/切邊/反向需求模擬結果以結構化格式寫入 shock_simulation_logs 資料表以支援稽核與重播"""
     conn: Optional[sqlite3.Connection] = None
     try:
         conn = get_db_connection(db_path)
@@ -593,6 +595,7 @@ def _log_simulation_to_db(
         margin_basis = str(result.get("margin_basis") or "ttm")
         duration_days = int(result.get("duration_days") or 90)
         prop_depth = int(result.get("max_propagation_depth") or 0)
+        resolved_label = scenario_label or result.get("scenario_label")
 
         if scenario_type == "DEMAND_PULL":
             triggers = result.get("demand_triggers") or []
@@ -604,14 +607,34 @@ def _log_simulation_to_db(
             )
             total_va = float(result.get("total_bullwhip_va_loss_bil") or 0.0)
             total_op = float(result.get("total_bullwhip_op_loss_bil") or 0.0)
-            breakdown = [
+            totals: Dict[str, Any] = {
+                "affected_count": int(result.get("affected_count") or 0),
+                "upstream_affected_count": int(result.get("upstream_affected_count") or 0),
+                "total_linear_revenue_loss_bil": float(result.get("total_linear_revenue_loss_bil") or 0.0),
+                "total_bullwhip_revenue_loss_bil": float(result.get("total_bullwhip_revenue_loss_bil") or 0.0),
+                "total_linear_va_loss_bil": float(result.get("total_linear_va_loss_bil") or 0.0),
+                "total_bullwhip_va_loss_bil": total_va,
+                "total_linear_op_loss_bil": float(result.get("total_linear_op_loss_bil") or 0.0),
+                "total_bullwhip_op_loss_bil": total_op,
+                "avg_bullwhip_amplification": float(result.get("avg_bullwhip_amplification") or 1.0),
+                "max_propagation_depth": prop_depth,
+            }
+            breakdown_nodes = [
                 {
                     "node_id": item["node_id"],
+                    "name_zh": item.get("name_zh", ""),
+                    "short_en": item.get("short_en", ""),
+                    "layer_id": item.get("layer_id"),
                     "depth": item["depth"],
+                    "is_trigger": bool(item.get("is_trigger")),
                     "linear_order_drop_pct": item["linear_order_drop_pct"],
                     "bullwhip_order_drop_pct": item["bullwhip_order_drop_pct"],
+                    "linear_revenue_loss_bil": item["linear_revenue_loss_bil"],
+                    "bullwhip_revenue_loss_bil": item["bullwhip_revenue_loss_bil"],
                     "linear_va_loss_bil": item["linear_va_loss_bil"],
                     "bullwhip_va_loss_bil": item["bullwhip_va_loss_bil"],
+                    "linear_op_loss_bil": item["linear_op_loss_bil"],
+                    "bullwhip_op_loss_bil": item["bullwhip_op_loss_bil"],
                 }
                 for item in result.get("affected_nodes", [])
             ]
@@ -631,11 +654,32 @@ def _log_simulation_to_db(
                 shock_mag = 0.0
             total_va = float(result.get("total_value_added_loss_bil") or 0.0)
             total_op = float(result.get("total_operating_profit_loss_bil") or 0.0)
-            breakdown = [
+            totals = {
+                "affected_count": int(result.get("affected_count") or 0),
+                "trigger_count": len(triggers),
+                "blocked_edge_count": len(blocked),
+                "total_revenue_at_risk_bil": float(result.get("total_revenue_at_risk_bil") or 0.0),
+                "total_value_added_loss_bil": total_va,
+                "own_value_added_loss_bil": float(result.get("own_value_added_loss_bil") or 0.0),
+                "spillover_value_added_loss_bil": float(result.get("spillover_value_added_loss_bil") or 0.0),
+                "total_operating_profit_loss_bil": total_op,
+                "total_exporter_revenue_foregone_bil": float(
+                    result.get("total_exporter_revenue_foregone_bil") or 0.0
+                ),
+                "total_exporter_va_foregone_bil": float(result.get("total_exporter_va_foregone_bil") or 0.0),
+                "total_exporter_op_foregone_bil": float(result.get("total_exporter_op_foregone_bil") or 0.0),
+                "max_propagation_depth": prop_depth,
+            }
+            breakdown_nodes = [
                 {
                     "node_id": item["node_id"],
+                    "name_zh": item.get("name_zh", ""),
+                    "short_en": item.get("short_en", ""),
+                    "layer_id": item.get("layer_id"),
                     "severity_pct": item["severity_pct"],
                     "depth": item["depth"],
+                    "is_trigger": bool(item.get("is_trigger")),
+                    "is_blocked_buyer": bool(item.get("is_blocked_buyer")),
                     "revenue_at_risk_bil": item["revenue_at_risk_bil"],
                     "value_added_loss_bil": item["value_added_loss_bil"],
                     "operating_profit_loss_bil": item["operating_profit_loss_bil"],
@@ -647,17 +691,42 @@ def _log_simulation_to_db(
             shock_mag = float(result["shock_magnitude_pct"])
             total_va = float(result["total_value_added_loss_bil"])
             total_op = float(result["total_operating_profit_loss_bil"])
-            breakdown = [
+            totals = {
+                "affected_count": int(result.get("affected_count") or 0),
+                "total_revenue_at_risk_bil": float(result.get("total_revenue_at_risk_bil") or 0.0),
+                "total_value_added_loss_bil": total_va,
+                "own_value_added_loss_bil": float(result.get("own_value_added_loss_bil") or 0.0),
+                "spillover_value_added_loss_bil": float(result.get("spillover_value_added_loss_bil") or 0.0),
+                "total_operating_profit_loss_bil": total_op,
+                "max_propagation_depth": prop_depth,
+            }
+            breakdown_nodes = [
                 {
                     "node_id": item["node_id"],
+                    "name_zh": item.get("name_zh", ""),
+                    "short_en": item.get("short_en", ""),
+                    "layer_id": item.get("layer_id"),
                     "severity_pct": item["severity_pct"],
                     "depth": item["depth"],
+                    "is_trigger": bool(item.get("is_trigger")),
                     "revenue_at_risk_bil": item["revenue_at_risk_bil"],
                     "value_added_loss_bil": item["value_added_loss_bil"],
                     "operating_profit_loss_bil": item["operating_profit_loss_bil"],
                 }
                 for item in result["affected_nodes"]
             ]
+
+        structured_breakdown: Dict[str, Any] = {
+            "schema_version": 2,
+            "scenario_type": scenario_type,
+            "margin_basis": margin_basis,
+            "scenario_label": resolved_label,
+            "request_params": request_params or {},
+            "totals": totals,
+            "affected_count": int(result.get("affected_count") or 0),
+            "nodes": breakdown_nodes,
+            "simulation_result": result,
+        }
 
         cursor.execute(
             """
@@ -678,19 +747,21 @@ def _log_simulation_to_db(
             (
                 scenario_type,
                 margin_basis,
-                scenario_label or result.get("scenario_label"),
+                resolved_label,
                 trigger_node_id,
                 shock_mag,
                 duration_days,
                 prop_depth,
                 total_va,
                 total_op,
-                json.dumps(breakdown, ensure_ascii=False),
+                json.dumps(structured_breakdown, ensure_ascii=False),
             ),
         )
         conn.commit()
+        return int(cursor.lastrowid) if cursor.lastrowid is not None else None
     except Exception as exc:
         logger.warning("Failed to persist shock_simulation_logs entry: %s", exc)
+        return None
     finally:
         if conn is not None:
             conn.close()
@@ -1196,7 +1267,20 @@ def simulate_supply_shock(
     }
 
     if log_to_db:
-        _log_simulation_to_db(result, db_path=db_path)
+        sim_id = _log_simulation_to_db(
+            result,
+            db_path=db_path,
+            scenario_type="SINGLE_SUPPLY",
+            request_params={
+                "node_id": trigger_node_id,
+                "shock_pct": shock_pct_clamped,
+                "duration_days": duration_days,
+                "max_depth": max_depth,
+                "margin_basis": margin_basis,
+            },
+        )
+        if sim_id is not None:
+            result["simulation_id"] = sim_id
 
     return result
 
@@ -2080,12 +2164,29 @@ def simulate_multi_shock(
     }
 
     if log_to_db:
-        _log_simulation_to_db(
+        sim_id = _log_simulation_to_db(
             result,
             db_path=db_path,
             scenario_type=scenario_type,
             scenario_label=scenario_label,
+            request_params={
+                "triggers": [
+                    {"node_id": nid, "shock_magnitude_pct": round(pct, 2)}
+                    for nid, pct in sorted(trigger_pct_by_id.items())
+                ],
+                "blocked_edges": [
+                    {"source_node_id": u, "target_node_id": v, "block_pct": round(bp, 2)}
+                    for (u, v), bp in sorted(blocked_pct_by_pair.items())
+                ],
+                "duration_days": duration_days,
+                "max_depth": max_depth,
+                "margin_basis": margin_basis,
+                "correlation_mode": correlation_mode,
+                "scenario_label": scenario_label,
+            },
         )
+        if sim_id is not None:
+            result["simulation_id"] = sim_id
 
     return result
 
@@ -2574,12 +2675,26 @@ def simulate_demand_shock(
     }
 
     if log_to_db:
-        _log_simulation_to_db(
+        sim_id = _log_simulation_to_db(
             result,
             db_path=db_path,
             scenario_type="DEMAND_PULL",
             scenario_label=scenario_label,
+            request_params={
+                "demand_triggers": [
+                    {"node_id": nid, "contraction_pct": round(pct, 2)}
+                    for nid, pct in sorted(trigger_pct_by_id.items())
+                ],
+                "duration_days": duration_days,
+                "max_depth": max_depth,
+                "margin_basis": margin_basis,
+                "bullwhip_lambda": round(bullwhip_lambda_f, 3),
+                "capex_accelerator": round(capex_accelerator_f, 3),
+                "scenario_label": scenario_label,
+            },
         )
+        if sim_id is not None:
+            result["simulation_id"] = sim_id
 
     return result
 
@@ -2764,3 +2879,729 @@ def get_simulation_presets(db_path: Optional[Path] = None) -> Dict[str, Any]:
         "demand": demand_presets,
         "all": geopolitical_presets + demand_presets,
     }
+
+
+# ==============================================================================
+# Phase 3B Module 3: Portfolio Indirect Single-Source Exposure X-Ray Engine
+# ==============================================================================
+
+
+def _classify_portfolio_hhi(hhi: float) -> str:
+    val = float(hhi or 0.0)
+    if val >= 5000.0:
+        return "MONOPOLY_RISK"
+    if val >= 2500.0:
+        return "HIGHLY_CONCENTRATED"
+    if val >= 1500.0:
+        return "MODERATELY_CONCENTRATED"
+    return "COMPETITIVE"
+
+
+def _node_country(nd: Dict[str, Any]) -> str:
+    meta = nd.get("metadata") or {}
+    return str(nd.get("headquarters_country") or meta.get("country") or "UNKNOWN").strip().upper()
+
+
+def get_portfolio_presets(db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """
+    回傳 3 組內建代表性科技投資組合預設範本 (動態對齊資料庫節點名稱、代號與國別)：
+    1. us_ai_big3: 美股 AI 核心三巨頭 (表面 100% 美國，透視深層 TW/JP/NL 間接依賴)
+    2. phlx_semi_proxy: 費城半導體精選
+    3. taiwan_semi_core: 台灣半導體供應鏈核心
+    """
+    graph = load_supply_graph(db_path=db_path)
+
+    raw_presets = [
+        {
+            "preset_id": "us_ai_big3",
+            "title_zh": "美股 AI 核心三巨頭",
+            "title_en": "US AI Core Big 3",
+            "description": "帳面 100% 美國本土上市巨頭（NVIDIA 40% / Apple 30% / Microsoft 30%），用於演示表面國別分散假象與深層台灣/日本/荷蘭間接瓶頸穿透曝險。",
+            "holdings": [
+                {"node_id": "COMP_NVIDIA", "weight_pct": 40.0},
+                {"node_id": "COMP_APPLE", "weight_pct": 30.0},
+                {"node_id": "COMP_MICROSOFT", "weight_pct": 30.0},
+            ],
+        },
+        {
+            "preset_id": "phlx_semi_proxy",
+            "title_zh": "費城半導體精選",
+            "title_en": "PHLX Semi Proxy (SOX Core)",
+            "description": "涵蓋 AI 晶片設計、晶圓代工與微影設備之費半核心配置（NVDA 20% / AVGO 20% / TSMC 15% / AMD 15% / ASML 15% / QCOM 15%），透視上游材料與次系統共同瓶頸。",
+            "holdings": [
+                {"node_id": "COMP_NVIDIA", "weight_pct": 20.0},
+                {"node_id": "COMP_BROADCOM", "weight_pct": 20.0},
+                {"node_id": "COMP_TSMC", "weight_pct": 15.0},
+                {"node_id": "COMP_AMD", "weight_pct": 15.0},
+                {"node_id": "COMP_ASML", "weight_pct": 15.0},
+                {"node_id": "COMP_QUALCOMM", "weight_pct": 15.0},
+            ],
+        },
+        {
+            "preset_id": "taiwan_semi_core",
+            "title_zh": "台灣半導體供應鏈核心",
+            "title_en": "Taiwan Semiconductor Supply Chain Core",
+            "description": "聚焦台灣晶圓代工、IC 設計、AI 伺服器組裝、封測與電源散熱核心（台積電 45% / 聯發科 20% / 鴻海 15% / 日月光 10% / 台達電 10%），檢視對歐美日設備與材料之隱藏依賴。",
+            "holdings": [
+                {"node_id": "COMP_TSMC", "weight_pct": 45.0},
+                {"node_id": "COMP_MEDIATEK", "weight_pct": 20.0},
+                {"node_id": "COMP_FOXCONN", "weight_pct": 15.0},
+                {"node_id": "COMP_ASE_GROUP", "weight_pct": 10.0},
+                {"node_id": "COMP_DELTA_ELEC", "weight_pct": 10.0},
+            ],
+        },
+    ]
+
+    presets: List[Dict[str, Any]] = []
+    for p in raw_presets:
+        enriched_holdings: List[Dict[str, Any]] = []
+        for h in p["holdings"]:
+            nid = h["node_id"]
+            if nid not in graph.nodes_data:
+                continue
+            nd = graph.nodes_data[nid]
+            meta = nd.get("metadata") or {}
+            enriched_holdings.append(
+                {
+                    "node_id": nid,
+                    "weight_pct": float(h["weight_pct"]),
+                    "name_zh": nd["name_zh"],
+                    "name_en": nd["name_en"],
+                    "short_en": meta.get("short_en", ""),
+                    "layer_id": nd["layer_id"],
+                    "ticker": nd.get("ticker") or meta.get("ticker"),
+                    "headquarters_country": _node_country(nd),
+                }
+            )
+        presets.append(
+            {
+                "preset_id": p["preset_id"],
+                "title_zh": p["title_zh"],
+                "title_en": p["title_en"],
+                "description": p["description"],
+                "holdings": enriched_holdings,
+            }
+        )
+    return presets
+
+
+def analyze_portfolio_xray(
+    holdings: List[Dict[str, Any]],
+    shock_magnitude_pct: float = 50.0,
+    duration_days: int = 90,
+    max_depth: int = 5,
+    margin_basis: str = "ttm",
+    graph: Optional[SupplyGraphCache] = None,
+    t_matrix_bundle: Optional[TransmissionContext] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    投資組合間接單一瓶頸曝險 X 光掃描 (Portfolio Indirect Single-Source Exposure X-Ray)：
+    - 嚴格複用 Phase 1/3A 共單調 Ghosh 波前引擎與共享 TransmissionContext（單次 SQLite 讀取，零捏造啟發權重）。
+    - 自動正規化持股權重至 sum(w_h) = 1.0，計算持股集中度 HHI。
+    - 遍歷全網 101 個上游候選衝擊源 k，精確量化：
+        portfolio_weighted_severity_pct = sum_{h in H} w_h * severity(k -> h)  in [0, shock_magnitude_pct]
+        indirect_weighted_severity_pct  = sum_{h in H, h != k} w_h * severity(k -> h)
+      嚴格分離 hidden_chokepoints (未直接持有且間接加權衝擊 > 0) 與 top_all_risks (含直接持股)。
+    - 對全網 11 個總部國別執行 simulate_multi_shock (common_factor) 計算精確帳面國別權重 (Surface) vs.
+      穿透國別脆弱度 (Look-Through) 與正規化相對風險份額 (relative_risk_share_pct)。
+    """
+    if graph is None:
+        graph = load_supply_graph(db_path)
+
+    if margin_basis not in ("ttm", "through_the_cycle"):
+        raise ValueError(f"不支援之 margin_basis: {margin_basis} (僅允許 'ttm' 或 'through_the_cycle')")
+
+    if not holdings or len(holdings) == 0:
+        raise ValueError("holdings 不可為空，須至少包含一檔持股")
+
+    shock_pct_f = float(shock_magnitude_pct)
+    if not math.isfinite(shock_pct_f) or shock_pct_f <= 0.0 or shock_pct_f > 100.0:
+        raise ValueError("shock_magnitude_pct 必須位於 (0, 100] 區間")
+
+    duration_days = max(1, min(int(duration_days), 365))
+    max_depth = max(1, min(int(max_depth), 10))
+
+    # 1. 驗證並正規化持股權重 (sum(w_h) == 1.0，禁止重複與無效節點)
+    seen_ids = set()
+    raw_weights: List[Tuple[str, float]] = []
+    for item in holdings:
+        nid = str(item.get("node_id") or "").strip()
+        if not nid:
+            raise ValueError("持股清單包含空白 node_id")
+        if nid in seen_ids:
+            raise ValueError(f"持股清單包含重複節點: {nid}")
+        if nid not in graph.id_to_idx:
+            raise ValueError(f"節點不存在: {nid}")
+        raw_w_val = item.get("weight_pct")
+        if raw_w_val is None or isinstance(raw_w_val, bool):
+            raise ValueError(f"節點 {nid} 權重必須為大於 0 之有限數值")
+        try:
+            raw_w = float(raw_w_val)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"節點 {nid} 權重必須為大於 0 之有限數值") from exc
+        if not math.isfinite(raw_w) or raw_w <= 0.0:
+            raise ValueError(f"節點 {nid} 權重必須為大於 0 之有限數值")
+        seen_ids.add(nid)
+        raw_weights.append((nid, raw_w))
+
+    raw_weight_sum = sum(w for _, w in raw_weights)
+    if raw_weight_sum <= 0.0:
+        raise ValueError("持股權重總和必須大於 0")
+
+    holding_weight_map: Dict[str, float] = {nid: w / raw_weight_sum for nid, w in raw_weights}
+    holding_raw_map: Dict[str, float] = {nid: w for nid, w in raw_weights}
+
+    normalized_holdings: List[Dict[str, Any]] = []
+    surface_country_acc: Dict[str, float] = {}
+    for nid, raw_w in raw_weights:
+        w_h = holding_weight_map[nid]
+        w_pct = w_h * 100.0
+        nd = graph.nodes_data[nid]
+        meta = nd.get("metadata") or {}
+        hq_c = _node_country(nd)
+        surface_country_acc[hq_c] = surface_country_acc.get(hq_c, 0.0) + w_pct
+        normalized_holdings.append(
+            {
+                "node_id": nid,
+                "name_zh": nd["name_zh"],
+                "name_en": nd["name_en"],
+                "short_en": meta.get("short_en", ""),
+                "layer_id": nd["layer_id"],
+                "ticker": nd.get("ticker") or meta.get("ticker"),
+                "headquarters_country": hq_c,
+                "input_weight_pct": round(raw_w, 4),
+                "normalized_weight_pct": round(w_pct, 2),
+                "weight_fraction": round(w_h, 6),
+            }
+        )
+
+    portfolio_hhi = round(sum((w * 100.0) ** 2 for w in holding_weight_map.values()), 2)
+    portfolio_hhi_tier = _classify_portfolio_hhi(portfolio_hhi)
+
+    # 2. 共用單次建構之稀疏傳導上下文
+    if isinstance(t_matrix_bundle, TransmissionContext) and t_matrix_bundle.duration_days == duration_days:
+        ctx = t_matrix_bundle
+    else:
+        ctx = build_transmission_context(graph, duration_days=duration_days)
+
+    # 預索引所有物理單源獨家有向邊 (u -> v)，供嚴格判定 is_single_source_chokepoint
+    single_source_pairs = {
+        (e["source_node_id"], e["target_node_id"])
+        for e in graph.edges
+        if e.get("relation_type") in PROPAGATION_RELATION_TYPES and bool(e.get("is_single_source"))
+    }
+
+    # 3. 遍歷全網 101 個候選瓶頸節點 k
+    all_candidates: List[Dict[str, Any]] = []
+    for k_id in graph.node_ids:
+        sim = simulate_supply_shock(
+            trigger_node_id=k_id,
+            shock_magnitude_pct=shock_pct_f,
+            max_depth=max_depth,
+            duration_days=duration_days,
+            margin_basis=margin_basis,
+            graph=graph,
+            t_matrix_bundle=ctx,
+            log_to_db=False,
+        )
+        aff_by_id = {a["node_id"]: a for a in sim["affected_nodes"]}
+
+        port_sev = 0.0
+        ind_sev = 0.0
+        port_va = 0.0
+        port_op = 0.0
+        holding_impacts: List[Dict[str, Any]] = []
+        is_single_source_cp = False
+
+        for h_id, w_h in holding_weight_map.items():
+            aff = aff_by_id.get(h_id)
+            if not aff:
+                continue
+            sev_pct = float(aff.get("severity_pct") or 0.0)
+            if sev_pct <= 0.0:
+                continue
+
+            is_direct = h_id == k_id
+            w_contrib = w_h * sev_pct
+            va_loss_h = float(aff.get("value_added_loss_bil") or 0.0)
+            op_loss_h = float(aff.get("operating_profit_loss_bil") or 0.0)
+            path = list(aff.get("path") or [k_id, h_id])
+
+            port_sev += w_contrib
+            if not is_direct:
+                ind_sev += w_contrib
+                if len(path) >= 2 and (path[0], path[1]) in single_source_pairs:
+                    is_single_source_cp = True
+            port_va += w_h * va_loss_h
+            port_op += w_h * op_loss_h
+
+            h_nd = graph.nodes_data[h_id]
+            h_meta = h_nd.get("metadata") or {}
+            holding_impacts.append(
+                {
+                    "holding_id": h_id,
+                    "name_zh": h_nd["name_zh"],
+                    "name_en": h_nd["name_en"],
+                    "short_en": h_meta.get("short_en", ""),
+                    "layer_id": h_nd["layer_id"],
+                    "weight_pct": round(w_h * 100.0, 2),
+                    "severity_pct": round(sev_pct, 2),
+                    "weighted_contribution_pct": round(w_contrib, 3),
+                    "depth": int(aff.get("depth") or 0),
+                    "bottleneck_path": path,
+                    "is_direct_holding": is_direct,
+                    "value_added_loss_bil": round(va_loss_h, 3),
+                    "operating_profit_loss_bil": round(op_loss_h, 3),
+                }
+            )
+
+        if not holding_impacts:
+            continue
+
+        holding_impacts.sort(
+            key=lambda x: (x["weighted_contribution_pct"], x["severity_pct"], x["holding_id"]),
+            reverse=True,
+        )
+
+        k_nd = graph.nodes_data[k_id]
+        k_meta = k_nd.get("metadata") or {}
+        clamped_port_sev = round(min(max(port_sev, 0.0), shock_pct_f), 3)
+        clamped_ind_sev = round(min(max(ind_sev, 0.0), shock_pct_f), 3)
+        is_direct_holding = k_id in holding_weight_map
+
+        all_candidates.append(
+            {
+                "node_id": k_id,
+                "name_zh": k_nd["name_zh"],
+                "name_en": k_nd["name_en"],
+                "short_en": k_meta.get("short_en", ""),
+                "layer_id": k_nd["layer_id"],
+                "entity_scope": k_nd.get("entity_scope") or "CONSOLIDATED",
+                "ticker": k_nd.get("ticker") or k_meta.get("ticker"),
+                "headquarters_country": _node_country(k_nd),
+                "elasticity_score": k_nd.get("elasticity_score"),
+                "global_market_share_pct": k_nd.get("global_market_share_pct"),
+                "is_direct_holding": is_direct_holding,
+                "direct_holding_weight_pct": round(holding_weight_map.get(k_id, 0.0) * 100.0, 2),
+                "is_single_source_chokepoint": is_single_source_cp,
+                "portfolio_weighted_severity_pct": clamped_port_sev,
+                "indirect_weighted_severity_pct": clamped_ind_sev,
+                "affected_holdings_count": len(holding_impacts),
+                "indirect_affected_holdings_count": sum(
+                    1 for x in holding_impacts if not x["is_direct_holding"]
+                ),
+                "portfolio_weighted_va_loss_bil": round(port_va, 3),
+                "portfolio_weighted_op_loss_bil": round(port_op, 3),
+                "systemic_spillover_va_loss_bil": sim["spillover_value_added_loss_bil"],
+                "holding_impacts": holding_impacts,
+            }
+        )
+
+    hidden_chokepoints = [
+        c
+        for c in all_candidates
+        if (not c["is_direct_holding"]) and c["indirect_weighted_severity_pct"] > 0.0
+    ]
+    hidden_chokepoints.sort(
+        key=lambda x: (
+            x["indirect_weighted_severity_pct"],
+            x["affected_holdings_count"],
+            x["portfolio_weighted_va_loss_bil"],
+            x["node_id"],
+        ),
+        reverse=True,
+    )
+
+    top_all_risks = [c for c in all_candidates if c["portfolio_weighted_severity_pct"] > 0.0]
+    top_all_risks.sort(
+        key=lambda x: (
+            x["portfolio_weighted_severity_pct"],
+            x["affected_holdings_count"],
+            x["portfolio_weighted_va_loss_bil"],
+            x["node_id"],
+        ),
+        reverse=True,
+    )
+
+    # 4. 帳面國別權重 (Surface) vs. 計量穿透國別曝險 (Look-Through via simulate_multi_shock common_factor)
+    nodes_by_country: Dict[str, List[str]] = {}
+    for nid, nd in graph.nodes_data.items():
+        c_code = _node_country(nd)
+        nodes_by_country.setdefault(c_code, []).append(nid)
+
+    surface_country_exposure = [
+        {
+            "country": c_code,
+            "weight_pct": round(w_pct, 2),
+            "holding_count": sum(
+                1 for h in normalized_holdings if h["headquarters_country"] == c_code
+            ),
+        }
+        for c_code, w_pct in sorted(
+            surface_country_acc.items(), key=lambda kv: (-kv[1], kv[0])
+        )
+    ]
+
+    lookthrough_rows: List[Dict[str, Any]] = []
+    for c_code in sorted(nodes_by_country.keys()):
+        c_nodes = sorted(nodes_by_country[c_code])
+        csim = simulate_multi_shock(
+            triggers=[{"node_id": nid, "shock_magnitude_pct": shock_pct_f} for nid in c_nodes],
+            blocked_edges=[],
+            duration_days=duration_days,
+            max_depth=max_depth,
+            margin_basis=margin_basis,
+            correlation_mode="common_factor",
+            graph=graph,
+            t_matrix_bundle=ctx,
+            log_to_db=False,
+        )
+        c_aff_map = {a["node_id"]: a for a in csim["affected_nodes"]}
+
+        c_port_sev = 0.0
+        c_ind_sev = 0.0
+        c_dir_sev = 0.0
+        c_aff_count = 0
+        c_ind_count = 0
+
+        for h_id, w_h in holding_weight_map.items():
+            aff = c_aff_map.get(h_id)
+            if not aff:
+                continue
+            sev_pct = float(aff.get("severity_pct") or 0.0)
+            if sev_pct <= 0.0:
+                continue
+            c_aff_count += 1
+            contrib = w_h * sev_pct
+            c_port_sev += contrib
+            h_country = _node_country(graph.nodes_data[h_id])
+            if h_country == c_code:
+                c_dir_sev += contrib
+            else:
+                c_ind_sev += contrib
+                c_ind_count += 1
+
+        lookthrough_rows.append(
+            {
+                "country": c_code,
+                "country_node_count": len(c_nodes),
+                "surface_weight_pct": round(surface_country_acc.get(c_code, 0.0), 2),
+                "portfolio_weighted_severity_pct": round(min(max(c_port_sev, 0.0), shock_pct_f), 3),
+                "direct_weighted_severity_pct": round(min(max(c_dir_sev, 0.0), shock_pct_f), 3),
+                "indirect_weighted_severity_pct": round(min(max(c_ind_sev, 0.0), shock_pct_f), 3),
+                "affected_holdings_count": c_aff_count,
+                "indirect_affected_holdings_count": c_ind_count,
+                "relative_risk_share_pct": 0.0,
+            }
+        )
+
+    total_lt_sev = sum(r["portfolio_weighted_severity_pct"] for r in lookthrough_rows)
+    if total_lt_sev > 1e-9:
+        for r in lookthrough_rows:
+            r["relative_risk_share_pct"] = round(
+                (r["portfolio_weighted_severity_pct"] / total_lt_sev) * 100.0, 2
+            )
+
+    lookthrough_rows.sort(
+        key=lambda x: (
+            x["portfolio_weighted_severity_pct"],
+            x["indirect_weighted_severity_pct"],
+            x["surface_weight_pct"],
+            x["country"],
+        ),
+        reverse=True,
+    )
+
+    return {
+        "parameters": {
+            "shock_magnitude_pct": round(shock_pct_f, 2),
+            "duration_days": duration_days,
+            "max_depth": max_depth,
+            "margin_basis": margin_basis,
+            "raw_weight_sum_pct": round(raw_weight_sum, 4),
+            "was_weight_normalized": abs(raw_weight_sum - 100.0) > 1e-4,
+        },
+        "holdings": normalized_holdings,
+        "summary": {
+            "holdings_count": len(normalized_holdings),
+            "portfolio_hhi": portfolio_hhi,
+            "portfolio_hhi_tier": portfolio_hhi_tier,
+            "hidden_chokepoints_count": len(hidden_chokepoints),
+            "single_source_hidden_count": sum(
+                1 for c in hidden_chokepoints if c["is_single_source_chokepoint"]
+            ),
+            "top_hidden_chokepoint": hidden_chokepoints[0]["node_id"] if hidden_chokepoints else None,
+            "top_hidden_chokepoint_name_zh": hidden_chokepoints[0]["name_zh"] if hidden_chokepoints else None,
+            "top_hidden_indirect_severity_pct": (
+                hidden_chokepoints[0]["indirect_weighted_severity_pct"] if hidden_chokepoints else 0.0
+            ),
+            "surface_countries_count": len(surface_country_exposure),
+            "lookthrough_exposed_countries_count": sum(
+                1 for c in lookthrough_rows if c["portfolio_weighted_severity_pct"] > 0.0
+            ),
+        },
+        "portfolio_hhi": portfolio_hhi,
+        "portfolio_hhi_tier": portfolio_hhi_tier,
+        "surface_country_exposure": surface_country_exposure,
+        "lookthrough_country_exposure": lookthrough_rows,
+        "hidden_chokepoints": hidden_chokepoints,
+        "top_all_risks": top_all_risks,
+    }
+
+
+# ==============================================================================
+# Phase 3B Module 4: Persisted Simulation History Queries (shock_simulation_logs)
+# ==============================================================================
+
+
+def _parse_history_breakdown(raw: Any) -> Dict[str, Any]:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, list):
+        return {"schema_version": 1, "nodes": raw, "totals": {}, "request_params": {}}
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                return parsed
+            if isinstance(parsed, list):
+                return {"schema_version": 1, "nodes": parsed, "totals": {}, "request_params": {}}
+        except Exception:
+            pass
+    return {"schema_version": 0, "nodes": [], "totals": {}, "request_params": {}}
+
+
+def list_simulation_history(
+    limit: int = 25,
+    scenario_type: Optional[str] = None,
+    margin_basis: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """查詢最近持久化模擬紀錄 (依 simulation_id DESC 最新優先)，含雙語觸發名稱與核心 KPI"""
+    safe_limit = max(1, min(int(limit), 100))
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = get_db_connection(db_path)
+        cursor = conn.cursor()
+
+        clauses: List[str] = []
+        params: List[Any] = []
+        if scenario_type:
+            clauses.append("s.scenario_type = ?")
+            params.append(scenario_type)
+        if margin_basis:
+            clauses.append("s.margin_basis = ?")
+            params.append(margin_basis)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        total_matching = int(
+            cursor.execute(
+                f"SELECT count(*) FROM shock_simulation_logs s {where_sql}",
+                params,
+            ).fetchone()[0]
+        )
+
+        cursor.execute(
+            f"""
+            SELECT
+                s.simulation_id,
+                s.scenario_type,
+                s.margin_basis,
+                s.scenario_label,
+                s.shock_trigger_node,
+                s.shock_magnitude_pct,
+                s.duration_days,
+                s.propagation_depth,
+                s.total_estimated_impact_usd_bil,
+                s.total_operating_profit_loss_usd_bil,
+                s.result_breakdown,
+                s.executed_at,
+                n.name_zh AS trigger_name_zh,
+                n.name_en AS trigger_name_en,
+                n.layer_id AS trigger_layer_id,
+                n.metadata AS trigger_metadata
+            FROM shock_simulation_logs s
+            LEFT JOIN nodes n ON s.shock_trigger_node = n.node_id
+            {where_sql}
+            ORDER BY s.simulation_id DESC
+            LIMIT ?
+            """,
+            params + [safe_limit],
+        )
+
+        items: List[Dict[str, Any]] = []
+        for row in cursor.fetchall():
+            r = dict(row)
+            meta = {}
+            raw_meta = r.pop("trigger_metadata", None)
+            if isinstance(raw_meta, str):
+                try:
+                    meta = json.loads(raw_meta)
+                except Exception:
+                    meta = {}
+            elif isinstance(raw_meta, dict):
+                meta = raw_meta
+
+            bd = _parse_history_breakdown(r.pop("result_breakdown", None))
+            totals = bd.get("totals") if isinstance(bd.get("totals"), dict) else {}
+            req_params = bd.get("request_params") if isinstance(bd.get("request_params"), dict) else {}
+            nodes_list = bd.get("nodes") if isinstance(bd.get("nodes"), list) else []
+
+            affected_count = int(
+                bd.get("affected_count")
+                if bd.get("affected_count") is not None
+                else totals.get("affected_count", len(nodes_list))
+            )
+
+            rev_risk_val = totals.get("total_revenue_at_risk_bil")
+            if rev_risk_val is None:
+                rev_risk_val = totals.get("total_bullwhip_revenue_loss_bil")
+            if rev_risk_val is None and nodes_list:
+                rev_risk_val = round(
+                    sum(
+                        float(
+                            n.get("revenue_at_risk_bil")
+                            or n.get("bullwhip_revenue_loss_bil")
+                            or 0.0
+                        )
+                        for n in nodes_list
+                        if isinstance(n, dict)
+                    ),
+                    2,
+                )
+
+            items.append(
+                {
+                    "simulation_id": int(r["simulation_id"]),
+                    "scenario_type": r["scenario_type"] or "SINGLE_SUPPLY",
+                    "margin_basis": r["margin_basis"] or "ttm",
+                    "scenario_label": r["scenario_label"],
+                    "shock_trigger_node": r["shock_trigger_node"],
+                    "trigger_name_zh": r["trigger_name_zh"],
+                    "trigger_name_en": r["trigger_name_en"],
+                    "trigger_short_en": meta.get("short_en", "") if meta else "",
+                    "trigger_layer_id": r["trigger_layer_id"],
+                    "shock_magnitude_pct": float(r["shock_magnitude_pct"] or 0.0),
+                    "duration_days": int(r["duration_days"] or 90),
+                    "propagation_depth": int(r["propagation_depth"] or 0),
+                    "affected_count": affected_count,
+                    "total_value_added_loss_bil": float(r["total_estimated_impact_usd_bil"] or 0.0),
+                    "total_operating_profit_loss_bil": float(r["total_operating_profit_loss_usd_bil"] or 0.0),
+                    "total_revenue_at_risk_bil": float(rev_risk_val or 0.0),
+                    "total_linear_va_loss_bil": totals.get("total_linear_va_loss_bil"),
+                    "total_bullwhip_va_loss_bil": totals.get("total_bullwhip_va_loss_bil"),
+                    "total_exporter_revenue_foregone_bil": totals.get("total_exporter_revenue_foregone_bil"),
+                    "trigger_count": totals.get("trigger_count"),
+                    "blocked_edge_count": totals.get("blocked_edge_count"),
+                    "correlation_mode": req_params.get("correlation_mode"),
+                    "has_replay_payload": isinstance(bd.get("simulation_result"), dict),
+                    "request_params": req_params,
+                    "executed_at": r["executed_at"],
+                }
+            )
+
+        return {
+            "data": items,
+            "summary": {
+                "count": len(items),
+                "total_matching": total_matching,
+                "limit": safe_limit,
+            },
+        }
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def get_simulation_history_detail(
+    simulation_id: int,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """依 simulation_id 取得單筆完整模擬快照與結構化 result_breakdown（供畫布重播與情境 A/B 對照）"""
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = get_db_connection(db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                s.simulation_id,
+                s.scenario_type,
+                s.margin_basis,
+                s.scenario_label,
+                s.shock_trigger_node,
+                s.shock_magnitude_pct,
+                s.duration_days,
+                s.propagation_depth,
+                s.total_estimated_impact_usd_bil,
+                s.total_operating_profit_loss_usd_bil,
+                s.result_breakdown,
+                s.executed_at,
+                n.name_zh AS trigger_name_zh,
+                n.name_en AS trigger_name_en,
+                n.layer_id AS trigger_layer_id,
+                n.metadata AS trigger_metadata
+            FROM shock_simulation_logs s
+            LEFT JOIN nodes n ON s.shock_trigger_node = n.node_id
+            WHERE s.simulation_id = ?
+            """,
+            (int(simulation_id),),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return None
+
+        r = dict(row)
+        meta = {}
+        raw_meta = r.pop("trigger_metadata", None)
+        if isinstance(raw_meta, str):
+            try:
+                meta = json.loads(raw_meta)
+            except Exception:
+                meta = {}
+        elif isinstance(raw_meta, dict):
+            meta = raw_meta
+
+        bd = _parse_history_breakdown(r.pop("result_breakdown", None))
+        return {
+            "simulation_id": int(r["simulation_id"]),
+            "scenario_type": r["scenario_type"] or "SINGLE_SUPPLY",
+            "margin_basis": r["margin_basis"] or "ttm",
+            "scenario_label": r["scenario_label"],
+            "shock_trigger_node": r["shock_trigger_node"],
+            "trigger_name_zh": r["trigger_name_zh"],
+            "trigger_name_en": r["trigger_name_en"],
+            "trigger_short_en": meta.get("short_en", "") if meta else "",
+            "trigger_layer_id": r["trigger_layer_id"],
+            "shock_magnitude_pct": float(r["shock_magnitude_pct"] or 0.0),
+            "duration_days": int(r["duration_days"] or 90),
+            "propagation_depth": int(r["propagation_depth"] or 0),
+            "total_value_added_loss_bil": float(r["total_estimated_impact_usd_bil"] or 0.0),
+            "total_operating_profit_loss_bil": float(r["total_operating_profit_loss_usd_bil"] or 0.0),
+            "executed_at": r["executed_at"],
+            "result_breakdown": bd,
+        }
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def delete_simulation_history(
+    simulation_id: int,
+    db_path: Optional[Path] = None,
+) -> bool:
+    """刪除指定 simulation_id 之歷史紀錄；成功回傳 True，不存在回傳 False"""
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = get_db_connection(db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            "DELETE FROM shock_simulation_logs WHERE simulation_id = ?",
+            (int(simulation_id),),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        if conn is not None:
+            conn.close()

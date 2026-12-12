@@ -6,7 +6,7 @@
 
 - **初學者**：透過 8 站互動式故事導覽 (`BeginnerTour`) 與可切換之物理供給拓撲視角，理解晶片從矽砂、EUV 光罩基板、ABF 膜到 AI 資料中心機櫃的完整鏈路。
 - **求職者**：橫跨 4 大理工科系與 4 大經濟/商管/外語/法律學門的招募對照 (`CareerBar`)、層級職缺天梯與企業專屬職務方向。
-- **投資人與研究員**：透過 HHI 市場集中度、3Y–4Y 年度財報趨勢圖、分離式地緣政治濾鏡（實體清單 / 出口管制 / CHIPS 法案受惠）、373 條邊質化產業註記、35 筆真實出口管制法規引用，以及三頁籤模擬工作室 (`ShockModal`：單點斷鏈 / 地緣多點切邊 / 反向需求長鞭並列) 與全網系統性風險榜 (`SystemicRiskDrawer`) 進行量化研究。
+- **投資人與研究員**：透過 HHI 市場集中度、3Y–4Y 年度財報趨勢圖、分離式地緣政治濾鏡（實體清單 / 出口管制 / CHIPS 法案受惠）、373 條邊質化產業註記、35 筆真實出口管制法規引用、四頁籤模擬工作室 (`ShockModal`：單點斷鏈 / 地緣多點切邊 / 反向需求長鞭並列 / 情境 A/B 對照與歷史紀錄重播)、投資組合間接曝險 X 光掃描 (`PortfolioXRayDrawer`)、URL 深層分享連結、CSV/JSON 報表匯出，以及全網系統性風險榜 (`SystemicRiskDrawer`) 進行量化研究。
 
 ---
 
@@ -21,7 +21,8 @@
 |    * 4 向分流 Handle + 同欄繞弧 AtlasFlowEdge + O(deg) 零重建 HoverStore    |
 |  - 可收合 8 層 / 48 MECE 次產業手風琴側邊欄 (LayerNav: w-80 ↔ w-12 窄條)     |
 |  - 節點深度洞察抽屜 (DetailPanel: 3Y-4Y SVG 趨勢圖 + 邊 qualitative_notes)   |
-|  - React.lazy 延遲載入：ShockModal + SystemicRiskDrawer (含用戶端參數快取)   |
+|  - React.lazy 延遲載入：ShockModal + SystemicRiskDrawer + PortfolioXRayDrawer|
+|  - URL 深層連結還原 (urlState.ts)、情境差異對照 (scenarioDiff.ts) 與 CSV/JSON|
 |  - 全域 Ctrl+K 鍵盤搜尋列 + 投資人/求職/初學者零衝突模式控制 (App.tsx)       |
 +-----------------------------------------------------------------------------+
                                       |
@@ -82,7 +83,11 @@ Tech_Supply_Chain_Atlas/
 │       ├── types/atlas.ts             # TypeScript API/領域強型別契約
 │       ├── utils/
 │       │   ├── formatters.ts          # 雙語名稱解析與 DOJ/FTC HHI 視覺分級
-│       │   └── graphLayout.ts         # 雙向 Sugiyama 重心法與分類序/拓撲序排版引擎
+│       │   ├── graphLayout.ts         # 雙向 Sugiyama 重心法與分類序/拓撲序排版引擎
+│       │   ├── simulationOverlay.ts   # 畫布熱圖覆蓋層與頂部狀態條建構器
+│       │   ├── scenarioDiff.ts        # 情境 A vs. B 差異分解與歷史快照正規化器
+│       │   ├── urlState.ts            # URL 深層連結序列化/解析與剪貼簿安全複製
+│       │   └── exportReport.ts        # UTF-8 BOM + 公式注入防護 CSV 與 JSON 匯出器
 │       ├── data/
 │       │   ├── investorData.ts        # SSOT 財務解析器與分離式投資人濾鏡邏輯
 │       │   ├── careerData.ts          # 8 跨領域學門與 8 層級求職天梯資料
@@ -92,6 +97,7 @@ Tech_Supply_Chain_Atlas/
 │       │   ├── LayerNav/LayerNav.tsx
 │       │   ├── DetailPanel/DetailPanel.tsx
 │       │   ├── ShockModal/ShockModal.tsx
+│       │   ├── PortfolioXRayDrawer/PortfolioXRayDrawer.tsx
 │       │   ├── SystemicRiskDrawer/SystemicRiskDrawer.tsx
 │       │   ├── InvestorNav/InvestorBar.tsx
 │       │   ├── CareerNav/CareerBar.tsx
@@ -119,12 +125,17 @@ Tech_Supply_Chain_Atlas/
 | `POST /api/v1/simulate/multi-shock` | 無（寫入稽核日誌） | 多點同時斷鏈與雙邊出口管制切邊模擬（回傳買方 VAaR、`exporter_losses` 與 `applied_restrictions`） |
 | `POST /api/v1/simulate/demand-shock` | 無（寫入稽核日誌） | 反向 Leontief 需求砍單與長鞭並列模擬（同步輸出 `linear_*` 與 `bullwhip_*` 指標與外部性警示） |
 | `GET /api/v1/simulate/systemic-risk` | 記憶體快取 + `ETag` (`304`) | 101 家企業全網系統性外溢 VAaR 排行榜（支援 `shock_pct`, `duration_days`, `max_depth`, `margin_basis`） |
+| `GET /api/v1/portfolio/presets` | 記憶體快取 + `ETag` (`304`) | 3 組內建代表性科技投資組合範本（`us_ai_big3` / `phlx_semi_proxy` / `taiwan_semi_core`） |
+| `POST /api/v1/portfolio/xray` | 無 | 投資組合間接單一瓶頸曝險 X 光掃描（權重自動正規化、HHI、隱藏間接瓶頸與 11 國帳面/穿透對比） |
+| `GET /api/v1/simulate/history` | 無 | 查詢持久化模擬歷史紀錄清單（最新優先，支援 `limit` `[1, 100]`、`scenario_type` 與 `margin_basis` 篩選） |
+| `GET /api/v1/simulate/history/{simulation_id}` | 無 | 取得單筆完整結構化模擬快照（供畫布重播與情境 A/B 對照，不存在回傳 `404`） |
+| `DELETE /api/v1/simulate/history/{simulation_id}` | 無 | 刪除指定模擬歷史紀錄（成功回傳 `200`，不存在回傳 `404`） |
 
 ---
 
 ## 5. 效能、安全與測試隔離設計
 
 1. **後端計算與快取最佳化**：`build_transmission_context` 單次預計算稀疏矩陣 $T$、Ghosh 乘數向量與同次產業競爭群組；`simulate_supply_shock` 採活躍波前修剪；所有讀取密集型端點透過兩層主檔指紋（快路徑零查詢 `DB+WAL stat`，異動時重算不含 `shock_simulation_logs` 之主檔雜湊，避免單次斷鏈模擬擊穿快取）執行執行緒安全 LRU 快取並支援 HTTP `If-None-Match` → `304 Not Modified`。
-2. **前端零重建懸停與延遲載入**：滑鼠懸停採 `GraphHoverStore` + `useSyncExternalStore` 與 CSS 容器屬性控制，僅更新懸停節點與直接鄰居/關聯邊；`ShockModal` 與 `SystemicRiskDrawer` 採 `React.lazy` 獨立分塊載入。
-3. **安全防護**：CORS 遵循 `ALLOWED_ORIGINS` 白名單（絕不對 `*` 開啟 `allow_credentials=True`）；所有 HTTP 500 異常均於伺服器端以 `logger.exception` 記錄並對外遮罩內部堆疊。
+2. **前端零重建懸停與延遲載入**：滑鼠懸停採 `GraphHoverStore` + `useSyncExternalStore` 與 CSS 容器屬性控制，僅更新懸停節點與直接鄰居/關聯邊；`ShockModal`、`SystemicRiskDrawer` 與 `PortfolioXRayDrawer` 採 `React.lazy` 獨立分塊載入。
+3. **安全防護**：CORS 遵循 `ALLOWED_ORIGINS` 白名單（允許 `GET, POST, DELETE, OPTIONS`，絕不對 `*` 開啟 `allow_credentials=True`）；所有 HTTP 500 異常均於伺服器端以 `logger.exception` 記錄並對外遮罩內部堆疊；CSV 報表匯出強制前置 UTF-8 BOM 並實作 OWASP 公式注入中和（防護文字欄位前導 `=`, `+`, `-`, `@`, `\t`, `\r` 同時保留純負數數值欄位）。
 4. **測試資料庫嚴格隔離**：`backend/test_atlas.py` 透過 `fastapi.testclient.TestClient` 與 `tempfile` 暫存庫副本執行全套 ASGI HTTP 與重建測試，絕不改寫或污染線上 `backend/atlas.db`。

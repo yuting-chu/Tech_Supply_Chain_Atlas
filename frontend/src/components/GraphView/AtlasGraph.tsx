@@ -86,6 +86,8 @@ interface AtlasGraphProps {
   tourFeaturedNodeIds?: string[];
   focusRequest?: FocusRequest | null;
   onRestoreAllLayers?: () => void;
+  layoutOrder?: LayoutOrder;
+  onLayoutOrderChange?: (order: LayoutOrder) => void;
 }
 
 type EdgeDensityMode = 'SMART' | 'SINGLE_SOURCE' | 'ALL';
@@ -730,10 +732,23 @@ const AtlasGraphInner: React.FC<AtlasGraphProps> = ({
   tourFeaturedNodeIds = [],
   focusRequest = null,
   onRestoreAllLayers,
+  layoutOrder: controlledLayoutOrder,
+  onLayoutOrderChange,
 }) => {
   const { fitView } = useReactFlow();
   const [edgeDensity, setEdgeDensity] = useState<EdgeDensityMode>('SMART');
-  const [layoutOrder, setLayoutOrder] = useState<LayoutOrder>('INDUSTRY');
+  const [internalLayoutOrder, setInternalLayoutOrder] = useState<LayoutOrder>('INDUSTRY');
+  const layoutOrder: LayoutOrder = controlledLayoutOrder ?? internalLayoutOrder;
+  const setLayoutOrder = useCallback(
+    (next: LayoutOrder) => {
+      if (onLayoutOrderChange) {
+        onLayoutOrderChange(next);
+      } else {
+        setInternalLayoutOrder(next);
+      }
+    },
+    [onLayoutOrderChange]
+  );
   const [hasInitialFit, setHasInitialFit] = useState(false);
 
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);

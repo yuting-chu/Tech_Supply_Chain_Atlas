@@ -9,13 +9,35 @@ import {
   DemandTriggerInput,
   GeopoliticalPreset,
   Layer,
+  LayoutOrder,
   MarginBasis,
   MultiShockSimulationResponse,
   ShockSimulationResponse,
   ShockTriggerInput,
+  SimulationHistoryDetail,
+  SimulationHistorySummary,
+  SimulationMode,
   SimulationPresetsPayload,
 } from '../../types/atlas';
 import { formatNodeNames } from '../../utils/formatters';
+import {
+  PinnedScenario,
+  computeScenarioDiff,
+  formatHistoryTitle,
+  pinFromDemandSimulation,
+  pinFromHistoryDetail,
+  pinFromMultiSimulation,
+  pinFromSingleSimulation,
+} from '../../utils/scenarioDiff';
+import {
+  buildDemandShockCsv,
+  buildMultiShockCsv,
+  buildReportJson,
+  buildScenarioDiffCsv,
+  buildSingleShockCsv,
+  triggerFileDownload,
+} from '../../utils/exportReport';
+import { buildShareableUrl, copyTextToClipboard } from '../../utils/urlState';
 import {
   Zap,
   X,
@@ -34,9 +56,19 @@ import {
   Sliders,
   Globe,
   Scale,
+  GitCompare,
+  History,
+  Download,
+  FileJson,
+  Share2,
+  Check,
+  ArrowLeftRight,
+  Trash2,
+  Play,
+  RefreshCw,
 } from 'lucide-react';
 
-export type StudioTab = 'single' | 'geopolitical' | 'demand';
+export type StudioTab = 'single' | 'geopolitical' | 'demand' | 'compare';
 
 export interface MultiShockParams {
   triggers: ShockTriggerInput[];
@@ -81,6 +113,14 @@ interface ShockModalProps {
   activeMaxDepth?: number;
   onResetSimulation: () => void;
   onFocusNode?: (nodeId: string) => void;
+  scenarioA?: PinnedScenario | null;
+  scenarioB?: PinnedScenario | null;
+  onPinScenarioA?: (scenario: PinnedScenario) => void;
+  onPinScenarioB?: (scenario: PinnedScenario) => void;
+  onSwapScenarios?: () => void;
+  onClearScenarios?: () => void;
+  onReplayHistory?: (detail: SimulationHistoryDetail) => void;
+  layoutOrder?: LayoutOrder;
 }
 
 const DURATION_PRESETS = [
@@ -90,6 +130,18 @@ const DURATION_PRESETS = [
 ];
 
 const DEPTH_OPTIONS = [1, 2, 3, 4, 5];
+
+const BUILT_IN_GEO_PRESET_IDS = new Set<string>([
+  'taiwan_strait_crisis',
+  'japan_l1_materials_embargo',
+  'us_nl_jp_china_bis_cutoff',
+  'korea_memory_shock',
+]);
+
+const BUILT_IN_DEMAND_PRESET_IDS = new Set<string>([
+  'hyperscaler_capex_cut',
+  'apple_consumer_order_cut',
+]);
 
 const LAYER_SHORT_NAMES: Record<number, string> = {
   1: 'L1 材料',
@@ -166,6 +218,14 @@ export const ShockModal: React.FC<ShockModalProps> = ({
   activeMaxDepth,
   onResetSimulation,
   onFocusNode,
+  scenarioA = null,
+  scenarioB = null,
+  onPinScenarioA,
+  onPinScenarioB,
+  onSwapScenarios,
+  onClearScenarios,
+  onReplayHistory,
+  layoutOrder = 'INDUSTRY',
 }) => {
   const initialTargetId = initialNodeId || 'COMP_TSMC';
   const matchesInitialActive =
@@ -268,6 +328,49 @@ export const ShockModal: React.FC<ShockModalProps> = ({
 
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Module 4: Share link copied badge & Persisted Simulation History state
+  const [copiedShareKey, setCopiedShareKey] = useState<string | null>(null);
+  const [historyItems, setHistoryItems] = useState<SimulationHistorySummary[]>([]);
+  const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyTypeFilter, setHistoryTypeFilter] = useState<SimulationMode | 'ALL'>('ALL');
+  const [historyRefreshNonce, setHistoryRefreshNonce] = useState<number>(0);
+  const [historyBusyId, setHistoryBusyId] = useState<number | null>(null);
+
+  // Load persisted simulation history when Tab 4 is active
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'compare') return;
+    const controller = new AbortController();
+    setHistoryLoading(true);
+    setHistoryError(null);
+    const params = new URLSearchParams({ limit: '25' });
+    if (historyTypeFilter !== 'ALL') {
+      params.set('scenario_type', historyTypeFilter);
+    }
+    fetch(`/api/v1/simulate/history?${params.toString()}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((json) => {
+        if (controller.signal.aborted) return;
+        setHistoryItems(Array.isArray(json?.data) ? (json.data as SimulationHistorySummary[]) : []);
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return;
+        setHistoryError(`無法載入模擬紀錄 (${err?.message || '網路異常'})`);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHistoryLoading(false);
+      });
+    return () => controller.abort();
+  }, [isOpen, activeTab, historyTypeFilter, historyRefreshNonce]);
+
+  const diffResult = useMemo(
+    () => (scenarioA && scenarioB ? computeScenarioDiff(scenarioA, scenarioB) : null),
+    [scenarioA, scenarioB]
+  );
 
   // 載入內建 6 大預設劇本
   useEffect(() => {
@@ -491,6 +594,85 @@ export const ShockModal: React.FC<ShockModalProps> = ({
     if (!ref) return nid.replace(/^COMP_/, '');
     const names = formatNodeNames(ref);
     return names.enShort ? `${names.zhName} (${names.enShort})` : names.zhName;
+  };
+
+  // === Module 4: Share Link, Export & History Actions ===
+  const handleCopyShareUrl = async (shareKey: string, urlState: Parameters<typeof buildShareableUrl>[1]) => {
+    const originPath =
+      typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '/';
+    const url = buildShareableUrl(originPath, {
+      ...urlState,
+      layout: layoutOrder === 'TOPOLOGY' ? 'TOPOLOGY' : undefined,
+    });
+    const ok = await copyTextToClipboard(url);
+    if (ok) {
+      setCopiedShareKey(shareKey);
+      setTimeout(() => {
+        setCopiedShareKey((prev) => (prev === shareKey ? null : prev));
+      }, 2200);
+    } else {
+      setErrorMsg(`無法自動寫入剪貼簿，請手動複製連結：${url}`);
+    }
+  };
+
+  const fetchHistoryDetailAndRun = async (
+    simulationId: number,
+    action: 'loadA' | 'loadB' | 'replay'
+  ) => {
+    setHistoryBusyId(simulationId);
+    setHistoryError(null);
+    try {
+      const resp = await fetch(`/api/v1/simulate/history/${simulationId}`, { cache: 'no-store' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const detail = json?.data as SimulationHistoryDetail | undefined;
+      if (!detail) throw new Error('紀錄內容異常');
+      if (action === 'replay') {
+        onReplayHistory?.(detail);
+        onClose();
+      } else {
+        const pinned = pinFromHistoryDetail(detail, 'bullwhip', nodeMap);
+        if (!pinned) throw new Error('無法解析此筆歷史紀錄');
+        if (action === 'loadA') onPinScenarioA?.(pinned);
+        else onPinScenarioB?.(pinned);
+      }
+    } catch (err: any) {
+      setHistoryError(`載入模擬紀錄 #${simulationId} 失敗 (${err?.message || '網路異常'})`);
+    } finally {
+      setHistoryBusyId(null);
+    }
+  };
+
+  const handleDeleteHistory = async (simulationId: number) => {
+    setHistoryBusyId(simulationId);
+    setHistoryError(null);
+    try {
+      const resp = await fetch(`/api/v1/simulate/history/${simulationId}`, { method: 'DELETE' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      setHistoryItems((prev) => prev.filter((item) => item.simulation_id !== simulationId));
+    } catch (err: any) {
+      setHistoryError(`刪除模擬紀錄 #${simulationId} 失敗 (${err?.message || '網路異常'})`);
+    } finally {
+      setHistoryBusyId(null);
+    }
+  };
+
+  const formatSignedDelta = (val: number, suffix: string = '', digits: number = 2): string => {
+    const sign = val > 0 ? '+' : '';
+    return `${sign}${val.toFixed(digits)}${suffix}`;
+  };
+
+  const scenarioTypeBadge = (mode: SimulationMode): { label: string; cls: string } => {
+    switch (mode) {
+      case 'EDGE_BLOCK':
+        return { label: '雙邊切邊', cls: 'bg-purple-950 text-purple-300 border-purple-700' };
+      case 'MULTI_SUPPLY':
+        return { label: '多點共震', cls: 'bg-rose-950 text-rose-300 border-rose-700' };
+      case 'DEMAND_PULL':
+        return { label: '反向需求', cls: 'bg-indigo-950 text-indigo-300 border-indigo-700' };
+      default:
+        return { label: '單點斷鏈', cls: 'bg-amber-950 text-amber-300 border-amber-700' };
+    }
   };
 
   // === Tab 1 Handlers ===
@@ -747,14 +929,18 @@ export const ShockModal: React.FC<ShockModalProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               className={`p-1.5 rounded-lg border shrink-0 ${
-                activeTab === 'demand'
+                activeTab === 'compare'
+                  ? 'bg-emerald-950/80 border-emerald-700/80 text-emerald-300'
+                  : activeTab === 'demand'
                   ? 'bg-indigo-950/80 border-indigo-700/80 text-indigo-400'
                   : activeTab === 'geopolitical'
                   ? 'bg-purple-950/80 border-purple-700/80 text-purple-300'
                   : 'bg-rose-950/80 border-rose-800/80 text-rose-400'
               }`}
             >
-              {activeTab === 'demand' ? (
+              {activeTab === 'compare' ? (
+                <GitCompare className="w-5 h-5" />
+              ) : activeTab === 'demand' ? (
                 <ArrowDownLeft className="w-5 h-5" />
               ) : activeTab === 'geopolitical' ? (
                 <Globe className="w-5 h-5" />
@@ -769,11 +955,11 @@ export const ShockModal: React.FC<ShockModalProps> = ({
               >
                 供應鏈計量衝擊模擬工作室 (Simulation Studio)
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-mono border border-slate-700">
-                  Ghosh · Bilateral Cut · Leontief Bullwhip
+                  Ghosh · Bilateral Cut · Leontief · Diff
                 </span>
               </h2>
               <p className="text-[11px] text-slate-400 truncate">
-                單點供給斷鏈、地緣多點共震與出口管制雙邊切邊、以及反向需求砍單（純線性 vs 長鞭並列對照）
+                單點斷鏈、地緣多點切邊、反向需求長鞭並列、情境 A/B 對照與持久化歷史紀錄重播
               </p>
             </div>
           </div>
@@ -800,11 +986,11 @@ export const ShockModal: React.FC<ShockModalProps> = ({
           </div>
         </div>
 
-        {/* 3-Tab Navigation Bar */}
+        {/* 4-Tab Navigation Bar */}
         <div
           role="tablist"
           aria-label="計量模擬模式"
-          className="grid grid-cols-3 border-b border-slate-800 bg-slate-950/60 px-3 pt-2 gap-1.5 shrink-0"
+          className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-800 bg-slate-950/60 px-3 pt-2 gap-1.5 shrink-0"
         >
           <button
             type="button"
@@ -841,7 +1027,7 @@ export const ShockModal: React.FC<ShockModalProps> = ({
             }`}
           >
             <Scissors className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">地緣反事實 / 多點切邊</span>
+            <span className="truncate">地緣反事實 / 切邊</span>
           </button>
 
           <button
@@ -860,7 +1046,32 @@ export const ShockModal: React.FC<ShockModalProps> = ({
             }`}
           >
             <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">反向需求砍單 · Leontief 長鞭</span>
+            <span className="truncate">反向需求 · 長鞭</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'compare'}
+            data-testid="sim-tab-compare"
+            onClick={() => {
+              setActiveTab('compare');
+              setErrorMsg(null);
+              setHistoryRefreshNonce((n) => n + 1);
+            }}
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-t-lg text-xs font-bold border-t border-x transition-all ${
+              activeTab === 'compare'
+                ? 'bg-slate-900 border-emerald-500/80 text-emerald-300'
+                : 'bg-slate-950/40 border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'
+            }`}
+          >
+            <GitCompare className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">情境 A/B 對照與紀錄</span>
+            {(scenarioA || scenarioB) && (
+              <span className="text-[9px] font-mono px-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 shrink-0">
+                {scenarioA && scenarioB ? 'A·B' : scenarioA ? 'A' : 'B'}
+              </span>
+            )}
           </button>
         </div>
 
@@ -1169,6 +1380,132 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                       isStaleSimulation ? 'opacity-55 transition-opacity space-y-4' : 'space-y-4'
                     }
                   >
+                    {/* Action Toolbar: Pin A / Pin B / Copy Link / CSV & JSON Export */}
+                    <div className="flex items-center justify-between gap-2 flex-wrap p-2 rounded-lg bg-slate-950/75 border border-slate-800">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          data-testid="pin-scenario-a-btn"
+                          onClick={() =>
+                            onPinScenarioA?.(
+                              pinFromSingleSimulation(activeSimulation, activeMaxDepth ?? maxDepth)
+                            )
+                          }
+                          className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                            scenarioA?.rawSingle === activeSimulation
+                              ? 'bg-sky-900/80 border-sky-400 text-sky-100'
+                              : 'bg-slate-900 hover:bg-sky-950/70 border-slate-700 text-sky-300'
+                          }`}
+                        >
+                          {scenarioA?.rawSingle === activeSimulation ? (
+                            <Check className="w-3 h-3" />
+                          ) : (
+                            <GitCompare className="w-3 h-3" />
+                          )}
+                          設為情境 A
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="pin-scenario-b-btn"
+                          onClick={() =>
+                            onPinScenarioB?.(
+                              pinFromSingleSimulation(activeSimulation, activeMaxDepth ?? maxDepth)
+                            )
+                          }
+                          className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                            scenarioB?.rawSingle === activeSimulation
+                              ? 'bg-violet-900/80 border-violet-400 text-violet-100'
+                              : 'bg-slate-900 hover:bg-violet-950/70 border-slate-700 text-violet-300'
+                          }`}
+                        >
+                          {scenarioB?.rawSingle === activeSimulation ? (
+                            <Check className="w-3 h-3" />
+                          ) : (
+                            <GitCompare className="w-3 h-3" />
+                          )}
+                          設為情境 B
+                        </button>
+                        {scenarioA && scenarioB && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('compare')}
+                            className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-200"
+                          >
+                            檢視 A/B 差異 →
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="copy-share-link-btn"
+                          onClick={() =>
+                            void handleCopyShareUrl('single', {
+                              mode: 'shock',
+                              node: activeSimulation.trigger_node.node_id,
+                              shock: activeSimulation.shock_magnitude_pct,
+                              days: activeSimulation.duration_days,
+                              depth: activeMaxDepth ?? maxDepth,
+                              basis: activeSimulation.margin_basis || 'ttm',
+                            })
+                          }
+                          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                        >
+                          {copiedShareKey === 'single' ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" />
+                              <span className="text-emerald-300">已複製</span>
+                            </>
+                          ) : (
+                            <>
+                              <Share2 className="w-3 h-3 text-sky-400" />
+                              複製分享連結
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="export-csv-btn"
+                          onClick={() =>
+                            triggerFileDownload(
+                              `shock-${activeSimulation.trigger_node.node_id}-${activeSimulation.duration_days}d.csv`,
+                              buildSingleShockCsv(activeSimulation),
+                              'text/csv;charset=utf-8'
+                            )
+                          }
+                          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                        >
+                          <Download className="w-3 h-3 text-emerald-400" />
+                          CSV
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="export-json-btn"
+                          onClick={() =>
+                            triggerFileDownload(
+                              `shock-${activeSimulation.trigger_node.node_id}-${activeSimulation.duration_days}d.json`,
+                              buildReportJson(
+                                'SINGLE_SUPPLY_SHOCK',
+                                {
+                                  node_id: activeSimulation.trigger_node.node_id,
+                                  shock_pct: activeSimulation.shock_magnitude_pct,
+                                  duration_days: activeSimulation.duration_days,
+                                  max_depth: activeMaxDepth ?? maxDepth,
+                                  margin_basis: activeSimulation.margin_basis || 'ttm',
+                                },
+                                activeSimulation
+                              ),
+                              'application/json;charset=utf-8'
+                            )
+                          }
+                          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                        >
+                          <FileJson className="w-3 h-3 text-sky-400" />
+                          JSON
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div className="bg-slate-950/80 border border-slate-800 p-3 rounded-lg text-center">
                         <span className="text-[10px] text-slate-400 block mb-0.5">波及下游實體</span>
@@ -1788,6 +2125,134 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                     isStaleMultiSimulation ? 'opacity-55 transition-opacity space-y-4' : 'space-y-4'
                   }
                 >
+                  {/* Action Toolbar: Pin A / Pin B / Share / Export */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap p-2 rounded-lg bg-slate-950/75 border border-slate-800">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        data-testid="pin-scenario-a-btn"
+                        onClick={() =>
+                          onPinScenarioA?.(pinFromMultiSimulation(activeMultiSimulation))
+                        }
+                        className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                          scenarioA?.rawMulti === activeMultiSimulation
+                            ? 'bg-sky-900/80 border-sky-400 text-sky-100'
+                            : 'bg-slate-900 hover:bg-sky-950/70 border-slate-700 text-sky-300'
+                        }`}
+                      >
+                        {scenarioA?.rawMulti === activeMultiSimulation ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <GitCompare className="w-3 h-3" />
+                        )}
+                        設為情境 A
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="pin-scenario-b-btn"
+                        onClick={() =>
+                          onPinScenarioB?.(pinFromMultiSimulation(activeMultiSimulation))
+                        }
+                        className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                          scenarioB?.rawMulti === activeMultiSimulation
+                            ? 'bg-violet-900/80 border-violet-400 text-violet-100'
+                            : 'bg-slate-900 hover:bg-violet-950/70 border-slate-700 text-violet-300'
+                        }`}
+                      >
+                        {scenarioB?.rawMulti === activeMultiSimulation ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <GitCompare className="w-3 h-3" />
+                        )}
+                        設為情境 B
+                      </button>
+                      {scenarioA && scenarioB && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('compare')}
+                          className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-200"
+                        >
+                          檢視 A/B 差異 →
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {activeMultiSimulation.scenario_label &&
+                        BUILT_IN_GEO_PRESET_IDS.has(activeMultiSimulation.scenario_label) && (
+                          <button
+                            type="button"
+                            data-testid="copy-share-link-btn"
+                            onClick={() =>
+                              void handleCopyShareUrl('multi', {
+                                mode: 'preset',
+                                preset: activeMultiSimulation.scenario_label || undefined,
+                                days: activeMultiSimulation.duration_days,
+                                depth: activeMultiSimulation.max_depth,
+                                basis: activeMultiSimulation.margin_basis,
+                                corr:
+                                  activeMultiSimulation.correlation_mode === 'independent'
+                                    ? 'independent'
+                                    : undefined,
+                              })
+                            }
+                            className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                          >
+                            {copiedShareKey === 'multi' ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-400" />
+                                <span className="text-emerald-300">已複製</span>
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="w-3 h-3 text-sky-400" />
+                                複製分享連結
+                              </>
+                            )}
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        data-testid="export-csv-btn"
+                        onClick={() =>
+                          triggerFileDownload(
+                            `multi-shock-${activeMultiSimulation.scenario_label || 'custom'}-${activeMultiSimulation.duration_days}d.csv`,
+                            buildMultiShockCsv(activeMultiSimulation),
+                            'text/csv;charset=utf-8'
+                          )
+                        }
+                        className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                      >
+                        <Download className="w-3 h-3 text-emerald-400" />
+                        CSV
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="export-json-btn"
+                        onClick={() =>
+                          triggerFileDownload(
+                            `multi-shock-${activeMultiSimulation.scenario_label || 'custom'}-${activeMultiSimulation.duration_days}d.json`,
+                            buildReportJson(
+                              activeMultiSimulation.scenario_type,
+                              {
+                                scenario_label: activeMultiSimulation.scenario_label,
+                                correlation_mode: activeMultiSimulation.correlation_mode,
+                                duration_days: activeMultiSimulation.duration_days,
+                                max_depth: activeMultiSimulation.max_depth,
+                                margin_basis: activeMultiSimulation.margin_basis,
+                              },
+                              activeMultiSimulation
+                            ),
+                            'application/json;charset=utf-8'
+                          )
+                        }
+                        className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                      >
+                        <FileJson className="w-3 h-3 text-sky-400" />
+                        JSON
+                      </button>
+                    </div>
+                  </div>
+
                   {/* KPI Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="bg-slate-950/80 border border-slate-800 p-2.5 rounded-lg text-center">
@@ -2369,6 +2834,149 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                       : 'space-y-3.5'
                   }
                 >
+                  {/* Action Toolbar: Pin A / Pin B / Linear vs Bullwhip / Share / Export */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap p-2 rounded-lg bg-slate-950/75 border border-slate-800">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        data-testid="pin-scenario-a-btn"
+                        onClick={() =>
+                          onPinScenarioA?.(pinFromDemandSimulation(activeDemandSimulation, 'bullwhip'))
+                        }
+                        className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                          scenarioA?.rawDemand === activeDemandSimulation &&
+                          scenarioA?.demand_track === 'bullwhip'
+                            ? 'bg-sky-900/80 border-sky-400 text-sky-100'
+                            : 'bg-slate-900 hover:bg-sky-950/70 border-slate-700 text-sky-300'
+                        }`}
+                      >
+                        {scenarioA?.rawDemand === activeDemandSimulation &&
+                        scenarioA?.demand_track === 'bullwhip' ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <GitCompare className="w-3 h-3" />
+                        )}
+                        設為情境 A
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="pin-scenario-b-btn"
+                        onClick={() =>
+                          onPinScenarioB?.(pinFromDemandSimulation(activeDemandSimulation, 'bullwhip'))
+                        }
+                        className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                          scenarioB?.rawDemand === activeDemandSimulation &&
+                          scenarioB?.demand_track === 'bullwhip'
+                            ? 'bg-violet-900/80 border-violet-400 text-violet-100'
+                            : 'bg-slate-900 hover:bg-violet-950/70 border-slate-700 text-violet-300'
+                        }`}
+                      >
+                        {scenarioB?.rawDemand === activeDemandSimulation &&
+                        scenarioB?.demand_track === 'bullwhip' ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <GitCompare className="w-3 h-3" />
+                        )}
+                        設為情境 B
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="pin-demand-linear-vs-bullwhip"
+                        onClick={() => {
+                          onPinScenarioA?.(pinFromDemandSimulation(activeDemandSimulation, 'linear'));
+                          onPinScenarioB?.(pinFromDemandSimulation(activeDemandSimulation, 'bullwhip'));
+                          setActiveTab('compare');
+                        }}
+                        className="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700 text-indigo-200"
+                      >
+                        線性 A vs 長鞭 B
+                      </button>
+                      {scenarioA && scenarioB && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('compare')}
+                          className="px-2 py-1 rounded text-[11px] font-semibold bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-200"
+                        >
+                          檢視 A/B 差異 →
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {activeDemandSimulation.scenario_label &&
+                        BUILT_IN_DEMAND_PRESET_IDS.has(activeDemandSimulation.scenario_label) && (
+                          <button
+                            type="button"
+                            data-testid="copy-share-link-btn"
+                            onClick={() =>
+                              void handleCopyShareUrl('demand', {
+                                mode: 'preset',
+                                preset: activeDemandSimulation.scenario_label || undefined,
+                                days: activeDemandSimulation.duration_days,
+                                depth: activeDemandSimulation.max_depth,
+                                basis: activeDemandSimulation.margin_basis,
+                                lambda: activeDemandSimulation.bullwhip_lambda,
+                                capex: activeDemandSimulation.capex_accelerator,
+                              })
+                            }
+                            className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                          >
+                            {copiedShareKey === 'demand' ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-400" />
+                                <span className="text-emerald-300">已複製</span>
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="w-3 h-3 text-sky-400" />
+                                複製分享連結
+                              </>
+                            )}
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        data-testid="export-csv-btn"
+                        onClick={() =>
+                          triggerFileDownload(
+                            `demand-shock-${activeDemandSimulation.scenario_label || 'custom'}-${activeDemandSimulation.duration_days}d.csv`,
+                            buildDemandShockCsv(activeDemandSimulation),
+                            'text/csv;charset=utf-8'
+                          )
+                        }
+                        className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                      >
+                        <Download className="w-3 h-3 text-emerald-400" />
+                        CSV
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="export-json-btn"
+                        onClick={() =>
+                          triggerFileDownload(
+                            `demand-shock-${activeDemandSimulation.scenario_label || 'custom'}-${activeDemandSimulation.duration_days}d.json`,
+                            buildReportJson(
+                              'DEMAND_PULL',
+                              {
+                                scenario_label: activeDemandSimulation.scenario_label,
+                                duration_days: activeDemandSimulation.duration_days,
+                                max_depth: activeDemandSimulation.max_depth,
+                                margin_basis: activeDemandSimulation.margin_basis,
+                                bullwhip_lambda: activeDemandSimulation.bullwhip_lambda,
+                                capex_accelerator: activeDemandSimulation.capex_accelerator,
+                              },
+                              activeDemandSimulation
+                            ),
+                            'application/json;charset=utf-8'
+                          )
+                        }
+                        className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                      >
+                        <FileJson className="w-3 h-3 text-sky-400" />
+                        JSON
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Capacity-Reallocation Externality Warning Banner */}
                   <div
                     data-testid="demand-externality-banner"
@@ -2596,6 +3204,513 @@ export const ShockModal: React.FC<ShockModalProps> = ({
                   點選上方任一反向需求預設劇本，或自訂終端買方與長鞭參數後執行模擬，即時並列對照「純線性 Leontief」與「長鞭效應」。
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* TAB 4: SCENARIO A vs. B DIFF VIEW & PERSISTED SIMULATION HISTORY */}
+          {/* ================================================================ */}
+          {activeTab === 'compare' && (
+            <div className="p-4 space-y-4">
+              {/* Section 1: Scenario A vs. B Diff Panel */}
+              <div
+                data-testid="scenario-diff-panel"
+                className="rounded-xl border border-emerald-800/60 bg-slate-950/75 p-3.5 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                    <GitCompare className="w-4 h-4" />
+                    情境 A vs. B 量化差異對照 (Delta = B − A)
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(scenarioA || scenarioB) && (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="diff-swap-btn"
+                          onClick={onSwapScenarios}
+                          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                        >
+                          <ArrowLeftRight className="w-3 h-3 text-sky-400" />
+                          互換 A ↔ B
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="diff-clear-btn"
+                          onClick={onClearScenarios}
+                          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-400 hover:text-rose-300"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          清空
+                        </button>
+                      </>
+                    )}
+                    {diffResult && (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="diff-export-csv"
+                          onClick={() =>
+                            triggerFileDownload(
+                              `scenario-diff-${new Date().toISOString().slice(0, 10)}.csv`,
+                              buildScenarioDiffCsv(diffResult),
+                              'text/csv;charset=utf-8'
+                            )
+                          }
+                          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                        >
+                          <Download className="w-3 h-3 text-emerald-400" />
+                          匯出 CSV
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="diff-export-json"
+                          onClick={() =>
+                            triggerFileDownload(
+                              `scenario-diff-${new Date().toISOString().slice(0, 10)}.json`,
+                              buildReportJson(
+                                'SCENARIO_AB_DIFF',
+                                {
+                                  scenario_a_label: diffResult.scenarioA.label,
+                                  scenario_b_label: diffResult.scenarioB.label,
+                                },
+                                {
+                                  scenarioA: {
+                                    ...diffResult.scenarioA,
+                                    rawSingle: undefined,
+                                    rawMulti: undefined,
+                                    rawDemand: undefined,
+                                  },
+                                  scenarioB: {
+                                    ...diffResult.scenarioB,
+                                    rawSingle: undefined,
+                                    rawMulti: undefined,
+                                    rawDemand: undefined,
+                                  },
+                                  deltas: {
+                                    delta_va_loss_bil: diffResult.delta_va_loss_bil,
+                                    delta_va_loss_pct: diffResult.delta_va_loss_pct,
+                                    delta_op_loss_bil: diffResult.delta_op_loss_bil,
+                                    delta_rev_risk_bil: diffResult.delta_rev_risk_bil,
+                                    delta_affected_count: diffResult.delta_affected_count,
+                                  },
+                                  rows: diffResult.rows,
+                                }
+                              ),
+                              'application/json;charset=utf-8'
+                            )
+                          }
+                          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                        >
+                          <FileJson className="w-3 h-3 text-sky-400" />
+                          匯出 JSON
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Slot A & Slot B Summary Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    { slot: 'A', data: scenarioA, border: 'border-sky-700/70 bg-sky-950/20', tagCls: 'bg-sky-600 text-white' },
+                    { slot: 'B', data: scenarioB, border: 'border-violet-700/70 bg-violet-950/20', tagCls: 'bg-violet-600 text-white' },
+                  ].map(({ slot, data, border, tagCls }) => (
+                    <div
+                      key={slot}
+                      data-testid={`scenario-slot-${slot.toLowerCase()}`}
+                      className={`p-2.5 rounded-lg border ${border} space-y-1`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${tagCls}`}>
+                            情境 {slot}
+                          </span>
+                          {data && (() => {
+                            const mBadge = scenarioTypeBadge(data.mode);
+                            return (
+                              <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${mBadge.cls}`}>
+                                {mBadge.label}
+                              </span>
+                            );
+                          })()}
+                        </div>
+                        {data && (
+                          <span className="text-[10px] font-mono text-slate-400">
+                            {data.duration_days}d ·{' '}
+                            {data.margin_basis === 'through_the_cycle' ? 'TTC' : 'TTM'}
+                          </span>
+                        )}
+                      </div>
+                      {data ? (
+                        <>
+                          <div className="text-xs font-bold text-slate-100 truncate" title={data.label}>
+                            {data.label}
+                          </div>
+                          <div className="flex items-center gap-3 text-[10px] font-mono text-slate-300 flex-wrap">
+                            <span className="text-amber-300">
+                              VA ${data.total_value_added_loss_bil.toFixed(2)}B
+                            </span>
+                            <span className="text-rose-300">
+                              OP ${data.total_operating_profit_loss_bil.toFixed(2)}B
+                            </span>
+                            <span className="text-sky-300">
+                              Rev ${data.total_revenue_at_risk_bil.toFixed(2)}B
+                            </span>
+                            <span className="text-slate-400">{data.affected_count} 家</span>
+                            {data.exporter_va_foregone_bil != null && data.exporter_va_foregone_bil > 0 && (
+                              <span className="text-purple-300">
+                                出口商損失 ${data.exporter_va_foregone_bil.toFixed(2)}B
+                              </span>
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          尚未釘選情境 {slot}。請於任一模擬頁籤點擊「設為情境 {slot}」，或由下方歷史紀錄載入。
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Macro Delta KPIs + Per-Node Unified Diff Table */}
+                {diffResult ? (
+                  <div className="space-y-3">
+                    {diffResult.scenarioA.mode !== diffResult.scenarioB.mode && (
+                      <div
+                        data-testid="diff-cross-mode-notice"
+                        className="p-2 rounded-lg bg-amber-950/40 border border-amber-700/70 text-[11px] text-amber-200 flex items-start gap-2"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                        <span>
+                          跨模式對照提醒：情境 A 為「{scenarioTypeBadge(diffResult.scenarioA.mode).label}」，情境 B 為「
+                          {scenarioTypeBadge(diffResult.scenarioB.mode).label}
+                          」。表中 Δ VAaR / Δ OPaR 統一以美金十億（$B）比較，受損% 分別對應供給中斷率或逆向訂單跌幅；切邊情境另列出口商營收/VA 損失。
+                        </span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-center">
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[9px] text-slate-400 font-sans block">Δ VAaR (B−A)</span>
+                        <span
+                          data-testid="diff-delta-vaar"
+                          className={`text-sm font-bold ${
+                            diffResult.delta_va_loss_bil > 0
+                              ? 'text-rose-400'
+                              : diffResult.delta_va_loss_bil < 0
+                              ? 'text-emerald-400'
+                              : 'text-slate-300'
+                          }`}
+                        >
+                          {formatSignedDelta(diffResult.delta_va_loss_bil, 'B')}
+                        </span>
+                        {diffResult.delta_va_loss_pct !== null && (
+                          <span className="text-[9px] text-slate-400 block">
+                            ({formatSignedDelta(diffResult.delta_va_loss_pct, '%', 1)})
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[9px] text-slate-400 font-sans block">Δ OPaR (B−A)</span>
+                        <span
+                          data-testid="diff-delta-opar"
+                          className={`text-sm font-bold ${
+                            diffResult.delta_op_loss_bil > 0
+                              ? 'text-rose-300'
+                              : diffResult.delta_op_loss_bil < 0
+                              ? 'text-emerald-400'
+                              : 'text-slate-300'
+                          }`}
+                        >
+                          {formatSignedDelta(diffResult.delta_op_loss_bil, 'B')}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[9px] text-slate-400 font-sans block">Δ 受波及家數</span>
+                        <span
+                          data-testid="diff-delta-affected"
+                          className="text-sm font-bold text-indigo-300"
+                        >
+                          {diffResult.delta_affected_count > 0 ? '+' : ''}
+                          {diffResult.delta_affected_count} 家
+                        </span>
+                        <span className="text-[9px] text-slate-500 block">
+                          重疊 {diffResult.shared_nodes_count} / 聯集 {diffResult.total_union_nodes}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[9px] text-slate-400 font-sans block">Δ 營收風險</span>
+                        <span
+                          data-testid="diff-delta-rev"
+                          className="text-sm font-bold text-sky-300"
+                        >
+                          {formatSignedDelta(diffResult.delta_rev_risk_bil, 'B')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      data-testid="scenario-diff-table"
+                      className="rounded-lg border border-slate-800 overflow-hidden"
+                    >
+                      <div className="max-h-60 overflow-y-auto">
+                        <table className="w-full text-[11px] font-mono">
+                          <thead className="sticky top-0 bg-slate-950 z-10">
+                            <tr className="text-slate-400 border-b border-slate-800">
+                              <th className="py-1.5 px-2.5 text-left font-sans">企業 / 層級</th>
+                              <th className="py-1.5 px-2 text-right text-sky-300">A 受損%</th>
+                              <th className="py-1.5 px-2 text-right text-violet-300">B 受損%</th>
+                              <th className="py-1.5 px-2 text-right">Δ pp</th>
+                              <th className="py-1.5 px-2 text-right text-sky-300">A VAaR</th>
+                              <th className="py-1.5 px-2 text-right text-violet-300">B VAaR</th>
+                              <th className="py-1.5 px-2.5 text-right text-amber-300">Δ VAaR</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60">
+                            {diffResult.rows.map((r) => (
+                              <tr
+                                key={r.node_id}
+                                onClick={() => {
+                                  onFocusNode?.(r.node_id);
+                                  onClose();
+                                }}
+                                className="hover:bg-slate-800/70 cursor-pointer transition-colors"
+                              >
+                                <td className="py-1.5 px-2.5 font-sans">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-mono text-[9px] px-1 rounded bg-slate-800 text-slate-400">
+                                      L{r.layer_id}
+                                    </span>
+                                    <span className="font-semibold text-slate-200">{r.name_zh}</span>
+                                    {r.short_en && (
+                                      <span className="text-[10px] font-mono text-sky-400">
+                                        ({r.short_en})
+                                      </span>
+                                    )}
+                                    {r.presence !== 'BOTH' && (
+                                      <span
+                                        className={`text-[9px] font-mono px-1 rounded border ${
+                                          r.presence === 'ONLY_A'
+                                            ? 'bg-sky-950 text-sky-300 border-sky-800'
+                                            : 'bg-violet-950 text-violet-300 border-violet-800'
+                                        }`}
+                                      >
+                                        {r.presence === 'ONLY_A' ? '僅 A' : '僅 B'}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-sky-300">
+                                  {r.severity_a_pct.toFixed(1)}%
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-violet-300">
+                                  {r.severity_b_pct.toFixed(1)}%
+                                </td>
+                                <td
+                                  className={`py-1.5 px-2 text-right font-bold ${
+                                    r.delta_severity_pp > 0
+                                      ? 'text-rose-400'
+                                      : r.delta_severity_pp < 0
+                                      ? 'text-emerald-400'
+                                      : 'text-slate-500'
+                                  }`}
+                                >
+                                  {formatSignedDelta(r.delta_severity_pp, 'pp', 1)}
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-slate-300">
+                                  ${r.va_loss_a_bil.toFixed(2)}B
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-slate-300">
+                                  ${r.va_loss_b_bil.toFixed(2)}B
+                                </td>
+                                <td
+                                  className={`py-1.5 px-2.5 text-right font-bold ${
+                                    r.delta_va_loss_bil > 0
+                                      ? 'text-rose-400'
+                                      : r.delta_va_loss_bil < 0
+                                      ? 'text-emerald-400'
+                                      : 'text-slate-500'
+                                  }`}
+                                >
+                                  {formatSignedDelta(r.delta_va_loss_bil, 'B', 2)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-4 text-xs text-slate-500">
+                    請同時釘選「情境 A」與「情境 B」，即可即時檢視總體 Δ VAaR / Δ OPaR 與全網逐企業聯集差異表。
+                  </div>
+                )}
+              </div>
+
+              {/* Section 2: Persisted Simulation History Panel */}
+              <div
+                data-testid="simulation-history-panel"
+                className="rounded-xl border border-slate-800 bg-slate-950/75 overflow-hidden"
+              >
+                <div className="px-3.5 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                    <History className="w-4 h-4 text-sky-400" />
+                    持久化模擬歷史紀錄 (shock_simulation_logs · {historyItems.length} 筆)
+                  </div>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {(
+                      [
+                        { id: 'ALL', label: '全部' },
+                        { id: 'SINGLE_SUPPLY', label: '單點' },
+                        { id: 'MULTI_SUPPLY', label: '多點' },
+                        { id: 'EDGE_BLOCK', label: '切邊' },
+                        { id: 'DEMAND_PULL', label: '反向需求' },
+                      ] as Array<{ id: SimulationMode | 'ALL'; label: string }>
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setHistoryTypeFilter(f.id)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                          historyTypeFilter === f.id
+                            ? 'bg-sky-900/80 border-sky-500 text-sky-100'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      data-testid="history-refresh-btn"
+                      disabled={historyLoading}
+                      onClick={() => setHistoryRefreshNonce((n) => n + 1)}
+                      className="p-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 disabled:opacity-40"
+                      title="重新整理歷史紀錄"
+                      aria-label="重新整理歷史紀錄"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${historyLoading ? 'animate-spin' : ''}`} />
+                    </button>
+                  </div>
+                </div>
+
+                {historyError && (
+                  <div className="p-2.5 bg-rose-950/50 border-b border-rose-800/70 text-[11px] text-rose-300">
+                    {historyError}
+                  </div>
+                )}
+
+                {historyLoading && historyItems.length === 0 ? (
+                  <div className="p-6 text-center text-xs font-mono text-slate-400">
+                    載入模擬歷史紀錄中...
+                  </div>
+                ) : historyItems.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">
+                    尚無符合條件之模擬紀錄。執行任一衝擊模擬後將自動持久化於資料庫。
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-800/70 max-h-64 overflow-y-auto">
+                    {historyItems.map((item) => {
+                      const badge = scenarioTypeBadge(item.scenario_type);
+                      const title = formatHistoryTitle(item);
+                      const isBusy = historyBusyId === item.simulation_id;
+                      return (
+                        <div
+                          key={item.simulation_id}
+                          data-testid={`history-row-${item.simulation_id}`}
+                          className="px-3 py-2 hover:bg-slate-900/70 flex items-center justify-between gap-2 flex-wrap text-xs"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono text-[10px] text-slate-500">
+                                #{item.simulation_id}
+                              </span>
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${badge.cls}`}
+                              >
+                                {badge.label}
+                              </span>
+                              {item.correlation_mode === 'independent' && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded border bg-amber-950 text-amber-300 border-amber-700">
+                                  獨立多災
+                                </span>
+                              )}
+                              <span className="font-semibold text-slate-200 truncate">{title}</span>
+                              <span className="text-[10px] font-mono text-slate-400">
+                                -{item.shock_magnitude_pct}% · {item.duration_days}d ·{' '}
+                                {item.margin_basis === 'through_the_cycle' ? 'TTC' : 'TTM'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 text-[10px] font-mono text-slate-400 flex-wrap">
+                              <span className="text-amber-300">
+                                VA ${item.total_value_added_loss_bil.toFixed(2)}B
+                              </span>
+                              <span className="text-rose-300">
+                                OP ${item.total_operating_profit_loss_bil.toFixed(2)}B
+                              </span>
+                              <span>{item.affected_count} 家</span>
+                              <span className="text-slate-500">{item.executed_at}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              data-testid={`history-load-a-${item.simulation_id}`}
+                              disabled={isBusy}
+                              onClick={() =>
+                                void fetchHistoryDetailAndRun(item.simulation_id, 'loadA')
+                              }
+                              className="px-2 py-1 rounded bg-sky-950/70 hover:bg-sky-700 border border-sky-800 text-sky-200 text-[10px] font-semibold disabled:opacity-40"
+                            >
+                              載入 A
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`history-load-b-${item.simulation_id}`}
+                              disabled={isBusy}
+                              onClick={() =>
+                                void fetchHistoryDetailAndRun(item.simulation_id, 'loadB')
+                              }
+                              className="px-2 py-1 rounded bg-violet-950/70 hover:bg-violet-700 border border-violet-800 text-violet-200 text-[10px] font-semibold disabled:opacity-40"
+                            >
+                              載入 B
+                            </button>
+                            {item.has_replay_payload && (
+                              <button
+                                type="button"
+                                data-testid={`history-replay-${item.simulation_id}`}
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void fetchHistoryDetailAndRun(item.simulation_id, 'replay')
+                                }
+                                className="flex items-center gap-0.5 px-2 py-1 rounded bg-emerald-950/70 hover:bg-emerald-700 border border-emerald-800 text-emerald-200 text-[10px] font-semibold disabled:opacity-40"
+                                title="重播此筆模擬於全景畫布"
+                              >
+                                <Play className="w-2.5 h-2.5" />
+                                重播
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              data-testid={`history-delete-${item.simulation_id}`}
+                              disabled={isBusy}
+                              onClick={() => void handleDeleteHistory(item.simulation_id)}
+                              className="p-1 rounded bg-slate-900 hover:bg-rose-950 border border-slate-800 hover:border-rose-700 text-slate-500 hover:text-rose-300 disabled:opacity-40"
+                              aria-label={`刪除模擬紀錄 #${item.simulation_id}`}
+                              title="刪除此筆紀錄"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

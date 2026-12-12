@@ -14,10 +14,15 @@ import {
   AtlasNode,
   AtlasEdge,
   CanvasShockOverlay,
+  DemandPreset,
   DemandShockSimulationResponse,
+  GeopoliticalPreset,
+  LayoutOrder,
   MultiShockSimulationResponse,
   ShockSimulationResponse,
+  SimulationHistoryDetail,
   SimulationMode,
+  SimulationPresetsPayload,
   ViewMode,
   InvestorFilter,
   MarginBasis,
@@ -27,6 +32,8 @@ import type {
   MultiShockParams,
   StudioTab,
 } from './components/ShockModal/ShockModal';
+import type { PinnedScenario } from './utils/scenarioDiff';
+import { parseAtlasUrlState } from './utils/urlState';
 import {
   buildDemandShockOverlay,
   buildMultiShockOverlay,
@@ -47,16 +54,22 @@ import {
   RefreshCw,
   Scissors,
   ArrowDownLeft,
+  ScanSearch,
 } from 'lucide-react';
 import { formatNodeNames } from './utils/formatters';
 
-// 延遲載入重型模擬彈窗與系統性風險排行榜，縮減首屏 JS 體積
+// 延遲載入重型模擬彈窗、系統性風險排行榜與投組 X 光抽屜，縮減首屏 JS 體積
 const ShockModal = React.lazy(() =>
   import('./components/ShockModal/ShockModal').then((m) => ({ default: m.ShockModal }))
 );
 const SystemicRiskDrawer = React.lazy(() =>
   import('./components/SystemicRiskDrawer/SystemicRiskDrawer').then((m) => ({
     default: m.SystemicRiskDrawer,
+  }))
+);
+const PortfolioXRayDrawer = React.lazy(() =>
+  import('./components/PortfolioXRayDrawer/PortfolioXRayDrawer').then((m) => ({
+    default: m.PortfolioXRayDrawer,
   }))
 );
 
@@ -79,10 +92,15 @@ export default function App() {
   // 視角模式 (Explore / Beginner / Career / Investor)
   const [viewMode, setViewMode] = useState<ViewMode>('EXPLORE');
 
-  // 衝擊模擬 (單點 / 多點切邊 / 反向需求長鞭) & 系統性風險排行狀態
+  // 衝擊模擬 (單點 / 多點切邊 / 反向需求長鞭)、投組 X 光、情境 A/B 對照與系統性風險排行狀態
   const [isShockModalOpen, setIsShockModalOpen] = useState(false);
   const [shockModalInitialTab, setShockModalInitialTab] = useState<StudioTab | undefined>(undefined);
   const [isSystemicRiskOpen, setIsSystemicRiskOpen] = useState(false);
+  const [isPortfolioXRayOpen, setIsPortfolioXRayOpen] = useState(false);
+  const [layoutOrder, setLayoutOrder] = useState<LayoutOrder>('INDUSTRY');
+  const [scenarioA, setScenarioA] = useState<PinnedScenario | null>(null);
+  const [scenarioB, setScenarioB] = useState<PinnedScenario | null>(null);
+  const hasHydratedUrlRef = useRef<boolean>(false);
   const [simulationMode, setSimulationMode] = useState<SimulationMode | null>(null);
   const [simulationResult, setSimulationResult] = useState<ShockSimulationResponse | null>(null);
   const [multiSimulationResult, setMultiSimulationResult] =
@@ -128,7 +146,7 @@ export default function App() {
   // Ctrl+K / Cmd+K 全域聚焦搜尋列（彈窗或抽屜開啟時不搶奪焦點）
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (isShockModalOpen || isSystemicRiskOpen) return;
+      if (isShockModalOpen || isSystemicRiskOpen || isPortfolioXRayOpen) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         searchInputRef.current?.focus();
@@ -138,7 +156,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [isShockModalOpen, isSystemicRiskOpen]);
+  }, [isShockModalOpen, isSystemicRiskOpen, isPortfolioXRayOpen]);
 
   const requestCameraFocus = useCallback((nodeIds: string[]) => {
     if (nodeIds.length === 0) return;
@@ -384,6 +402,17 @@ export default function App() {
 
   const handleCloseShockModal = useCallback(() => setIsShockModalOpen(false), []);
   const handleCloseSystemicRisk = useCallback(() => setIsSystemicRiskOpen(false), []);
+  const handleClosePortfolioXRay = useCallback(() => setIsPortfolioXRayOpen(false), []);
+
+  const handleSwapScenarios = useCallback(() => {
+    setScenarioA(scenarioB);
+    setScenarioB(scenarioA);
+  }, [scenarioA, scenarioB]);
+
+  const handleClearScenarios = useCallback(() => {
+    setScenarioA(null);
+    setScenarioB(null);
+  }, []);
 
   const handleCloseTour = () => {
     setViewMode('EXPLORE');
@@ -638,6 +667,184 @@ export default function App() {
     [handleRunSimulation, nodes, requestCameraFocus]
   );
 
+  // 歷史模擬紀錄：一鍵重播已持久化之模擬快照於全景畫布
+  const handleReplayHistory = useCallback(
+    (detail: SimulationHistoryDetail) => {
+      const fullSim = detail.result_breakdown?.simulation_result;
+      if (!fullSim) return;
+      const reqParams = (detail.result_breakdown?.request_params || {}) as Record<string, unknown>;
+      const depthVal =
+        typeof reqParams.max_depth === 'number'
+          ? reqParams.max_depth
+          : detail.propagation_depth || 5;
+
+      setSelectedSubsector(null);
+      setSelectedMajor('ALL');
+      setSelectedInvestorFilter('ALL');
+      setSelectedLayers(ALL_LAYERS);
+      setViewMode('EXPLORE');
+      setSimulationMaxDepth(depthVal);
+
+      if (detail.scenario_type === 'DEMAND_PULL') {
+        const dSim = fullSim as DemandShockSimulationResponse;
+        setSimulationMode('DEMAND_PULL');
+        setSimulationResult(null);
+        setMultiSimulationResult(null);
+        setDemandSimulationResult(dSim);
+        setShockMap(buildDemandShockOverlay(dSim));
+        setActiveSimEdgeIds(dSim.active_demand_edge_ids);
+        setBlockedSimEdgeIds(undefined);
+        const focusIds = dSim.affected_nodes.slice(0, 12).map((n) => n.node_id);
+        if (focusIds.length > 0) requestCameraFocus(focusIds);
+      } else if (detail.scenario_type === 'MULTI_SUPPLY' || detail.scenario_type === 'EDGE_BLOCK') {
+        const mSim = fullSim as MultiShockSimulationResponse;
+        setSimulationMode(mSim.scenario_type);
+        setSimulationResult(null);
+        setMultiSimulationResult(mSim);
+        setDemandSimulationResult(null);
+        setShockMap(buildMultiShockOverlay(mSim));
+        setActiveSimEdgeIds(mSim.active_propagation_edge_ids);
+        setBlockedSimEdgeIds(mSim.blocked_edge_ids);
+        const focusIds = mSim.affected_nodes.slice(0, 12).map((n) => n.node_id);
+        if (focusIds.length > 0) requestCameraFocus(focusIds);
+      } else {
+        const sSim = fullSim as ShockSimulationResponse;
+        setSimulationMode('SINGLE_SUPPLY');
+        setSimulationResult(sSim);
+        setMultiSimulationResult(null);
+        setDemandSimulationResult(null);
+        setShockInitialNodeId(sSim.trigger_node.node_id);
+        setShockMap(buildSingleShockOverlay(sSim));
+        setActiveSimEdgeIds(sSim.active_propagation_edge_ids);
+        setBlockedSimEdgeIds(undefined);
+        const trigNode = nodes.find((n) => n.id === sSim.trigger_node.node_id);
+        if (trigNode) setSelectedNode(trigNode);
+        const focusIds = sSim.affected_nodes.slice(0, 12).map((n) => n.node_id);
+        if (focusIds.length > 0) requestCameraFocus(focusIds);
+      }
+    },
+    [nodes, requestCameraFocus]
+  );
+
+  // URL Deep-Linking 啟動還原 (?node=... / ?mode=shock&... / ?mode=preset&... / ?mode=investor&... / ?mode=career&... / ?layout=TOPOLOGY)
+  useEffect(() => {
+    if (hasHydratedUrlRef.current || nodes.length === 0) return;
+    hasHydratedUrlRef.current = true;
+    if (typeof window === 'undefined' || !window.location.search) return;
+
+    const urlState = parseAtlasUrlState(window.location.search);
+    if (urlState.layout) {
+      setLayoutOrder(urlState.layout);
+    }
+
+    const focusTargetNode = (nid?: string) => {
+      if (!nid) return null;
+      const found = nodes.find((n) => n.id === nid);
+      if (!found) return null;
+      setSelectedNode(found);
+      setSelectedLayers((prev) => (prev.includes(found.layer_id) ? prev : [...prev, found.layer_id]));
+      requestCameraFocus([found.id]);
+      return found;
+    };
+
+    if (urlState.mode === 'shock' && urlState.node) {
+      const target = nodes.find((n) => n.id === urlState.node);
+      if (target) {
+        const shockVal = urlState.shock ?? 50;
+        const daysVal = urlState.days ?? 90;
+        const depthVal = urlState.depth ?? 5;
+        const basisVal: MarginBasis = urlState.basis ?? 'ttm';
+        setShockInitialNodeId(target.id);
+        setSelectedNode(target);
+        void handleRunSimulation(target.id, shockVal, daysVal, depthVal, basisVal).then((res) => {
+          if (res) {
+            const affIds = res.affected_nodes.slice(0, 12).map((a) => a.node_id);
+            requestCameraFocus(affIds.length > 0 ? affIds : [target.id]);
+          }
+        });
+      }
+      return;
+    }
+
+    if (urlState.mode === 'preset' && urlState.preset) {
+      const presetSlug = urlState.preset;
+      void fetch('/api/v1/simulate/presets')
+        .then((r) => (r.ok ? r.json() : null))
+        .then(async (json) => {
+          const payload = json?.data as SimulationPresetsPayload | undefined;
+          if (!payload) return;
+          const geoMatch = payload.geopolitical.find(
+            (p: GeopoliticalPreset) => p.preset_id === presetSlug
+          );
+          if (geoMatch) {
+            const res = await handleRunMultiShock({
+              triggers: geoMatch.triggers,
+              blocked_edges: geoMatch.blocked_edges,
+              duration_days: urlState.days ?? geoMatch.duration_days,
+              max_depth: urlState.depth ?? geoMatch.max_depth,
+              margin_basis: urlState.basis ?? geoMatch.margin_basis,
+              correlation_mode: urlState.corr ?? geoMatch.correlation_mode,
+              scenario_label: geoMatch.preset_id,
+            });
+            if (res && res.affected_nodes.length > 0) {
+              requestCameraFocus(res.affected_nodes.slice(0, 12).map((n) => n.node_id));
+            }
+            return;
+          }
+          const demMatch = payload.demand.find((p: DemandPreset) => p.preset_id === presetSlug);
+          if (demMatch) {
+            const res = await handleRunDemandShock({
+              demand_triggers: demMatch.demand_triggers,
+              duration_days: urlState.days ?? demMatch.duration_days,
+              max_depth: urlState.depth ?? demMatch.max_depth,
+              margin_basis: urlState.basis ?? demMatch.margin_basis,
+              bullwhip_lambda: urlState.lambda ?? demMatch.bullwhip_lambda,
+              capex_accelerator: urlState.capex ?? demMatch.capex_accelerator,
+              scenario_label: demMatch.preset_id,
+            });
+            if (res && res.affected_nodes.length > 0) {
+              requestCameraFocus(res.affected_nodes.slice(0, 12).map((n) => n.node_id));
+            }
+          }
+        })
+        .catch(() => {
+          // Graceful no-op if preset fetch fails
+        });
+      return;
+    }
+
+    if (urlState.mode === 'investor') {
+      setViewMode('INVESTOR');
+      setSelectedInvestorFilter(urlState.filter ?? 'ALL');
+      setSelectedLayers(ALL_LAYERS);
+      if (urlState.node) focusTargetNode(urlState.node);
+      return;
+    }
+
+    if (urlState.mode === 'career') {
+      setViewMode('CAREER_NAVIGATOR');
+      setSelectedMajor(urlState.major ?? 'ALL');
+      setSelectedLayers(ALL_LAYERS);
+      if (urlState.node) focusTargetNode(urlState.node);
+      return;
+    }
+
+    if (urlState.mode === 'tour') {
+      const step = BEGINNER_STEPS[0];
+      setViewMode('BEGINNER_TOUR');
+      setTourStepIndex(0);
+      setSelectedLayers([step.layerId]);
+      const firstNode = nodes.find((n) => n.id === step.featuredNodeIds[0]);
+      if (firstNode) setSelectedNode(firstNode);
+      requestCameraFocus(step.featuredNodeIds);
+      return;
+    }
+
+    if (urlState.node) {
+      focusTargetNode(urlState.node);
+    }
+  }, [nodes, handleRunSimulation, handleRunMultiShock, handleRunDemandShock, requestCameraFocus]);
+
   const currentLayer = layers.find((l) => l.layer_id === selectedNode?.layer_id);
   const currentSubsector =
     selectedNode?.subsector ||
@@ -655,18 +862,20 @@ export default function App() {
             Ω
           </div>
           <div className="hidden sm:block">
-            <h1 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
+            <h1 className="text-xs xl:text-sm font-bold text-slate-100 flex items-center gap-1.5 whitespace-nowrap">
               Tech Supply Chain Atlas
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-400 border border-indigo-800">
+              <span className="hidden 2xl:inline text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-400 border border-indigo-800">
                 v2.0.0
               </span>
             </h1>
-            <p className="text-[10px] text-slate-400">全球半導體與科技硬體 8 大層級全景圖譜</p>
+            <p className="hidden 2xl:block text-[10px] text-slate-400">
+              全球半導體與科技硬體 8 大層級全景圖譜
+            </p>
           </div>
         </div>
 
         {/* 全域企業中英文搜尋列 (全視窗寬度可用 + Ctrl+K 快捷鍵 + 鍵盤方向鍵導航) */}
-        <div ref={searchContainerRef} className="relative flex-1 max-w-[15rem] min-w-[110px]">
+        <div ref={searchContainerRef} className="relative flex-1 max-w-[13rem] 2xl:max-w-[15rem] min-w-[96px]">
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
@@ -774,14 +983,17 @@ export default function App() {
             type="button"
             data-testid="mode-btn-tour"
             onClick={viewMode === 'BEGINNER_TOUR' ? handleCloseTour : handleStartTour}
-            className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+            className={`flex items-center gap-1 px-1.5 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border whitespace-nowrap ${
               viewMode === 'BEGINNER_TOUR'
                 ? 'bg-indigo-600 text-white border-indigo-500 shadow-md ring-2 ring-indigo-400/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-indigo-300 border-indigo-800/60'
             }`}
           >
-            <GraduationCap className="w-3.5 h-3.5 text-indigo-300" />
-            <span className="hidden xl:inline">
+            <GraduationCap className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+            <span className="hidden xl:inline 2xl:hidden">
+              {viewMode === 'BEGINNER_TOUR' ? '退出' : '導覽'}
+            </span>
+            <span className="hidden 2xl:inline">
               {viewMode === 'BEGINNER_TOUR' ? '退出導覽' : '初學者導覽'}
             </span>
           </button>
@@ -791,14 +1003,17 @@ export default function App() {
             type="button"
             data-testid="mode-btn-career"
             onClick={handleStartCareerMode}
-            className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+            className={`flex items-center gap-1 px-1.5 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border whitespace-nowrap ${
               viewMode === 'CAREER_NAVIGATOR'
                 ? 'bg-emerald-600 text-white border-emerald-500 shadow-md ring-2 ring-emerald-400/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border-emerald-800/60'
             }`}
           >
-            <Briefcase className="w-3.5 h-3.5 text-emerald-300" />
-            <span className="hidden xl:inline">
+            <Briefcase className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            <span className="hidden xl:inline 2xl:hidden">
+              {viewMode === 'CAREER_NAVIGATOR' ? '退出' : '求職'}
+            </span>
+            <span className="hidden 2xl:inline">
               {viewMode === 'CAREER_NAVIGATOR' ? '退出求職' : '求職導航'}
             </span>
           </button>
@@ -808,14 +1023,17 @@ export default function App() {
             type="button"
             data-testid="mode-btn-investor"
             onClick={handleStartInvestorMode}
-            className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+            className={`flex items-center gap-1 px-1.5 2xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border whitespace-nowrap ${
               viewMode === 'INVESTOR'
                 ? 'bg-amber-600 text-white border-amber-500 shadow-md ring-2 ring-amber-400/30'
                 : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-800/60'
             }`}
           >
-            <TrendingUp className="w-3.5 h-3.5 text-amber-300" />
-            <span className="hidden xl:inline">
+            <TrendingUp className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="hidden xl:inline 2xl:hidden">
+              {viewMode === 'INVESTOR' ? '退出' : '投資'}
+            </span>
+            <span className="hidden 2xl:inline">
               {viewMode === 'INVESTOR' ? '退出投資' : '投資人透視'}
             </span>
           </button>
@@ -842,7 +1060,7 @@ export default function App() {
                 data-testid="header-shock-badge"
                 data-simulation-mode={banner.mode}
                 title={banner.tooltip}
-                className={`flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] shrink-0 ${badgeStyle}`}
+                className={`flex items-center gap-1 px-1.5 2xl:px-2 py-1 rounded-md border text-[11px] shrink-0 ${badgeStyle}`}
               >
                 {isDemand ? (
                   <ArrowDownLeft className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
@@ -851,10 +1069,10 @@ export default function App() {
                 ) : (
                   <Zap className="w-3.5 h-3.5 text-rose-400 animate-pulse shrink-0" />
                 )}
-                <span className="font-semibold truncate max-w-[64px] 2xl:max-w-[130px]">
+                <span className="font-semibold truncate max-w-[54px] 2xl:max-w-[130px]">
                   {banner.shortTitle}
                 </span>
-                <span className="font-mono text-[10px] whitespace-nowrap hidden xl:inline max-w-[116px] 2xl:max-w-[160px] truncate">
+                <span className="font-mono text-[10px] whitespace-nowrap hidden xl:inline max-w-[94px] 2xl:max-w-[160px] truncate">
                   ({banner.compactMeta})
                 </span>
                 <button
@@ -868,6 +1086,18 @@ export default function App() {
             );
           })()}
 
+          {/* 投資組合間接曝險 X 光抽屜按鈕 */}
+          <button
+            type="button"
+            data-testid="open-portfolio-xray-btn"
+            onClick={() => setIsPortfolioXRayOpen(true)}
+            className="flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg bg-cyan-950/75 hover:bg-cyan-900/85 text-cyan-200 border border-cyan-700/80 font-semibold text-xs transition-all shadow-sm whitespace-nowrap"
+            title="開啟投資組合間接曝險 X 光掃描 (Portfolio Look-Through X-Ray)"
+          >
+            <ScanSearch className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <span className="hidden md:inline">投組 X 光</span>
+          </button>
+
           {/* 系統性風險排行榜抽屜按鈕 */}
           <button
             type="button"
@@ -877,7 +1107,8 @@ export default function App() {
             title="開啟全網系統性風險排行榜 (Systemic Risk Leaderboard)"
           >
             <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="hidden md:inline">系統性風險榜</span>
+            <span className="hidden md:inline 2xl:hidden">系統風險榜</span>
+            <span className="hidden 2xl:inline">系統性風險榜</span>
           </button>
 
           {/* 模擬工作室按鈕 */}
@@ -894,10 +1125,10 @@ export default function App() {
             <span className="hidden md:inline">斷鏈模擬</span>
           </button>
 
-          <div className="h-4 w-px bg-slate-800 mx-0.5 hidden lg:block" />
+          <div className="h-4 w-px bg-slate-800 mx-0.5 hidden 2xl:block" />
 
           {/* 節點與邊即時統計 */}
-          <div className="hidden lg:flex items-center gap-2 text-xs text-slate-400">
+          <div className="hidden 2xl:flex items-center gap-2 text-xs text-slate-400">
             <div className="flex items-center gap-1" title="已收錄供應鏈企業節點數">
               <Database className="w-3.5 h-3.5 text-indigo-400" />
               <strong className="text-slate-200 font-mono">{nodes.length}</strong>
@@ -941,6 +1172,7 @@ export default function App() {
               allMatchingCount={matchingInvestorAllCount}
               totalCount={nodes.length}
               onShowAllLayers={handleRestoreAllLayers}
+              onOpenPortfolioXRay={() => setIsPortfolioXRayOpen(true)}
             />
           )}
 
@@ -1005,6 +1237,8 @@ export default function App() {
               tourFeaturedNodeIds={activeTourStep?.featuredNodeIds || []}
               focusRequest={focusRequest}
               onRestoreAllLayers={handleRestoreAllLayers}
+              layoutOrder={layoutOrder}
+              onLayoutOrderChange={setLayoutOrder}
             />
           )}
 
@@ -1036,6 +1270,8 @@ export default function App() {
             isCareerMode={viewMode === 'CAREER_NAVIGATOR'}
             selectedMajor={selectedMajor}
             isInvestorMode={viewMode === 'INVESTOR'}
+            investorFilter={selectedInvestorFilter}
+            layoutOrder={layoutOrder}
           />
         )}
       </div>
@@ -1066,6 +1302,34 @@ export default function App() {
             activeMaxDepth={simulationMaxDepth}
             onResetSimulation={clearShockOverlay}
             onFocusNode={handleFocusNodeById}
+            scenarioA={scenarioA}
+            scenarioB={scenarioB}
+            onPinScenarioA={setScenarioA}
+            onPinScenarioB={setScenarioB}
+            onSwapScenarios={handleSwapScenarios}
+            onClearScenarios={handleClearScenarios}
+            onReplayHistory={handleReplayHistory}
+            layoutOrder={layoutOrder}
+          />
+        </Suspense>
+      )}
+
+      {/* 延遲載入：投資組合間接曝險 X 光掃描抽屜 */}
+      {isPortfolioXRayOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-xs font-mono text-cyan-300">
+              載入投資組合間接曝險 X 光掃描...
+            </div>
+          }
+        >
+          <PortfolioXRayDrawer
+            isOpen={isPortfolioXRayOpen}
+            onClose={handleClosePortfolioXRay}
+            nodes={nodes}
+            layers={layers}
+            onFocusNode={handleFocusNodeById}
+            onSimulateNode={handleSimulateFromLeaderboard}
           />
         </Suspense>
       )}
