@@ -375,6 +375,18 @@ def _build_node_payload(
             "entity_scope": r["entity_scope"] or "CONSOLIDATED",
             "segment_revenue_ratio": r["segment_revenue_ratio"] if r["segment_revenue_ratio"] is not None else 1.0,
             "is_idm": bool(r["is_idm"]),
+            "share_price_local": r.get("share_price_local"),
+            "price_currency": r.get("price_currency"),
+            "week_52_high": r.get("week_52_high"),
+            "week_52_low": r.get("week_52_low"),
+            "price_52w_position_pct": r.get("price_52w_position_pct"),
+            "trailing_pe": r.get("trailing_pe"),
+            "forward_pe": r.get("forward_pe"),
+            "ev_to_ebitda": r.get("ev_to_ebitda"),
+            "ev_to_sales": r.get("ev_to_sales"),
+            "beta": r.get("beta"),
+            "valuation_scope": r.get("valuation_scope") or "PRIVATE_NO_QUOTE",
+            "cyclical_peak_trap": bool(r.get("cyclical_peak_trap")),
             "data_source": r["data_source"] or "annual_report_curated",
             "ttm_basis": r.get("ttm_basis") or "annual_report_curated",
             "fiscal_period": r["fiscal_period"],
@@ -587,6 +599,9 @@ def _query_graph_payload() -> Dict[str, Any]:
                 c.moat_tier, c.moat_type, c.geopolitical_status, c.geopolitical_note,
                 c.capex_cyclicality, c.high_concentration_customer_json,
                 c.entity_scope, c.segment_revenue_ratio, c.is_idm,
+                c.share_price_local, c.price_currency, c.week_52_high, c.week_52_low,
+                c.price_52w_position_pct, c.trailing_pe, c.forward_pe,
+                c.ev_to_ebitda, c.ev_to_sales, c.beta, c.valuation_scope, c.cyclical_peak_trap,
                 c.data_source, c.fiscal_period, c.fetched_at, c.source_note
             FROM nodes n
             LEFT JOIN subsectors s ON n.subsector_id = s.subsector_id
@@ -611,6 +626,12 @@ def _query_graph_payload() -> Dict[str, Any]:
     curated_cnt = sum(
         1 for n in nodes if (n.get("financial_profile") or {}).get("data_source") == "annual_report_curated"
     )
+    fetched_timestamps = [
+        str((n.get("financial_profile") or {}).get("fetched_at"))
+        for n in nodes
+        if (n.get("financial_profile") or {}).get("fetched_at")
+    ]
+    fetched_at_latest = max(fetched_timestamps) if fetched_timestamps else None
 
     return {
         "nodes": nodes,
@@ -622,6 +643,7 @@ def _query_graph_payload() -> Dict[str, Any]:
             "financials_coverage_count": live_cnt + curated_cnt,
             "live_financials_count": live_cnt,
             "curated_financials_count": curated_cnt,
+            "fetched_at_latest": fetched_at_latest,
         },
     }
 
@@ -662,6 +684,9 @@ def get_node_detail(node_id: str, response: Response):
                 c.moat_tier, c.moat_type, c.geopolitical_status, c.geopolitical_note,
                 c.capex_cyclicality, c.high_concentration_customer_json,
                 c.entity_scope, c.segment_revenue_ratio, c.is_idm,
+                c.share_price_local, c.price_currency, c.week_52_high, c.week_52_low,
+                c.price_52w_position_pct, c.trailing_pe, c.forward_pe,
+                c.ev_to_ebitda, c.ev_to_sales, c.beta, c.valuation_scope, c.cyclical_peak_trap,
                 c.data_source, c.fiscal_period, c.fetched_at, c.source_note
             FROM nodes n
             LEFT JOIN subsectors s ON n.subsector_id = s.subsector_id
@@ -1052,6 +1077,221 @@ def delete_simulation_history_item(
     if not deleted:
         raise HTTPException(status_code=404, detail=f"模擬歷史紀錄不存在: {simulation_id}")
     return {"status": "success", "deleted_simulation_id": simulation_id}
+
+
+# ==============================================================================
+# Phase 4: Market Valuation & Cycle Radar API
+# ==============================================================================
+
+
+def _query_valuation_radar_payload(
+    pure_play_only: bool,
+    layer_id: Optional[int],
+    subsector_code: Optional[str],
+) -> Dict[str, Any]:
+    # 計算 90d TTM 系統性外溢 VAaR 對照表 (重用既有共單調 Ghosh 引擎)
+    sys_rankings = calculate_systemic_risk_index(
+        shock_magnitude_pct=50.0,
+        duration_days=90,
+        max_depth=5,
+        margin_basis="ttm",
+        db_path=DB_PATH,
+    )
+    spillover_map: Dict[str, float] = {
+        str(entry["node_id"]): round(float(entry.get("spillover_value_added_loss_bil") or 0.0), 2)
+        for entry in sys_rankings
+    }
+
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        latest_row = cursor.execute(
+            "SELECT MAX(fetched_at) AS latest_fetched_at FROM companies WHERE fetched_at IS NOT NULL"
+        ).fetchone()
+        fetched_at_latest = str(latest_row["latest_fetched_at"]) if (latest_row and latest_row["latest_fetched_at"]) else None
+
+        clauses: List[str] = ["n.company_id IS NOT NULL"]
+        params: List[Any] = []
+        if pure_play_only:
+            clauses.append("c.valuation_scope = 'STANDALONE_EQUITY'")
+        if layer_id is not None:
+            clauses.append("n.layer_id = ?")
+            params.append(int(layer_id))
+        if subsector_code is not None:
+            clauses.append("s.code = ?")
+            params.append(subsector_code)
+
+        where_sql = " AND ".join(clauses)
+        cursor.execute(
+            f"""
+            SELECT
+                n.node_id, n.name_zh, n.name_en, n.layer_id, n.subsector_id, n.metadata,
+                l.code AS layer_code, l.name_zh AS layer_name_zh, l.name_en AS layer_name_en,
+                s.code AS subsector_code, s.name_zh AS subsector_name_zh, s.name_en AS subsector_name_en,
+                c.ticker, c.exchange, c.headquarters_country,
+                c.market_cap_usd_bil, c.annual_revenue_usd_bil,
+                c.gross_margin_pct, c.operating_margin_pct,
+                c.segment_gross_margin_pct, c.segment_operating_margin_pct,
+                c.through_the_cycle_gm_pct, c.through_the_cycle_om_pct,
+                c.rd_intensity_pct,
+                c.moat_tier, c.geopolitical_status, c.entity_scope, c.segment_revenue_ratio,
+                c.share_price_local, c.price_currency, c.week_52_high, c.week_52_low,
+                c.price_52w_position_pct, c.trailing_pe, c.forward_pe,
+                c.ev_to_ebitda, c.ev_to_sales, c.beta,
+                c.valuation_scope, c.cyclical_peak_trap,
+                c.data_source, c.fiscal_period, c.fetched_at
+            FROM nodes n
+            JOIN companies c ON n.company_id = c.company_id
+            LEFT JOIN layers l ON n.layer_id = l.layer_id
+            LEFT JOIN subsectors s ON n.subsector_id = s.subsector_id
+            WHERE {where_sql}
+            ORDER BY n.layer_id ASC, COALESCE(c.market_cap_usd_bil, 0) DESC, n.node_id ASC
+            """,
+            tuple(params),
+        )
+        rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    items: List[Dict[str, Any]] = []
+    listed_count = 0
+    pure_play_count = 0
+    parent_equity_count = 0
+    private_no_quote_count = 0
+    cyclical_trap_count = 0
+
+    for row in rows:
+        r = dict(row)
+        meta = _parse_json_safe(r.get("metadata"), default={}) or {}
+        vscope = r.get("valuation_scope") or "PRIVATE_NO_QUOTE"
+        is_trap = bool(r.get("cyclical_peak_trap"))
+
+        if vscope == "STANDALONE_EQUITY":
+            listed_count += 1
+            pure_play_count += 1
+        elif vscope == "PARENT_EQUITY":
+            listed_count += 1
+            parent_equity_count += 1
+        else:
+            private_no_quote_count += 1
+        if is_trap:
+            cyclical_trap_count += 1
+
+        seg_gm = r.get("segment_gross_margin_pct")
+        seg_om = r.get("segment_operating_margin_pct")
+        eff_gm = seg_gm if seg_gm is not None else r.get("gross_margin_pct")
+        eff_om = seg_om if seg_om is not None else r.get("operating_margin_pct")
+
+        nid = str(r["node_id"])
+        items.append(
+            {
+                "node_id": nid,
+                "name_zh": r["name_zh"],
+                "name_en": r["name_en"],
+                "short_en": meta.get("short_en") or r["name_en"],
+                "ticker": r["ticker"],
+                "exchange": r["exchange"],
+                "headquarters_country": r["headquarters_country"],
+                "layer_id": r["layer_id"],
+                "layer_code": r["layer_code"],
+                "layer_name_zh": r["layer_name_zh"],
+                "layer_name_en": r["layer_name_en"],
+                "subsector_id": r["subsector_id"],
+                "subsector_code": r["subsector_code"],
+                "subsector_name_zh": r["subsector_name_zh"],
+                "subsector_name_en": r["subsector_name_en"],
+                "market_cap_usd_bil": r["market_cap_usd_bil"],
+                "annual_revenue_usd_bil": r["annual_revenue_usd_bil"],
+                "gross_margin_pct": r["gross_margin_pct"],
+                "operating_margin_pct": r["operating_margin_pct"],
+                "segment_gross_margin_pct": seg_gm,
+                "segment_operating_margin_pct": seg_om,
+                "effective_gross_margin_pct": eff_gm,
+                "effective_operating_margin_pct": eff_om,
+                "through_the_cycle_gm_pct": r["through_the_cycle_gm_pct"],
+                "through_the_cycle_om_pct": r["through_the_cycle_om_pct"],
+                "rd_intensity_pct": r["rd_intensity_pct"],
+                "moat_tier": r["moat_tier"] or "NARROW_MOAT",
+                "geopolitical_status": r["geopolitical_status"] or "CLEAN",
+                "entity_scope": r["entity_scope"] or "CONSOLIDATED",
+                "segment_revenue_ratio": r["segment_revenue_ratio"] if r["segment_revenue_ratio"] is not None else 1.0,
+                "valuation_scope": vscope,
+                "cyclical_peak_trap": is_trap,
+                "share_price_local": r["share_price_local"],
+                "price_currency": r["price_currency"],
+                "week_52_high": r["week_52_high"],
+                "week_52_low": r["week_52_low"],
+                "price_52w_position_pct": r["price_52w_position_pct"],
+                "trailing_pe": r["trailing_pe"],
+                "forward_pe": r["forward_pe"],
+                "ev_to_ebitda": r["ev_to_ebitda"],
+                "ev_to_sales": r["ev_to_sales"],
+                "beta": r["beta"],
+                "spillover_value_added_loss_bil": spillover_map.get(nid, 0.0),
+                "data_source": r["data_source"] or "annual_report_curated",
+                "fiscal_period": r["fiscal_period"],
+                "fetched_at": r["fetched_at"],
+            }
+        )
+
+    return {
+        "status": "success",
+        "data": items,
+        "summary": {
+            "total_count": len(items),
+            "listed_count": listed_count,
+            "pure_play_count": pure_play_count,
+            "parent_equity_count": parent_equity_count,
+            "private_no_quote_count": private_no_quote_count,
+            "cyclical_trap_count": cyclical_trap_count,
+            "fetched_at_latest": fetched_at_latest,
+            "as_of_date": fetched_at_latest[:10] if fetched_at_latest else None,
+            "filters": {
+                "pure_play_only": pure_play_only,
+                "layer_id": layer_id,
+                "subsector_code": subsector_code,
+            },
+        },
+    }
+
+
+@app.get("/api/v1/valuation/radar")
+def get_valuation_radar(
+    request: Request,
+    pure_play_only: bool = Query(False, description="僅回傳獨立上市主體 (STANDALONE_EQUITY)"),
+    layer_id: Optional[int] = Query(None, ge=1, le=8, description="篩選特定層級 (1~8)"),
+    subsector_code: Optional[str] = Query(
+        None,
+        min_length=1,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9_]+$",
+        description="篩選特定 MECE 次產業代碼 (e.g. L5_ADVANCED_FOUNDRY)",
+    ),
+):
+    """
+    取得估值與景氣雷達資料面板 (全 101 家企業估值倍數、52 週股價位階、利潤率、景氣高點警示與 90d TTM 外溢 VAaR；支援主檔指紋快取與 ETag/304)
+    """
+    norm_sub = subsector_code.strip().upper() if subsector_code else None
+    try:
+        return _cached_json_response(
+            request=request,
+            namespace="valuation_radar",
+            params_key=(bool(pure_play_only), layer_id, norm_sub),
+            producer=lambda: _query_valuation_radar_payload(
+                pure_play_only=bool(pure_play_only),
+                layer_id=layer_id,
+                subsector_code=norm_sub,
+            ),
+            cache_control="public, max-age=60, must-revalidate",
+        )
+    except Exception:
+        logger.exception(
+            "Valuation radar query failed (pure_play_only=%s, layer_id=%s, subsector_code=%s)",
+            pure_play_only,
+            layer_id,
+            norm_sub,
+        )
+        raise HTTPException(status_code=500, detail="估值雷達資料查詢發生內部錯誤，請稍後再試")
 
 
 if __name__ == "__main__":

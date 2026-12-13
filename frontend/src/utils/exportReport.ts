@@ -3,6 +3,7 @@ import {
   MultiShockSimulationResponse,
   PortfolioXRayResponse,
   ShockSimulationResponse,
+  ValuationRadarItem,
 } from '../types/atlas';
 import { ScenarioDiffResult } from './scenarioDiff';
 
@@ -332,6 +333,90 @@ export function buildPortfolioXRayCsv(xray: PortfolioXRayResponse): string {
   }
 
   return buildCsvDocument(headers, rows);
+}
+
+export function buildValuationRadarCsv(items: ValuationRadarItem[]): string {
+  const headers = [
+    'node_id',
+    'name_zh',
+    'short_en',
+    'ticker',
+    'exchange',
+    'headquarters_country',
+    'layer_id',
+    'layer_name_zh',
+    'subsector_code',
+    'subsector_name_zh',
+    'entity_scope',
+    'valuation_scope',
+    'cyclical_peak_trap',
+    'share_price_local',
+    'price_currency',
+    'week_52_low',
+    'week_52_high',
+    'price_52w_position_pct',
+    'market_cap_usd_bil',
+    'forward_pe',
+    'trailing_pe',
+    'ev_to_ebitda',
+    'ev_to_sales',
+    'beta',
+    'gross_margin_pct',
+    'operating_margin_pct',
+    'through_the_cycle_om_pct',
+    'rd_intensity_pct',
+    'spillover_value_added_loss_bil',
+    'moat_tier',
+    'geopolitical_status',
+    'data_source',
+    'fetched_at',
+  ];
+
+  const rows: CsvCell[][] = items.map((item) => [
+    item.node_id,
+    item.name_zh,
+    item.short_en || '',
+    item.ticker || '',
+    item.exchange || '',
+    item.headquarters_country || '',
+    item.layer_id,
+    item.layer_name_zh || '',
+    item.subsector_code || '',
+    item.subsector_name_zh || '',
+    item.entity_scope,
+    item.valuation_scope,
+    item.cyclical_peak_trap,
+    item.share_price_local,
+    item.price_currency || '',
+    item.week_52_low,
+    item.week_52_high,
+    item.price_52w_position_pct,
+    item.market_cap_usd_bil,
+    item.forward_pe,
+    item.trailing_pe,
+    item.ev_to_ebitda,
+    item.ev_to_sales,
+    item.beta,
+    item.gross_margin_pct,
+    item.operating_margin_pct,
+    item.through_the_cycle_om_pct,
+    item.rd_intensity_pct,
+    item.spillover_value_added_loss_bil,
+    item.moat_tier,
+    item.geopolitical_status,
+    item.data_source,
+    item.fetched_at || '',
+  ]);
+
+  return buildCsvDocument(headers, rows);
+}
+
+export function buildValuationRadarJson(
+  items: ValuationRadarItem[],
+  parameters: Record<string, unknown> = {},
+  exportedAt: string = new Date().toISOString()
+): string {
+  return buildReportJson('valuation_radar', parameters, items, exportedAt);
 }
 
 export function triggerFileDownload(

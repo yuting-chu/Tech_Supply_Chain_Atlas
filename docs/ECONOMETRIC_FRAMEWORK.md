@@ -150,3 +150,27 @@ $$\text{HHI}_g = \sum_{k \in g} s_k^2 \quad \text{s.t.} \quad \sum_{k \in g} s_k
 
 - **跨情境統一差異矩陣 (`scenarioDiff.ts`)**：支援將任意兩組模擬（如 `TTM vs. TTC`、`台海危機 vs. 日本材料禁運`、`純線性 Leontief vs. 長鞭效應` 或歷史紀錄快照）釘選為情境 $A$ 與情境 $B$，於節點聯集 $V_A \cup V_B$ 上精確計算總體與逐企業增量 $\Delta X = X_B - X_A$（涵蓋 $\Delta \text{VAaR}$、$\Delta \text{OPaR}$、$\Delta \text{RevRisk}$、$\Delta \text{Severity (pp)}$ 與節點出現集合 `BOTH / ONLY_A / ONLY_B`），並依 $|\Delta \text{VAaR}|$ 降冪排序。
 - **結構化稽核持久層 (`shock_simulation_logs`)**：每次模擬寫入 `schema_version = 2` 之結構化 `result_breakdown` JSON（包含 `scenario_type`、`margin_basis`、`scenario_label`、`request_params`、`totals`、`nodes` 與完整 `simulation_result`），確保歷史查詢、情境載入與畫布重播 100% 無損再現。
+
+---
+
+## 9. 市場估值口徑隔離、52 週股價位階與景氣高點低 P/E 陷阱防呆 (Phase 4)
+
+將二級市場股價倍數導入供應鏈計量工作站時，常見三大實務謬誤：(1) 對未上市/私有化主體捏造同業平均倍數；(2) 將多角化集團之母公司股權倍數誤與單一高毛利事業部（如 Ajinomoto ABF 膜或 Hoya IT 部門）混同比較；(3) 在半導體記憶體或 AI 資本開支景氣峰頂，將低本益比誤判為「價值低估」（Cyclical Peak Low-P/E Trap）。
+
+### 9.1 股權估值口徑嚴格三分類 (`valuation_scope`)
+1. **`STANDALONE_EQUITY`（76 家，估值雷達預設 Pure-Play 母體）**：公開上市且 `entity_scope = 'CONSOLIDATED'` 之純獨立主體，股票倍數與合併利潤率 1-to-1 嚴格對齊。
+2. **`PARENT_EQUITY`（17 家，可顯式勾選納入對照）**：公開上市之 `BUSINESS_UNIT` 或 `INTERNAL_DIVISION`（如 Broadcom、Microsoft、Samsung Foundry/Memory、Ajinomoto、Hoya、Apple Silicon），於介面顯式標註「母公司股權估值」，散佈圖縱軸採用母公司合併利潤率以維持與母公司股權倍數口徑一致，懸停卡片同步揭露部門利潤率供對照。
+3. **`PRIVATE_NO_QUOTE`（8 家：Carl Zeiss SMT、TRUMPF、JSR、Shinko、Alphawave、YMTC、Huawei ICT / HiSilicon）**：所有 10 項市場價格與倍數欄位在快照與 SQLite 均嚴格為 `NULL`、`cyclical_peak_trap = FALSE`，零捏造報價，並歸納於估值雷達下方之獨立觀察區。
+
+### 9.2 52 週股價位階、`GBp` 幣別正規化與近期拆股口徑防呆
+針對 `yfinance` 即時報價，若報價幣別為倫敦證交所便士 (`GBp` / `GBX`)，將股價、52 週高低點與匯率換算同步除以 `100` 正規化為 `GBP`（並偵測校正 Yahoo 常見之 100× P/E 單位誤差）。針對近一年內發生大額拆股（$\ge 2:1$）卻於 Yahoo `tk.info` 殘留拆股前 `forwardEps` 導致虛低本益比者（例如東京威力科創 `8035.T` 5:1 拆股後誤報 `6.01x`），ETL 自動將受汙染之 `forward_pe` 誠實置空（`NULL`）並註記於 `source_note`，絕不繪製失真倍數或捏造估計值。當 $P, L_{52}, H_{52} > 0$ 且 $H_{52} > L_{52}$ 時，計算有界 52 週股價位階：
+$$\text{Pos}_{52\text{w}} = \text{round}\!\left(\text{clip}\!\left(\frac{P - L_{52}}{H_{52} - L_{52}} \times 100,\; 0,\; 100\right),\; 2\right)$$
+
+### 9.3 景氣高點低 P/E 陷阱偵測 (`cyclical_peak_trap`)
+僅針對公開上市主體（`valuation_scope != 'PRIVATE_NO_QUOTE'`），**強制以合併營益率對照合併跨景氣 3Y–4Y 均值**（因二級市場本益比定價的是合併股權之整體盈餘）：
+$$\text{CyclicalPeakTrap}_i = \mathbb{I}\!\left[\big(\text{OM}_i^{\text{TTM}} - \text{OM}_i^{\text{TTC}}\big) \ge 12.0\text{ pp}\;\land\; 0 < \text{PE}_i^{\text{eff}} < 15.0\right]$$
+其中有效本益比 $\text{PE}_i^{\text{eff}}$ 優先採用正值 `forward_pe`，若缺漏或非正則回退至正值 `trailing_pe`。命中企業於散佈圖以琥珀色雙環高亮，並於 `DetailPanel` 顯示明確景氣頂峰警示。
+
+### 9.4 散佈圖離群防壓縮規則與嚴格異常閘門 (`--strict-gate`)
+- **離群與虧損分流 (`valuationRadar.ts`)**：為防止極端高估值（如 P/E > 150×）或虧損負值倍數壓縮其餘企業之四象限座標，凡 `forward_pe`/`trailing_pe` $\notin (0, 150]$、`ev_to_ebitda` $\notin (0, 100]$、`ev_to_sales` $\notin (0, 60]$、缺漏指標或 `PRIVATE_NO_QUOTE` 均透明移入「未繪製企業觀察區」並附中文原因標籤，不靜默丟棄；四象限基準線一律採有效繪圖點之精確樣本中位數。
+- **自動化刷新嚴格閘門 (`fetch_financials.py --strict-gate`)**：於每週 GitHub Actions PR 刷新流程中，強制驗證即時上市成功筆數 $\ge 85/93$、私有企業全數 `NULL`、52 週位階落在 $[0, 100]$、公式一致且無跨快照系統性市值跳變異常；任一失敗即回傳非零退出碼並中止覆寫快照。

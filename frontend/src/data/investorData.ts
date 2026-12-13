@@ -7,6 +7,7 @@ import {
   HighConcentrationCustomer,
   InvestorFilter,
   MoatTier,
+  ValuationScope,
 } from '../types/atlas';
 
 export interface CompanyFinancialProfile {
@@ -37,6 +38,18 @@ export interface CompanyFinancialProfile {
   capexCyclicality: CapexCyclicality;
   entityScope?: EntityScope;
   segmentRevenueRatio?: number;
+  sharePriceLocal?: number | null;
+  priceCurrency?: string | null;
+  week52High?: number | null;
+  week52Low?: number | null;
+  price52wPositionPct?: number | null;
+  trailingPe?: number | null;
+  forwardPe?: number | null;
+  evToEbitda?: number | null;
+  evToSales?: number | null;
+  beta?: number | null;
+  valuationScope?: ValuationScope;
+  cyclicalPeakTrap?: boolean;
   dataSource?: string;
   ttmBasis?: string | null;
   fiscalPeriod?: string | null;
@@ -85,6 +98,24 @@ export function resolveNodeFinancialProfile(node?: AtlasNode | null): CompanyFin
     capexCyclicality: fp.capex_cyclicality || 'MEDIUM',
     entityScope: fp.entity_scope || 'CONSOLIDATED',
     segmentRevenueRatio: fp.segment_revenue_ratio ?? 1.0,
+    sharePriceLocal: fp.share_price_local ?? null,
+    priceCurrency: fp.price_currency ?? null,
+    week52High: fp.week_52_high ?? null,
+    week52Low: fp.week_52_low ?? null,
+    price52wPositionPct: fp.price_52w_position_pct ?? null,
+    trailingPe: fp.trailing_pe ?? null,
+    forwardPe: fp.forward_pe ?? null,
+    evToEbitda: fp.ev_to_ebitda ?? null,
+    evToSales: fp.ev_to_sales ?? null,
+    beta: fp.beta ?? null,
+    valuationScope:
+      fp.valuation_scope ??
+      (fp.data_source === 'annual_report_curated'
+        ? 'PRIVATE_NO_QUOTE'
+        : fp.entity_scope === 'CONSOLIDATED'
+        ? 'STANDALONE_EQUITY'
+        : 'PARENT_EQUITY'),
+    cyclicalPeakTrap: Boolean(fp.cyclical_peak_trap),
     dataSource: fp.data_source,
     ttmBasis: fp.ttm_basis ?? null,
     fiscalPeriod: fp.fiscal_period ?? null,

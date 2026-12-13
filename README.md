@@ -16,8 +16,8 @@
   - **L6**: 封裝與測試 (OSAT & Advanced Packaging)（日月光、Amkor、京元電、長電、ABF 載板四巨頭）
   - **L7**: 關鍵零組件、記憶體與散熱電源次系統（SK Hynix、Samsung Memory、Micron、台達電、奇鋐、川湖）
   - **L8**: 系統整合、EMS 代工與終端雲端客戶（鴻海、廣達、緯創、Microsoft Azure、AWS、Google、Meta、Apple）
-- **自動化 4Q GAAP TTM + 3Y–4Y 年度面板**：93 家上市企業採 `yfinance` 4Q GAAP TTM（其中 91 家季報 4Q 對齊 + 2 家年報 GAAP）+ 8 家非公開/已下市主體採年報策展基準，並內建 393 筆 3Y–4Y 年度歷史財報面板 (`company_financial_history`) 與跨景氣均值 (`through_the_cycle`) 利潤率。
-- **嚴格範疇隔離 (`entity_scope`)**：區分 81 家 `CONSOLIDATED`、17 家多角化集團 `BUSINESS_UNIT`（含年報佐證之部門營收佔比與部門利潤率覆寫）與 3 個 `INTERNAL_DIVISION`（Apple Silicon、海思、Alphawave 權重為 0%，杜絕母子公司重複計算）。
+- **自動化 4Q GAAP TTM + 3Y–4Y 年度面板 + 即時公開市場估值與景氣防呆**：93 家上市企業採 `yfinance` 4Q GAAP TTM（其中 91 家季報 4Q 對齊 + 2 家年報 GAAP）並同步擷取真實股價、52 週股價位階 (`price_52w_position_pct`)、`Forward P/E`、`Trailing P/E`、`EV/EBITDA`、`EV/Sales` 與 `Beta`（8 家非公開/已下市主體採年報策展基準，估值倍數嚴格維持 `NULL` 絕不捏造），內建 393 筆 3Y–4Y 年度歷史財報面板 (`company_financial_history`)、跨景氣均值 (`through_the_cycle`) 利潤率，以及 **景氣高點低 P/E 陷阱偵測 (`cyclical_peak_trap`)**。
+- **嚴格範疇隔離 (`entity_scope`) 與股權估值口徑 (`valuation_scope`)**：區分 81 家 `CONSOLIDATED`、17 家多角化集團 `BUSINESS_UNIT`（含年報佐證之部門營收佔比與部門利潤率覆寫）與 3 個 `INTERNAL_DIVISION`（Apple Silicon、海思、Alphawave 權重為 0%，杜絕母子公司重複計算）；在公開市場估值層嚴格區分 `STANDALONE_EQUITY`（76 家純獨立上市主體）、`PARENT_EQUITY`（17 家多角化事業部母公司股權估值）與 `PRIVATE_NO_QUOTE`（8 家私有/下市無公開報價主體）。
 
 ### 2. 共單調 Ghosh、雙邊切邊與反向 Leontief 長鞭計量引擎 (`backend/app/core/simulation.py`)
 - **Ghosh 供給驅動矩陣診斷**：預建構 `scipy.sparse` 傳導矩陣 $T$，O(V+E) Kahn 拓撲檢定與逆拓撲 DP 單次求解全網 Ghosh 線性與欄正規化乘數，輸出譜半徑 $\rho(T)$、$\|T\|_1$ 與 $\|T\|_\infty$。
@@ -35,8 +35,9 @@
 - **四大視角與深度洞察**：
   - **初學者導覽**：8 站互動式故事導覽（涵蓋 Hoya、Ajinomoto、Advantest、Samsung Memory 等關鍵瓶頸），自動播放於終點站自然停止。
   - **求職導航**：跨理工與經濟/商管/外語/法律 8 大學門之企業招募對照與職缺技能樹。
-  - **投資人透視**：精準分離 **毛利 ≥ 50%**、**單一客戶 ≥ 20%**、**實體清單 (Entity List)**、**出口管制 (Export Controlled)** 與 **CHIPS 法案受惠**五大獨立濾鏡。
-  - **節點深度洞察面板 (`DetailPanel`)**：整合 3Y–4Y 年度財報 SVG 折線柱狀趨勢圖與明細表、次產業 HHI 與同業營益率溢價、`IDM` 徽章、資料新鮮度時間戳、真實出口管制法規引用 (`GET /api/v1/restrictions`)，以及完整解鎖 373 條邊之 `qualitative_notes` 與 `flow_channel` 標籤。
+  - **投資人透視**：精準分離 **毛利 ≥ 50%**、**單一客戶 ≥ 20%**、**實體清單 (Entity List)**、**出口管制 (Export Controlled)** 與 **CHIPS 法案受惠**五大獨立濾鏡，顯示最新 `估值基準日` 並一鍵直達 **估值雷達** 與 **投組 X 光**。
+  - **估值與景氣雷達 (`ValuationRadarDrawer` + `GET /api/v1/valuation/radar`)**：延遲載入之純 SVG 互動式四象限散佈圖，**預設僅繪製 Pure-Play 獨立上市主體 (`STANDALONE_EQUITY`)**，可顯式勾選納入 `BUSINESS_UNIT (母公司估值)` 對照；支援 X 軸（`Forward P/E` / `EV/EBITDA` / `EV/Sales` / `52 週位階 %`）、Y 軸（`OM%` / `TTC OM%` / `GM%` / `系統性外溢 VAaR` / `R&D%`）、氣泡大小、色彩編碼、層級與 MECE 次產業同業篩選；動態繪製樣本中位數十字線與四象限統計，琥珀雙環高亮 `cyclical_peak_trap` 企業，獨立「未繪製企業觀察區」透明揭露離群倍數、虧損負值與私有主體，並支援一鍵匯出安全 UTF-8 BOM CSV / JSON。
+  - **節點深度洞察面板 (`DetailPanel`)**：整合 **市場估值與 52 週股價位階卡片**（含視覺化 52W 區間量條、`Parent Equity` / `私有無報價` 顯式提示與 `景氣高點低 P/E 陷阱` 警告卡）、3Y–4Y 年度財報 SVG 折線柱狀趨勢圖與明細表、次產業 HHI 與同業營益率溢價、`IDM` 徽章、資料新鮮度時間戳、真實出口管制法規引用 (`GET /api/v1/restrictions`)，以及完整解鎖 373 條邊之 `qualitative_notes` 與 `flow_channel` 標籤。
   - **四頁籤計量模擬工作室 (`ShockModal`)、情境 A/B 對照與投組 X 光 (`PortfolioXRayDrawer`)**：整合「單點供給斷鏈」、「地緣反事實 / 多點切邊」（紫虛線切邊與出口商營收受損表）、「反向需求砍單 · Leontief 長鞭」（冷靛紫逆向波與線性 vs 長鞭並列對照表），以及第 4 頁籤「**情境 A/B 對照與紀錄**」（一鍵釘選任意兩組模擬計算 $\Delta \text{VAaR} / \Delta \text{OPaR}$ 與逐企業聯集差異表，並載入或重播歷史模擬紀錄）；另提供延遲載入之 **投組 X 光抽屜**、**URL 深層分享連結**（如 `?mode=shock&node=COMP_TSMC&shock=50&days=90&basis=ttc` 與 `?mode=preset&preset=us_nl_jp_china_bis_cutoff`）及 **Excel 繁體中文安全 UTF-8 BOM CSV（含公式注入防護）/ JSON 報表匯出**。
 
 ---
@@ -67,7 +68,7 @@ python init_db.py
 # 啟動 API 伺服器 (Swagger 文件位於 http://127.0.0.1:8000/docs)
 python main.py
 ```
-> **環境變數**：可設定 `ALLOWED_ORIGINS`（逗號分隔清單）覆寫預設本地 CORS 白名單（預設允許 `localhost` / `127.0.0.1` 之 `3000`, `4173`, `5173` 埠）。若需重新向 Yahoo Finance 擷取最新季報/年報快照，可執行 `python backend/scripts/fetch_financials.py`。
+> **環境變數與即時資料更新**：可設定 `ALLOWED_ORIGINS`（逗號分隔清單）覆寫預設本地 CORS 白名單（預設允許 `localhost` / `127.0.0.1` 之 `3000`, `4173`, `5173` 埠）。Windows 使用者可直接雙擊根目錄 **[`update_financials.bat`](update_financials.bat)** 一鍵抓取最新季報/市場估值並重建 `backend/atlas.db`，或於命令列執行 `python backend/scripts/fetch_financials.py --strict-gate --summary-markdown refresh_summary.md`。
 
 ### 手動啟動前端 (React 18 + Vite 5 + React Flow v12)
 ```bash
@@ -94,7 +95,9 @@ npm run test
 npm run build
 ```
 
-本專案亦配置 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，於每次 Push 與 Pull Request 自動執行 Python 3.11 後端資料庫初始化與全套測試，以及 Node 20 前端 Vitest 測試與 `tsc && vite build`。
+本專案配置兩組 GitHub Actions 自動化工作流：
+- **[`.github/workflows/ci.yml`](.github/workflows/ci.yml)**：於每次 Push 與 Pull Request 自動執行 Python 3.11 後端資料庫初始化與全套測試，以及 Node 20 前端 Vitest 測試與 `tsc && vite build`（透過 Vite `manualChunks` 拆分 `@xyflow`、`lucide-react` 與 `react` 達成零 `>500 kB` 分塊警告）。
+- **[`.github/workflows/refresh-financials.yml`](.github/workflows/refresh-financials.yml)**（**PR 模式每週自動更新**）：每週一 01:00 UTC（台北時間 09:00）或手動 `workflow_dispatch` 觸發，執行 `fetch_financials.py --strict-gate --summary-markdown`（強制即時上市抓取成功率 ≥ 85/93 與全套異常閘門驗證）→ `init_db.py` → 全套 `test_atlas.py` 通過後，僅於快照變動時推送至 `chore/weekly-financials-refresh` 分支並自動建立/更新附帶 Markdown 差異摘要的 Pull Request（絕不直接 push 至 `main`）。
 
 ---
 

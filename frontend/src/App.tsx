@@ -55,10 +55,11 @@ import {
   Scissors,
   ArrowDownLeft,
   ScanSearch,
+  Radar,
 } from 'lucide-react';
 import { formatNodeNames } from './utils/formatters';
 
-// 延遲載入重型模擬彈窗、系統性風險排行榜與投組 X 光抽屜，縮減首屏 JS 體積
+// 延遲載入重型模擬彈窗、系統性風險排行榜、投組 X 光與估值雷達抽屜，縮減首屏 JS 體積
 const ShockModal = React.lazy(() =>
   import('./components/ShockModal/ShockModal').then((m) => ({ default: m.ShockModal }))
 );
@@ -70,6 +71,11 @@ const SystemicRiskDrawer = React.lazy(() =>
 const PortfolioXRayDrawer = React.lazy(() =>
   import('./components/PortfolioXRayDrawer/PortfolioXRayDrawer').then((m) => ({
     default: m.PortfolioXRayDrawer,
+  }))
+);
+const ValuationRadarDrawer = React.lazy(() =>
+  import('./components/ValuationRadarDrawer/ValuationRadarDrawer').then((m) => ({
+    default: m.ValuationRadarDrawer,
   }))
 );
 
@@ -97,6 +103,8 @@ export default function App() {
   const [shockModalInitialTab, setShockModalInitialTab] = useState<StudioTab | undefined>(undefined);
   const [isSystemicRiskOpen, setIsSystemicRiskOpen] = useState(false);
   const [isPortfolioXRayOpen, setIsPortfolioXRayOpen] = useState(false);
+  const [isValuationRadarOpen, setIsValuationRadarOpen] = useState(false);
+  const [latestFetchedAt, setLatestFetchedAt] = useState<string | null>(null);
   const [layoutOrder, setLayoutOrder] = useState<LayoutOrder>('INDUSTRY');
   const [scenarioA, setScenarioA] = useState<PinnedScenario | null>(null);
   const [scenarioB, setScenarioB] = useState<PinnedScenario | null>(null);
@@ -146,7 +154,7 @@ export default function App() {
   // Ctrl+K / Cmd+K 全域聚焦搜尋列（彈窗或抽屜開啟時不搶奪焦點）
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (isShockModalOpen || isSystemicRiskOpen || isPortfolioXRayOpen) return;
+      if (isShockModalOpen || isSystemicRiskOpen || isPortfolioXRayOpen || isValuationRadarOpen) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         searchInputRef.current?.focus();
@@ -156,7 +164,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [isShockModalOpen, isSystemicRiskOpen, isPortfolioXRayOpen]);
+  }, [isShockModalOpen, isSystemicRiskOpen, isPortfolioXRayOpen, isValuationRadarOpen]);
 
   const requestCameraFocus = useCallback((nodeIds: string[]) => {
     if (nodeIds.length === 0) return;
@@ -314,6 +322,18 @@ export default function App() {
         }));
         setNodes(formattedNodes);
         setEdges(formattedEdges);
+        const summaryLatest =
+          typeof resGraph?.summary?.fetched_at_latest === 'string'
+            ? resGraph.summary.fetched_at_latest
+            : null;
+        if (summaryLatest) {
+          setLatestFetchedAt(summaryLatest);
+        } else {
+          const timestamps = formattedNodes
+            .map((fn) => fn.financial_profile?.fetched_at)
+            .filter((t): t is string => Boolean(t));
+          setLatestFetchedAt(timestamps.length > 0 ? timestamps.sort().slice(-1)[0] : null);
+        }
       }
     } catch (err: any) {
       console.warn('Backend API not responding, unable to load graph data.', err);
@@ -403,6 +423,7 @@ export default function App() {
   const handleCloseShockModal = useCallback(() => setIsShockModalOpen(false), []);
   const handleCloseSystemicRisk = useCallback(() => setIsSystemicRiskOpen(false), []);
   const handleClosePortfolioXRay = useCallback(() => setIsPortfolioXRayOpen(false), []);
+  const handleCloseValuationRadar = useCallback(() => setIsValuationRadarOpen(false), []);
 
   const handleSwapScenarios = useCallback(() => {
     setScenarioA(scenarioB);
@@ -875,7 +896,7 @@ export default function App() {
         </div>
 
         {/* 全域企業中英文搜尋列 (全視窗寬度可用 + Ctrl+K 快捷鍵 + 鍵盤方向鍵導航) */}
-        <div ref={searchContainerRef} className="relative flex-1 max-w-[13rem] 2xl:max-w-[15rem] min-w-[96px]">
+        <div ref={searchContainerRef} className="relative flex-1 max-w-[10.5rem] xl:max-w-[11.5rem] 2xl:max-w-[15rem] min-w-[84px]">
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
@@ -1086,12 +1107,24 @@ export default function App() {
             );
           })()}
 
+          {/* 估值與景氣雷達抽屜按鈕 */}
+          <button
+            type="button"
+            data-testid="open-valuation-radar-btn"
+            onClick={() => setIsValuationRadarOpen(true)}
+            className="flex items-center gap-1 px-1.5 2xl:px-2.5 py-1.5 rounded-lg bg-emerald-950/75 hover:bg-emerald-900/85 text-emerald-200 border border-emerald-700/80 font-semibold text-xs transition-all shadow-sm whitespace-nowrap"
+            title="開啟估值與景氣雷達 (Valuation & Cycle Radar)"
+          >
+            <Radar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="hidden md:inline">估值雷達</span>
+          </button>
+
           {/* 投資組合間接曝險 X 光抽屜按鈕 */}
           <button
             type="button"
             data-testid="open-portfolio-xray-btn"
             onClick={() => setIsPortfolioXRayOpen(true)}
-            className="flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg bg-cyan-950/75 hover:bg-cyan-900/85 text-cyan-200 border border-cyan-700/80 font-semibold text-xs transition-all shadow-sm whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 2xl:px-2.5 py-1.5 rounded-lg bg-cyan-950/75 hover:bg-cyan-900/85 text-cyan-200 border border-cyan-700/80 font-semibold text-xs transition-all shadow-sm whitespace-nowrap"
             title="開啟投資組合間接曝險 X 光掃描 (Portfolio Look-Through X-Ray)"
           >
             <ScanSearch className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -1103,11 +1136,11 @@ export default function App() {
             type="button"
             data-testid="open-systemic-risk-btn"
             onClick={() => setIsSystemicRiskOpen(true)}
-            className="flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 border border-amber-700/80 font-semibold text-xs transition-all shadow-sm whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 2xl:px-2.5 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 border border-amber-700/80 font-semibold text-xs transition-all shadow-sm whitespace-nowrap"
             title="開啟全網系統性風險排行榜 (Systemic Risk Leaderboard)"
           >
             <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="hidden md:inline 2xl:hidden">系統風險榜</span>
+            <span className="hidden md:inline 2xl:hidden">風險榜</span>
             <span className="hidden 2xl:inline">系統性風險榜</span>
           </button>
 
@@ -1119,7 +1152,7 @@ export default function App() {
               setShockModalInitialTab(undefined);
               setIsShockModalOpen(true);
             }}
-            className="flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md shadow-rose-900/30 transition-all whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 2xl:px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md shadow-rose-900/30 transition-all whitespace-nowrap"
           >
             <Zap className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden md:inline">斷鏈模擬</span>
@@ -1173,6 +1206,8 @@ export default function App() {
               totalCount={nodes.length}
               onShowAllLayers={handleRestoreAllLayers}
               onOpenPortfolioXRay={() => setIsPortfolioXRayOpen(true)}
+              onOpenValuationRadar={() => setIsValuationRadarOpen(true)}
+              latestFetchedDate={latestFetchedAt ? latestFetchedAt.slice(0, 10) : null}
             />
           )}
 
@@ -1330,6 +1365,24 @@ export default function App() {
             layers={layers}
             onFocusNode={handleFocusNodeById}
             onSimulateNode={handleSimulateFromLeaderboard}
+          />
+        </Suspense>
+      )}
+
+      {/* 延遲載入：估值與景氣雷達抽屜 */}
+      {isValuationRadarOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-xs font-mono text-emerald-300">
+              載入估值與景氣雷達...
+            </div>
+          }
+        >
+          <ValuationRadarDrawer
+            isOpen={isValuationRadarOpen}
+            onClose={handleCloseValuationRadar}
+            layers={layers}
+            onFocusNode={handleFocusNodeById}
           />
         </Suspense>
       )}

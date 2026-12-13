@@ -2587,5 +2587,489 @@ class TestPhase3BFastAPIEndpoints(unittest.TestCase):
         self.assertIn("DELETE", r_opt.headers.get("access-control-allow-methods", ""))
 
 
+class TestPhase4ValuationAndETL(unittest.TestCase):
+    """Phase 4A: 估值 Schema、景氣高點低 P/E 防呆、零捏造私募規則、--strict-gate 與 Markdown 摘要單元驗證"""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "fetch_financials_mod",
+            REPO_ROOT / "backend" / "scripts" / "fetch_financials.py",
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        cls.etl = mod
+
+    def test_all_101_companies_valuation_scope_and_zero_fabrication(self):
+        """驗證資料庫與快照全 101 家企業估值口徑、私有/下市嚴格零捏造與景氣高點公式一致性"""
+        with open(FINANCIALS_SNAPSHOT, "r", encoding="utf-8") as f:
+            snap = json.load(f)
+        companies_snap = snap["companies"]
+        self.assertEqual(len(companies_snap), 101)
+
+        expected_private_nodes = {
+            "COMP_JSR",
+            "COMP_SHINKO",
+            "COMP_ALPHAWAVE",
+            "COMP_YMTC",
+            "COMP_HUAWEI_ICT",
+            "COMP_HUAWEI_HISILICON",
+            "COMP_CARL_ZEISS",
+            "COMP_TRUMPF",
+        }
+        nullable_cols = (
+            "share_price_local",
+            "price_currency",
+            "week_52_high",
+            "week_52_low",
+            "price_52w_position_pct",
+            "trailing_pe",
+            "forward_pe",
+            "ev_to_ebitda",
+            "ev_to_sales",
+            "beta",
+        )
+
+        conn = get_db_connection(DB_PATH)
+        try:
+            rows = [dict(r) for r in conn.execute("SELECT * FROM companies ORDER BY node_id ASC").fetchall()]
+        finally:
+            conn.close()
+
+        self.assertEqual(len(rows), 101)
+        scope_counts = defaultdict(int)
+        listed_with_price = 0
+        listed_with_52w = 0
+        listed_with_ev_ebitda = 0
+        trap_count = 0
+
+        for r in rows:
+            nid = r["node_id"]
+            vscope = r["valuation_scope"]
+            scope_counts[vscope] += 1
+
+            if nid in expected_private_nodes:
+                self.assertEqual(vscope, "PRIVATE_NO_QUOTE", f"{nid} 必須為 PRIVATE_NO_QUOTE")
+                for col in nullable_cols:
+                    self.assertIsNone(r[col], f"私有/下市主體 {nid} 不可捏造 {col} (got {r[col]!r})")
+                self.assertFalse(bool(r["cyclical_peak_trap"]), f"私有主體 {nid} 不可觸發 cyclical_peak_trap")
+            else:
+                expected_scope = "STANDALONE_EQUITY" if r["entity_scope"] == "CONSOLIDATED" else "PARENT_EQUITY"
+                self.assertEqual(vscope, expected_scope, f"{nid} valuation_scope 與 entity_scope 不一致")
+                if r["share_price_local"] is not None:
+                    self.assertGreater(r["share_price_local"], 0.0)
+                    self.assertTrue(bool(r["price_currency"]))
+                    listed_with_price += 1
+                if r["price_52w_position_pct"] is not None:
+                    self.assertGreaterEqual(r["price_52w_position_pct"], 0.0)
+                    self.assertLessEqual(r["price_52w_position_pct"], 100.0)
+                    listed_with_52w += 1
+                if r["ev_to_ebitda"] is not None:
+                    listed_with_ev_ebitda += 1
+
+                expected_trap = self.etl.compute_cyclical_peak_trap(
+                    valuation_scope=vscope,
+                    operating_margin_pct=r["operating_margin_pct"],
+                    through_the_cycle_om_pct=r["through_the_cycle_om_pct"],
+                    forward_pe=r["forward_pe"],
+                    trailing_pe=r["trailing_pe"],
+                )
+                self.assertEqual(
+                    bool(r["cyclical_peak_trap"]),
+                    expected_trap,
+                    f"{nid} cyclical_peak_trap 與公式不一致",
+                )
+                if expected_trap:
+                    trap_count += 1
+
+        self.assertEqual(scope_counts["PRIVATE_NO_QUOTE"], 8)
+        self.assertEqual(scope_counts["STANDALONE_EQUITY"], 76)
+        self.assertEqual(scope_counts["PARENT_EQUITY"], 17)
+        self.assertGreaterEqual(listed_with_price, 90)
+        self.assertGreaterEqual(listed_with_52w, 90)
+        self.assertGreaterEqual(listed_with_ev_ebitda, 88)
+        self.assertGreaterEqual(trap_count, 1, "應偵測出至少一家景氣高點低 P/E 陷阱企業 (如記憶體循環)")
+
+    def test_valuation_guardrail_helpers_gbp_52w_and_cyclical_trap(self):
+        """單元驗證 GBp 便士換算、52 週位階截斷、valuation_scope 與 cyclical_peak_trap 邊界條件"""
+        # 1. valuation_scope 邊界規則
+        self.assertEqual(self.etl.resolve_valuation_scope("annual_report_curated", "4185.T", "CONSOLIDATED", "COMP_JSR"), "PRIVATE_NO_QUOTE")
+        self.assertEqual(self.etl.resolve_valuation_scope("yfinance_live", "PRIVATE", "CONSOLIDATED"), "PRIVATE_NO_QUOTE")
+        self.assertEqual(self.etl.resolve_valuation_scope("yfinance_live", "2330.TW", "CONSOLIDATED"), "STANDALONE_EQUITY")
+        self.assertEqual(self.etl.resolve_valuation_scope("yfinance_live", "AVGO", "BUSINESS_UNIT"), "PARENT_EQUITY")
+        self.assertEqual(self.etl.resolve_valuation_scope("yfinance_live", "AAPL", "INTERNAL_DIVISION"), "PARENT_EQUITY")
+
+        # 2. 52 週股價位階計算與邊界截斷
+        self.assertAlmostEqual(self.etl.compute_price_52w_position_pct(150.0, 100.0, 200.0), 50.0, places=2)
+        self.assertAlmostEqual(self.etl.compute_price_52w_position_pct(250.0, 100.0, 200.0), 100.0, places=2)
+        self.assertAlmostEqual(self.etl.compute_price_52w_position_pct(80.0, 100.0, 200.0), 0.0, places=2)
+        self.assertIsNone(self.etl.compute_price_52w_position_pct(100.0, 100.0, 100.0))
+        self.assertIsNone(self.etl.compute_price_52w_position_pct(0.0, 100.0, 200.0))
+        self.assertIsNone(self.etl.compute_price_52w_position_pct(float("nan"), 100.0, 200.0))
+
+        # 3. cyclical_peak_trap 邊界條件 (OM - TTC_OM >= 12.0 且有效正 P/E < 15.0)
+        self.assertTrue(self.etl.compute_cyclical_peak_trap("STANDALONE_EQUITY", 32.0, 20.0, 14.99, 25.0))
+        self.assertFalse(self.etl.compute_cyclical_peak_trap("STANDALONE_EQUITY", 31.99, 20.0, 10.0, 10.0))
+        self.assertFalse(self.etl.compute_cyclical_peak_trap("STANDALONE_EQUITY", 40.0, 20.0, 15.0, 10.0))
+        # forward_pe 為負或缺失時回退至正值 trailing_pe
+        self.assertTrue(self.etl.compute_cyclical_peak_trap("PARENT_EQUITY", 45.0, 15.0, None, 12.5))
+        self.assertTrue(self.etl.compute_cyclical_peak_trap("STANDALONE_EQUITY", 45.0, 15.0, -5.0, 11.0))
+        self.assertFalse(self.etl.compute_cyclical_peak_trap("STANDALONE_EQUITY", 45.0, 15.0, -5.0, -10.0))
+        self.assertFalse(self.etl.compute_cyclical_peak_trap("PRIVATE_NO_QUOTE", 60.0, 10.0, 5.0, 5.0))
+
+        # 4. GBp 便士報價正規化為 GBP 與 100x P/E 誤差校正
+        gbp_val = self.etl.extract_live_valuation_fields(
+            {
+                "currency": "GBp",
+                "currentPrice": 250.0,
+                "fiftyTwoWeekLow": 200.0,
+                "fiftyTwoWeekHigh": 300.0,
+                "trailingPE": 1250.0,
+                "trailingEps": 0.20,
+                "forwardPE": 1000.0,
+                "forwardEps": 0.25,
+                "enterpriseToEbitda": 9.85,
+                "enterpriseToRevenue": 2.41,
+                "beta": 1.125,
+            }
+        )
+        self.assertEqual(gbp_val["price_currency"], "GBP")
+        self.assertAlmostEqual(gbp_val["share_price_local"], 2.5, places=4)
+        self.assertAlmostEqual(gbp_val["week_52_low"], 2.0, places=4)
+        self.assertAlmostEqual(gbp_val["week_52_high"], 3.0, places=4)
+        self.assertAlmostEqual(gbp_val["price_52w_position_pct"], 50.0, places=2)
+        self.assertAlmostEqual(gbp_val["trailing_pe"], 12.5, places=2)
+        self.assertAlmostEqual(gbp_val["forward_pe"], 10.0, places=2)
+        self.assertAlmostEqual(gbp_val["beta"], 1.125, places=3)
+
+        # NaN / Inf 輸入應乾淨回傳 None
+        nan_val = self.etl.extract_live_valuation_fields(
+            {
+                "currency": "USD",
+                "currentPrice": float("nan"),
+                "regularMarketPrice": 50.0,
+                "fiftyTwoWeekLow": 40.0,
+                "fiftyTwoWeekHigh": 60.0,
+                "trailingPE": float("inf"),
+                "forwardPE": -8.4,
+                "enterpriseToEbitda": -4.2,
+                "enterpriseToRevenue": 1.5,
+                "beta": "not-a-number",
+            }
+        )
+        self.assertAlmostEqual(nan_val["share_price_local"], 50.0, places=4)
+        self.assertIsNone(nan_val["trailing_pe"])
+        self.assertAlmostEqual(nan_val["forward_pe"], -8.4, places=2)
+        self.assertAlmostEqual(nan_val["ev_to_ebitda"], -4.2, places=2)
+        self.assertIsNone(nan_val["beta"])
+
+        # 5. to_usd 同時支援 GBp 與 GBX 便士正規化
+        fx_map = {"USD": 1.0, "GBP": 0.8}
+        self.assertAlmostEqual(self.etl.to_usd(1000.0, "GBp", fx_map), 12.5, places=4)
+        self.assertAlmostEqual(self.etl.to_usd(1000.0, "GBX", fx_map), 12.5, places=4)
+
+        # 6. 近期拆股未同步調整 forwardEps 偵測 (如 8035.T 5:1 拆股後誤報 6.01x -> 誠實置空 None)
+        ref_ts = 1797167459.0  # 2026-12-13 UTC
+        split_corrupt = self.etl.extract_live_valuation_fields(
+            {
+                "currency": "JPY",
+                "currentPrice": 7692.0,
+                "fiftyTwoWeekLow": 6012.0,
+                "fiftyTwoWeekHigh": 16252.0,
+                "trailingPE": 43.17,
+                "forwardPE": 6.01,
+                "enterpriseToEbitda": 18.29,
+                "enterpriseToRevenue": 5.74,
+                "marketCap": 17361117642752.0,
+                "netIncomeToCommon": 709756977152.0,
+                "lastSplitFactor": "5:1",
+                "lastSplitDate": 1790640000,  # 2026-09-29 UTC
+            },
+            reference_ts=ref_ts,
+        )
+        self.assertIsNone(split_corrupt["forward_pe"])
+        self.assertAlmostEqual(split_corrupt["trailing_pe"], 43.17, places=2)
+        self.assertAlmostEqual(split_corrupt["ev_to_ebitda"], 18.29, places=2)
+
+        # 拆股已正確調整或超過一年前拆股不可誤殺
+        split_clean = self.etl.extract_live_valuation_fields(
+            {
+                "currency": "JPY",
+                "currentPrice": 7692.0,
+                "fiftyTwoWeekLow": 6012.0,
+                "fiftyTwoWeekHigh": 16252.0,
+                "trailingPE": 24.46,
+                "forwardPE": 18.5,
+                "enterpriseToEbitda": 18.29,
+                "marketCap": 17361117642752.0,
+                "netIncomeToCommon": 709756977152.0,
+                "lastSplitFactor": "5:1",
+                "lastSplitDate": 1790640000,
+            },
+            reference_ts=ref_ts,
+        )
+        self.assertAlmostEqual(split_clean["forward_pe"], 18.5, places=2)
+
+    def test_strict_gate_thresholds_and_markdown_summary_generation(self):
+        """離線確定性測試 --strict-gate 門檻攔截與 --summary-markdown 差異報告輸出 (不發送網路請求)"""
+        with open(FINANCIALS_SNAPSHOT, "r", encoding="utf-8") as f:
+            snap = json.load(f)
+        records = snap["companies"]
+        meta = snap["metadata"]
+
+        # 1. 基準快照通過嚴格閘門
+        ok, errs = self.etl.evaluate_strict_gate(records, records, fresh_live_count=93, expected_total=101, min_live_count=85)
+        self.assertTrue(ok, f"合法快照應通過 strict gate: {errs}")
+
+        # 2. 即時成功數 < 85 必須觸發失敗
+        ok_low, errs_low = self.etl.evaluate_strict_gate(records, records, fresh_live_count=84, expected_total=101, min_live_count=85)
+        self.assertFalse(ok_low)
+        self.assertTrue(any("84" in e and "85" in e for e in errs_low))
+
+        # 3. 私有企業遭捏造估值欄位必須觸發失敗
+        bad_priv = json.loads(json.dumps(records))
+        bad_priv["COMP_CARL_ZEISS"]["forward_pe"] = 25.0
+        ok_priv, errs_priv = self.etl.evaluate_strict_gate(bad_priv, records, fresh_live_count=93, expected_total=101, min_live_count=85)
+        self.assertFalse(ok_priv)
+        self.assertTrue(any("COMP_CARL_ZEISS" in e and "forward_pe" in e for e in errs_priv))
+
+        # 4. 52 週位階越界必須觸發失敗
+        bad_pos = json.loads(json.dumps(records))
+        bad_pos["COMP_TSMC"]["price_52w_position_pct"] = 112.5
+        ok_pos, errs_pos = self.etl.evaluate_strict_gate(bad_pos, records, fresh_live_count=93, expected_total=101, min_live_count=85)
+        self.assertFalse(ok_pos)
+        self.assertTrue(any("price_52w_position_pct" in e for e in errs_pos))
+
+        # 4b. 偽造私有企業 valuation_scope / 倒掛 52 週區間 / 非正股價皆必須遭攔截
+        bad_scope = json.loads(json.dumps(records))
+        bad_scope["COMP_CARL_ZEISS"]["valuation_scope"] = "STANDALONE_EQUITY"
+        ok_sc, errs_sc = self.etl.evaluate_strict_gate(bad_scope, records, fresh_live_count=93, expected_total=101, min_live_count=85)
+        self.assertFalse(ok_sc)
+        self.assertTrue(any("COMP_CARL_ZEISS" in e and "valuation_scope" in e for e in errs_sc))
+
+        bad_52w = json.loads(json.dumps(records))
+        bad_52w["COMP_TSMC"]["week_52_low"] = 3000.0
+        bad_52w["COMP_TSMC"]["week_52_high"] = 2000.0
+        bad_52w["COMP_NVIDIA"]["share_price_local"] = -10.0
+        ok_52w, errs_52w = self.etl.evaluate_strict_gate(bad_52w, records, fresh_live_count=93, expected_total=101, min_live_count=85)
+        self.assertFalse(ok_52w)
+        self.assertTrue(any("inverted 52-week range" in e for e in errs_52w))
+        self.assertTrue(any("non-positive share_price_local" in e for e in errs_52w))
+
+        # 5. Markdown 差異報告生成驗證 (相同快照不輸出 +0.00% 雜訊列；注入 prior 變動輸出 Top 10)
+        md_unchanged = self.etl.build_refresh_summary_markdown(
+            records=records,
+            previous_records=records,
+            metadata=meta,
+            gate_passed=True,
+            gate_errors=[],
+            retained_nodes=[],
+        )
+        self.assertIn("No material valuation changes detected", md_unchanged)
+        self.assertIn("No operating margin changes detected", md_unchanged)
+
+        prior_mock = json.loads(json.dumps(records))
+        prior_mock["COMP_TSMC"]["forward_pe"] = 10.0
+        prior_mock["COMP_TSMC"]["operating_margin_pct"] = 40.0
+        md = self.etl.build_refresh_summary_markdown(
+            records=records,
+            previous_records=prior_mock,
+            metadata=meta,
+            gate_passed=True,
+            gate_errors=[],
+            retained_nodes=[("COMP_EXAMPLE", "mock timeout")],
+        )
+        self.assertIn("Weekly Financials & Valuation Refresh Summary", md)
+        self.assertIn("Top 10 Valuation Movers", md)
+        self.assertIn("Top 10 Operating Margin Movers", md)
+        self.assertIn("Cyclical Peak Trap Watchlist", md)
+        self.assertIn("COMP_TSMC", md)
+        self.assertIn("Retained Prior Snapshot Fallbacks (1)", md)
+
+        # 6. CLI 執行 --strict-gate 失敗時回傳非零退出碼且不覆寫既有快照 (mock 網路全部失敗)
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            fake_snap = td_path / "financials_snapshot.json"
+            shutil.copy2(FINANCIALS_SNAPSHOT, fake_snap)
+            orig_bytes = fake_snap.read_bytes()
+            summary_out = td_path / "summary.md"
+
+            with (
+                patch.object(self.etl, "SNAPSHOT_OUT_PATH", fake_snap),
+                patch.object(self.etl, "fetch_fx_rates_per_usd", return_value=dict(self.etl.FALLBACK_FX_PER_USD)),
+                patch.object(self.etl, "fetch_ticker_raw", return_value={"yf_ticker": "ERR", "ok": False, "error": "mock_offline"}),
+                patch.object(self.etl.time, "sleep", return_value=None),
+            ):
+                with self.assertRaises(SystemExit) as cm:
+                    self.etl.main(["--strict-gate", "--summary-markdown", str(summary_out)])
+                self.assertEqual(cm.exception.code, 1)
+            # 嚴格閘門失敗不得覆寫原始快照，但須產出診斷 Markdown 報告
+            self.assertEqual(fake_snap.read_bytes(), orig_bytes)
+            self.assertTrue(summary_out.exists())
+            self.assertIn("**FAIL**", summary_out.read_text(encoding="utf-8"))
+
+
+@unittest.skipIf(not HAS_FASTAPI_TESTCLIENT, "fastapi/httpx 未安裝於當前環境，略過 Phase 4 ASGI HTTP API 測試")
+class TestPhase4ValuationRadarAPI(unittest.TestCase):
+    """Phase 4A/B: /api/v1/graph、/api/v1/nodes/{id} 估值欄位與 /api/v1/valuation/radar ASGI HTTP 測試"""
+
+    @classmethod
+    def setUpClass(cls):
+        from fastapi.testclient import TestClient
+        import main
+
+        cls.main = main
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        cls.temp_db = Path(cls._tmpdir.name) / "atlas_p4_api_test.db"
+        shutil.copy2(DB_PATH, cls.temp_db)
+
+        cls._orig_db_path = main.DB_PATH
+        main.DB_PATH = cls.temp_db
+        main.clear_api_caches()
+        cls.client = TestClient(main.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.close()
+        cls.main.DB_PATH = cls._orig_db_path
+        cls.main.clear_api_caches()
+        cls._tmpdir.cleanup()
+
+    def setUp(self):
+        self.main.clear_api_caches()
+
+    def test_api_graph_and_node_detail_expose_all_12_valuation_fields(self):
+        """驗證 /api/v1/graph 與 /api/v1/nodes/{id} 完整回傳 12 項估值與景氣防呆欄位"""
+        val_fields = (
+            "share_price_local",
+            "price_currency",
+            "week_52_high",
+            "week_52_low",
+            "price_52w_position_pct",
+            "trailing_pe",
+            "forward_pe",
+            "ev_to_ebitda",
+            "ev_to_sales",
+            "beta",
+            "valuation_scope",
+            "cyclical_peak_trap",
+        )
+
+        g_resp = self.client.get("/api/v1/graph")
+        self.assertEqual(g_resp.status_code, 200)
+        g_body = g_resp.json()
+        self.assertTrue(bool(g_body["summary"].get("fetched_at_latest")))
+        for n in g_body["nodes"]:
+            fp = n["financial_profile"]
+            for fld in val_fields:
+                self.assertIn(fld, fp, f"/graph 節點 {n['node_id']} 缺少 {fld}")
+
+        # 獨立上市 (TSMC)
+        tsmc_fp = self.client.get("/api/v1/nodes/COMP_TSMC").json()["data"]["financial_profile"]
+        self.assertEqual(tsmc_fp["valuation_scope"], "STANDALONE_EQUITY")
+        self.assertGreater(tsmc_fp["share_price_local"], 0)
+        self.assertEqual(tsmc_fp["price_currency"], "TWD")
+        self.assertGreaterEqual(tsmc_fp["price_52w_position_pct"], 0.0)
+        self.assertLessEqual(tsmc_fp["price_52w_position_pct"], 100.0)
+
+        # 母公司股權 (Broadcom)
+        avgo_fp = self.client.get("/api/v1/nodes/COMP_BROADCOM").json()["data"]["financial_profile"]
+        self.assertEqual(avgo_fp["valuation_scope"], "PARENT_EQUITY")
+        self.assertGreater(avgo_fp["share_price_local"], 0)
+
+        # 私有無報價 (Carl Zeiss SMT)
+        zeiss_fp = self.client.get("/api/v1/nodes/COMP_CARL_ZEISS").json()["data"]["financial_profile"]
+        self.assertEqual(zeiss_fp["valuation_scope"], "PRIVATE_NO_QUOTE")
+        self.assertIsNone(zeiss_fp["share_price_local"])
+        self.assertIsNone(zeiss_fp["forward_pe"])
+        self.assertFalse(zeiss_fp["cyclical_peak_trap"])
+
+    def test_api_valuation_radar_caching_etag_filters_and_422(self):
+        """驗證 GET /api/v1/valuation/radar 完整資料、快取/ETag/304、Pure-Play/層級/次產業篩選與 422 邊界"""
+        with patch.object(
+            self.main,
+            "_query_valuation_radar_payload",
+            wraps=self.main._query_valuation_radar_payload,
+        ) as spy:
+            r1 = self.client.get("/api/v1/valuation/radar")
+            self.assertEqual(r1.status_code, 200)
+            etag = r1.headers.get("etag")
+            self.assertTrue(bool(etag))
+
+            # 快取命中不重查 DB / Ghosh 引擎
+            r2 = self.client.get("/api/v1/valuation/radar")
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(r2.headers.get("etag"), etag)
+
+            # If-None-Match 命中回傳 304
+            r3 = self.client.get("/api/v1/valuation/radar", headers={"If-None-Match": etag})
+            self.assertEqual(r3.status_code, 304)
+            self.assertEqual(spy.call_count, 1)
+
+        body = r1.json()
+        self.assertEqual(body["status"], "success")
+        items = body["data"]
+        summary = body["summary"]
+        self.assertEqual(len(items), 101)
+        self.assertEqual(summary["total_count"], 101)
+        self.assertEqual(summary["listed_count"], 93)
+        self.assertEqual(summary["pure_play_count"], 76)
+        self.assertEqual(summary["parent_equity_count"], 17)
+        self.assertEqual(summary["private_no_quote_count"], 8)
+        self.assertGreaterEqual(summary["cyclical_trap_count"], 1)
+        self.assertTrue(bool(summary["fetched_at_latest"]))
+        self.assertEqual(len(summary["as_of_date"]), 10)
+
+        # 驗證已 join 90d TTM 外溢 VAaR (台積電為最高外溢關鍵節點)
+        tsmc_item = next(x for x in items if x["node_id"] == "COMP_TSMC")
+        self.assertGreater(tsmc_item["spillover_value_added_loss_bil"], 20.0)
+        self.assertEqual(tsmc_item["layer_code"], "L5")
+        self.assertTrue(bool(tsmc_item["subsector_name_zh"]))
+
+        # pure_play_only=true 僅回傳 STANDALONE_EQUITY (76 家)
+        r_pp = self.client.get("/api/v1/valuation/radar", params={"pure_play_only": "true"})
+        self.assertEqual(r_pp.status_code, 200)
+        pp_body = r_pp.json()
+        self.assertEqual(len(pp_body["data"]), 76)
+        self.assertTrue(all(x["valuation_scope"] == "STANDALONE_EQUITY" for x in pp_body["data"]))
+        self.assertEqual(pp_body["summary"]["parent_equity_count"], 0)
+        self.assertEqual(pp_body["summary"]["private_no_quote_count"], 0)
+
+        # layer_id 與 subsector_code 篩選
+        r_l5 = self.client.get("/api/v1/valuation/radar", params={"layer_id": 5})
+        self.assertEqual(r_l5.status_code, 200)
+        self.assertGreater(len(r_l5.json()["data"]), 0)
+        self.assertTrue(all(x["layer_id"] == 5 for x in r_l5.json()["data"]))
+
+        r_sub = self.client.get(
+            "/api/v1/valuation/radar",
+            params={"subsector_code": "L5_ADVANCED_FOUNDRY"},
+        )
+        self.assertEqual(r_sub.status_code, 200)
+        sub_ids = {x["node_id"] for x in r_sub.json()["data"]}
+        self.assertIn("COMP_TSMC", sub_ids)
+        self.assertTrue(all(x["subsector_code"] == "L5_ADVANCED_FOUNDRY" for x in r_sub.json()["data"]))
+
+        # 422 參數邊界驗證
+        self.assertEqual(self.client.get("/api/v1/valuation/radar", params={"layer_id": 0}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/valuation/radar", params={"layer_id": 9}).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/valuation/radar", params={"subsector_code": ""}).status_code, 422)
+        self.assertEqual(
+            self.client.get("/api/v1/valuation/radar", params={"subsector_code": "L5;DROP TABLE"}).status_code,
+            422,
+        )
+
+        # 500 異常遮罩
+        secret = "SECRET_RADAR_DB_ERR_98765"
+        with patch.object(self.main, "_query_valuation_radar_payload", side_effect=RuntimeError(secret)):
+            self.main.clear_api_caches()
+            with self.assertLogs("main", level="ERROR"):
+                r500 = self.client.get("/api/v1/valuation/radar", params={"layer_id": 4})
+            self.assertEqual(r500.status_code, 500)
+            self.assertNotIn(secret, r500.text)
+
+
 if __name__ == "__main__":
     unittest.main()

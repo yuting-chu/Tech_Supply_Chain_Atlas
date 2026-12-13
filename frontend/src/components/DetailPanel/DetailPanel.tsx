@@ -37,6 +37,7 @@ import {
   ArrowDownLeft,
   Scale,
   Share2,
+  Radar,
 } from 'lucide-react';
 
 interface DetailPanelProps {
@@ -1010,6 +1011,214 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                 </div>
               </div>
             )}
+
+            {/* 市場估值與 52 週股價位階卡片 (Phase 4) */}
+            {(() => {
+              const vScope = invProfile.valuationScope || 'PRIVATE_NO_QUOTE';
+              const isPrivateQuote = vScope === 'PRIVATE_NO_QUOTE';
+              const isParentEquity = vScope === 'PARENT_EQUITY';
+              const isTrap = Boolean(invProfile.cyclicalPeakTrap);
+              const posPct = invProfile.price52wPositionPct;
+              const omSpread =
+                invProfile.throughTheCycleOmPct != null
+                  ? invProfile.consolidatedOperatingMarginPct - invProfile.throughTheCycleOmPct
+                  : null;
+
+              const fmtPrice = (val?: number | null) => {
+                if (val == null || !Number.isFinite(val)) return 'N/A';
+                return val >= 1000
+                  ? val.toLocaleString('en-US', { maximumFractionDigits: 1 })
+                  : val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              };
+              const fmtMult = (val?: number | null) => {
+                if (val == null || !Number.isFinite(val)) return 'N/A';
+                return `${val.toFixed(1)}x`;
+              };
+              const multColor = (val?: number | null, positiveClass = 'text-slate-100') => {
+                if (val == null || !Number.isFinite(val)) return 'text-slate-500';
+                if (val <= 0) return 'text-rose-400';
+                return positiveClass;
+              };
+
+              return (
+                <div
+                  data-testid="detail-valuation-card"
+                  className="p-2.5 rounded-lg bg-slate-900/80 border border-emerald-900/60 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+                      <Radar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      市場估值與 52 週股價位階
+                    </span>
+                    <span
+                      data-testid="detail-valuation-scope-badge"
+                      className={`text-[9px] font-mono px-1.5 py-0.5 rounded border font-semibold ${
+                        isPrivateQuote
+                          ? 'bg-slate-800 text-slate-300 border-slate-600'
+                          : isParentEquity
+                          ? 'bg-sky-950/80 text-sky-300 border-sky-700/80'
+                          : 'bg-emerald-950/80 text-emerald-300 border-emerald-700/80'
+                      }`}
+                    >
+                      {isPrivateQuote
+                        ? '私有/下市無公開報價'
+                        : isParentEquity
+                        ? '母公司股權估值 (Parent Equity)'
+                        : '獨立上市股權'}
+                    </span>
+                  </div>
+
+                  {isPrivateQuote ? (
+                    <div
+                      data-testid="detail-private-no-quote-notice"
+                      className="text-[10px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-md px-2.5 py-2 leading-relaxed"
+                    >
+                      此主體為私有企業或已私有化下市，無公開股票報價與市場交易倍數；系統嚴格保留空白（N/A），絕不捏造估值指標。
+                    </div>
+                  ) : (
+                    <>
+                      {isParentEquity && (
+                        <div
+                          data-testid="detail-parent-equity-notice"
+                          className="text-[10px] px-2 py-1.5 rounded bg-sky-950/45 border border-sky-800/70 text-sky-200 leading-relaxed"
+                        >
+                          <strong>母公司股權估值 (Parent Equity)：</strong>
+                          以下股價與倍數對應上市母公司（{invProfile.ticker}）整體合併股權定價，非單一半導體／雲端事業部之獨立估值。
+                        </div>
+                      )}
+
+                      {isTrap && (
+                        <div
+                          data-testid="detail-cyclical-trap-warning"
+                          className="p-2 rounded-lg bg-amber-950/70 border border-amber-600/85 text-[10px] text-amber-200 flex items-start gap-1.5 leading-relaxed"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                          <div>
+                            <strong className="text-amber-300">
+                              景氣高點低 P/E 陷阱警示 (Cyclical Peak Trap)：
+                            </strong>{' '}
+                            當前合併營益率較 3Y–4Y 跨景氣均值高出{' '}
+                            <strong className="font-mono text-amber-200">
+                              {omSpread !== null ? `+${omSpread.toFixed(1)} pp` : '≥12 pp'}
+                            </strong>{' '}
+                            且有效本益比低於 15x，表象低估值可能源自盈餘景氣頂峰而非真實折價。
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 股價與 52 週相對位階視覺化量條 */}
+                      <div className="bg-slate-950/75 border border-slate-800 rounded-lg p-2 space-y-1.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="flex items-baseline gap-1.5">
+                            <span
+                              data-testid="detail-share-price"
+                              className="text-sm font-bold font-mono text-slate-100"
+                            >
+                              {fmtPrice(invProfile.sharePriceLocal)}
+                            </span>
+                            {invProfile.priceCurrency && (
+                              <span className="text-[10px] font-mono text-slate-400">
+                                {invProfile.priceCurrency}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] font-mono text-emerald-300">
+                            52W 位階:{' '}
+                            <strong>
+                              {posPct != null && Number.isFinite(posPct)
+                                ? `${posPct.toFixed(1)}%`
+                                : 'N/A'}
+                            </strong>
+                          </span>
+                        </div>
+
+                        <div data-testid="detail-52w-range-bar" className="space-y-1">
+                          <div className="relative w-full h-2 rounded-full bg-slate-800 overflow-visible">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-sky-600 via-emerald-500 to-amber-400 opacity-75"
+                              style={{
+                                width: `${
+                                  posPct != null && Number.isFinite(posPct)
+                                    ? Math.min(Math.max(posPct, 2), 100)
+                                    : 0
+                                }%`,
+                              }}
+                            />
+                            {posPct != null && Number.isFinite(posPct) && (
+                              <span
+                                title={`52 週股價位階 ${posPct.toFixed(1)}%`}
+                                style={{ left: `${Math.min(Math.max(posPct, 0), 100)}%` }}
+                                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white border-2 border-emerald-400 shadow"
+                              />
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between text-[9px] font-mono text-slate-400">
+                            <span>52W 低: {fmtPrice(invProfile.week52Low)}</span>
+                            <span>52W 高: {fmtPrice(invProfile.week52High)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 五項核心市場估值倍數網格 */}
+                      <div className="grid grid-cols-5 gap-1 text-center">
+                        <div className="bg-slate-950/75 border border-slate-800/80 p-1.5 rounded">
+                          <span className="text-[8.5px] text-slate-400 block">Fwd P/E</span>
+                          <span
+                            className={`text-[10.5px] font-bold font-mono ${multColor(
+                              invProfile.forwardPe,
+                              'text-amber-300'
+                            )}`}
+                          >
+                            {fmtMult(invProfile.forwardPe)}
+                          </span>
+                        </div>
+                        <div className="bg-slate-950/75 border border-slate-800/80 p-1.5 rounded">
+                          <span className="text-[8.5px] text-slate-400 block">Trail P/E</span>
+                          <span
+                            className={`text-[10.5px] font-bold font-mono ${multColor(
+                              invProfile.trailingPe,
+                              'text-slate-200'
+                            )}`}
+                          >
+                            {fmtMult(invProfile.trailingPe)}
+                          </span>
+                        </div>
+                        <div className="bg-slate-950/75 border border-slate-800/80 p-1.5 rounded">
+                          <span className="text-[8.5px] text-slate-400 block">EV/EBITDA</span>
+                          <span
+                            className={`text-[10.5px] font-bold font-mono ${multColor(
+                              invProfile.evToEbitda,
+                              'text-sky-300'
+                            )}`}
+                          >
+                            {fmtMult(invProfile.evToEbitda)}
+                          </span>
+                        </div>
+                        <div className="bg-slate-950/75 border border-slate-800/80 p-1.5 rounded">
+                          <span className="text-[8.5px] text-slate-400 block">EV/Sales</span>
+                          <span
+                            className={`text-[10.5px] font-bold font-mono ${multColor(
+                              invProfile.evToSales,
+                              'text-indigo-300'
+                            )}`}
+                          >
+                            {fmtMult(invProfile.evToSales)}
+                          </span>
+                        </div>
+                        <div className="bg-slate-950/75 border border-slate-800/80 p-1.5 rounded">
+                          <span className="text-[8.5px] text-slate-400 block">Beta</span>
+                          <span className="text-[10.5px] font-bold font-mono text-purple-300">
+                            {invProfile.beta != null && Number.isFinite(invProfile.beta)
+                              ? invProfile.beta.toFixed(2)
+                              : 'N/A'}
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* 3Y–4Y 年度財報趨勢面板 (Sparkline + Mini Table) */}
             <div data-testid="financial-history-panel" className="space-y-2 pt-1">

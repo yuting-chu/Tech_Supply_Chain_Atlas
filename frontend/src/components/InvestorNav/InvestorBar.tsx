@@ -10,6 +10,8 @@ import {
   Check,
   Info,
   ScanSearch,
+  Radar,
+  CalendarClock,
 } from 'lucide-react';
 
 interface InvestorBarProps {
@@ -22,6 +24,8 @@ interface InvestorBarProps {
   totalCount?: number;
   onShowAllLayers?: () => void;
   onOpenPortfolioXRay?: () => void;
+  onOpenValuationRadar?: () => void;
+  latestFetchedDate?: string | null;
 }
 
 export const InvestorBar: React.FC<InvestorBarProps> = ({
@@ -34,6 +38,8 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
   totalCount,
   onShowAllLayers,
   onOpenPortfolioXRay,
+  onOpenValuationRadar,
+  latestFetchedDate,
 }) => {
   const isLayerSubset =
     visibleTotalCount !== undefined &&
@@ -161,6 +167,19 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
             CHIPS 法案受惠
           </button>
 
+          {onOpenValuationRadar && (
+            <button
+              type="button"
+              data-testid="investor-open-valuation-radar-btn"
+              onClick={onOpenValuationRadar}
+              className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-semibold transition-all bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-200 border border-emerald-700/80"
+              title="開啟估值與景氣雷達 (Valuation & Cycle Radar)"
+            >
+              <Radar className="w-3.5 h-3.5 text-emerald-400" />
+              估值雷達
+            </button>
+          )}
+
           {onOpenPortfolioXRay && (
             <button
               type="button"
@@ -225,28 +244,40 @@ export const InvestorBar: React.FC<InvestorBarProps> = ({
           </div>
         )}
 
-        {matchingCount !== undefined && visibleTotalCount !== undefined && (
-          <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {latestFetchedDate && (
             <span
-              data-testid="investor-match-count"
-              className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-800/70"
+              data-testid="investor-freshness-date"
+              className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800/90 text-emerald-300 border border-emerald-800/70"
+              title="最新即時財報與市場估值基準日期 (UTC)"
             >
-              可見符合 {matchingCount} / {visibleTotalCount} 家
-              {isLayerSubset && allMatchingCount !== undefined
-                ? ` (全網 ${allMatchingCount}/${totalCount})`
-                : ''}
+              <CalendarClock className="w-3 h-3 text-emerald-400" />
+              估值基準日: {latestFetchedDate}
             </span>
-            {isLayerSubset && onShowAllLayers && (
-              <button
-                type="button"
-                onClick={onShowAllLayers}
-                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700"
+          )}
+          {matchingCount !== undefined && visibleTotalCount !== undefined && (
+            <>
+              <span
+                data-testid="investor-match-count"
+                className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-800/70"
               >
-                顯示全 8 層
-              </button>
-            )}
-          </div>
-        )}
+                可見符合 {matchingCount} / {visibleTotalCount} 家
+                {isLayerSubset && allMatchingCount !== undefined
+                  ? ` (全網 ${allMatchingCount}/${totalCount})`
+                  : ''}
+              </span>
+              {isLayerSubset && onShowAllLayers && (
+                <button
+                  type="button"
+                  onClick={onShowAllLayers}
+                  className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700"
+                >
+                  顯示全 8 層
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -179,6 +179,30 @@ def init_database(db_path: Optional[Path] = None):
                 )
                 geo_status = fin.get("geopolitical_status", "CLEAN")
                 sanction_status = geo_status if geo_status in ("ENTITY_LIST", "EXPORT_CONTROLLED") else "NONE"
+                entity_scope = fin.get("entity_scope", "CONSOLIDATED")
+                data_source = fin.get("data_source", "annual_report_curated")
+                eff_ticker = fin.get("ticker") or meta.get("ticker")
+                val_scope = fin.get("valuation_scope")
+                if val_scope not in ("STANDALONE_EQUITY", "PARENT_EQUITY", "PRIVATE_NO_QUOTE"):
+                    if data_source == "annual_report_curated" or str(eff_ticker or "").upper() == "PRIVATE":
+                        val_scope = "PRIVATE_NO_QUOTE"
+                    elif entity_scope == "CONSOLIDATED":
+                        val_scope = "STANDALONE_EQUITY"
+                    else:
+                        val_scope = "PARENT_EQUITY"
+
+                is_private_quote = val_scope == "PRIVATE_NO_QUOTE"
+                share_price_local = None if is_private_quote else fin.get("share_price_local")
+                price_currency = None if is_private_quote else fin.get("price_currency")
+                week_52_high = None if is_private_quote else fin.get("week_52_high")
+                week_52_low = None if is_private_quote else fin.get("week_52_low")
+                price_52w_pos = None if is_private_quote else fin.get("price_52w_position_pct")
+                trailing_pe = None if is_private_quote else fin.get("trailing_pe")
+                forward_pe = None if is_private_quote else fin.get("forward_pe")
+                ev_to_ebitda = None if is_private_quote else fin.get("ev_to_ebitda")
+                ev_to_sales = None if is_private_quote else fin.get("ev_to_sales")
+                beta_val = None if is_private_quote else fin.get("beta")
+                cyclical_trap = 0 if is_private_quote else (1 if fin.get("cyclical_peak_trap") else 0)
 
                 cursor.execute(
                     """
@@ -192,6 +216,9 @@ def init_database(db_path: Optional[Path] = None):
                         moat_tier, moat_type, geopolitical_status, geopolitical_note,
                         capex_cyclicality, high_concentration_customer_json,
                         entity_scope, segment_revenue_ratio,
+                        share_price_local, price_currency, week_52_high, week_52_low,
+                        price_52w_position_pct, trailing_pe, forward_pe,
+                        ev_to_ebitda, ev_to_sales, beta, valuation_scope, cyclical_peak_trap,
                         data_source, fiscal_period, fetched_at, source_note,
                         primary_subsector_id, is_idm, sanction_status
                     )
@@ -206,12 +233,15 @@ def init_database(db_path: Optional[Path] = None):
                         ?, ?,
                         ?, ?,
                         ?, ?, ?, ?,
+                        ?, ?, ?,
+                        ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?,
                         ?, ?, ?
                     )
                     """,
                     (
                         nid,
-                        fin.get("ticker") or meta.get("ticker"),
+                        eff_ticker,
                         fin.get("exchange"),
                         n["name_zh"],
                         n["name_en"],
@@ -235,9 +265,21 @@ def init_database(db_path: Optional[Path] = None):
                         fin.get("geopolitical_note"),
                         fin.get("capex_cyclicality", "MEDIUM"),
                         hcc_json,
-                        fin.get("entity_scope", "CONSOLIDATED"),
+                        entity_scope,
                         fin.get("segment_revenue_ratio", 1.0),
-                        fin.get("data_source", "annual_report_curated"),
+                        share_price_local,
+                        price_currency,
+                        week_52_high,
+                        week_52_low,
+                        price_52w_pos,
+                        trailing_pe,
+                        forward_pe,
+                        ev_to_ebitda,
+                        ev_to_sales,
+                        beta_val,
+                        val_scope,
+                        cyclical_trap,
+                        data_source,
                         fin.get("fiscal_period"),
                         fin.get("fetched_at"),
                         fin.get("source_note"),

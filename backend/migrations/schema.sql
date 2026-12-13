@@ -61,6 +61,20 @@ CREATE TABLE IF NOT EXISTS companies (
         entity_scope IN ('CONSOLIDATED', 'BUSINESS_UNIT', 'INTERNAL_DIVISION')
     ),
     segment_revenue_ratio NUMERIC(4, 3) NOT NULL DEFAULT 1.000 CHECK(segment_revenue_ratio BETWEEN 0 AND 1),
+    share_price_local NUMERIC(12, 4),       -- 最新本地幣別股價 (私有/下市主體嚴格為 NULL)
+    price_currency VARCHAR(10),             -- 股價報價幣別 (GBp 已正規化為 GBP)
+    week_52_high NUMERIC(12, 4),            -- 52 週最高股價 (本地幣別)
+    week_52_low NUMERIC(12, 4),             -- 52 週最低股價 (本地幣別)
+    price_52w_position_pct NUMERIC(6, 2),   -- 52 週股價相對位階 (0.00 ~ 100.00%)
+    trailing_pe NUMERIC(10, 2),             -- 過去 12 個月本益比 (Trailing P/E)
+    forward_pe NUMERIC(10, 2),              -- 市場預估本益比 (Forward P/E)
+    ev_to_ebitda NUMERIC(10, 2),            -- 企業價值倍數 (EV/EBITDA)
+    ev_to_sales NUMERIC(10, 2),             -- 企業價值營收比 (EV/Sales)
+    beta NUMERIC(6, 3),                     -- 市場系統性 Beta 係數
+    valuation_scope VARCHAR(30) NOT NULL DEFAULT 'PRIVATE_NO_QUOTE' CHECK(
+        valuation_scope IN ('STANDALONE_EQUITY', 'PARENT_EQUITY', 'PRIVATE_NO_QUOTE')
+    ),                                      -- 股權估值口徑 (獨立上市 / 母公司整體 / 私有下市無報價)
+    cyclical_peak_trap BOOLEAN DEFAULT FALSE, -- 景氣高點低 P/E 陷阱警示旗標
     data_source VARCHAR(50) NOT NULL DEFAULT 'annual_report_curated', -- 'yfinance_live' | 'annual_report_curated'
     fiscal_period VARCHAR(30),              -- 財報期間 (e.g. 'FY2025 / TTM')
     fetched_at TIMESTAMP,                   -- ETL 資料擷取時間 (UTC ISO8601)
@@ -160,6 +174,7 @@ CREATE INDEX IF NOT EXISTS idx_nodes_company ON nodes(company_id);
 CREATE INDEX IF NOT EXISTS idx_companies_node ON companies(node_id);
 CREATE INDEX IF NOT EXISTS idx_companies_country ON companies(headquarters_country);
 CREATE INDEX IF NOT EXISTS idx_companies_geopolitics ON companies(geopolitical_status);
+CREATE INDEX IF NOT EXISTS idx_companies_valuation_scope ON companies(valuation_scope);
 CREATE INDEX IF NOT EXISTS idx_fin_history_company ON company_financial_history(company_id);
 CREATE INDEX IF NOT EXISTS idx_fin_history_node ON company_financial_history(node_id);
 CREATE INDEX IF NOT EXISTS idx_geo_restrictions_node ON geopolitical_restrictions(node_id);

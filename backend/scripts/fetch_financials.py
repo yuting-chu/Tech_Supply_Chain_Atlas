@@ -18,10 +18,12 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
 import shutil
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -1568,6 +1570,270 @@ def _safe_float(val: Any) -> Optional[float]:
         return None
 
 
+VALUATION_NULLABLE_KEYS: Tuple[str, ...] = (
+    "share_price_local",
+    "price_currency",
+    "week_52_high",
+    "week_52_low",
+    "price_52w_position_pct",
+    "trailing_pe",
+    "forward_pe",
+    "ev_to_ebitda",
+    "ev_to_sales",
+    "beta",
+)
+
+VALUATION_NUMERIC_KEYS: Tuple[str, ...] = (
+    "share_price_local",
+    "week_52_high",
+    "week_52_low",
+    "price_52w_position_pct",
+    "trailing_pe",
+    "forward_pe",
+    "ev_to_ebitda",
+    "ev_to_sales",
+    "beta",
+)
+
+DEFAULT_STRICT_GATE_MIN_LIVE = 85
+
+
+def _bounded_float(val: Any, max_abs: float = 1e6, decimals: int = 2) -> Optional[float]:
+    f = _safe_float(val)
+    if f is None or abs(f) > max_abs:
+        return None
+    return round(f, decimals)
+
+
+def resolve_valuation_scope(
+    data_source: str,
+    ticker: Optional[str],
+    entity_scope: str,
+    node_id: Optional[str] = None,
+) -> str:
+    """
+    股權估值口徑嚴格防呆規則：
+    - 非公開 / 已下市 / 年報策展主體 -> 'PRIVATE_NO_QUOTE' (嚴禁捏造任何市場倍數)
+    - 上市獨立合併主體 (CONSOLIDATED) -> 'STANDALONE_EQUITY'
+    - 上市集團事業部 / 內部部門 (BUSINESS_UNIT / INTERNAL_DIVISION) -> 'PARENT_EQUITY'
+    """
+    norm_ticker = (ticker or "").strip().upper()
+    if (
+        data_source == "annual_report_curated"
+        or norm_ticker == "PRIVATE"
+        or (node_id is not None and node_id in CURATED_ANNUAL_REPORT_DATA)
+    ):
+        return "PRIVATE_NO_QUOTE"
+    if entity_scope == "CONSOLIDATED":
+        return "STANDALONE_EQUITY"
+    return "PARENT_EQUITY"
+
+
+def compute_price_52w_position_pct(
+    price: Optional[float],
+    low: Optional[float],
+    high: Optional[float],
+) -> Optional[float]:
+    p = _safe_float(price)
+    lo = _safe_float(low)
+    hi = _safe_float(high)
+    if p is None or lo is None or hi is None:
+        return None
+    if p <= 0.0 or lo <= 0.0 or hi <= 0.0 or hi <= lo:
+        return None
+    raw_pct = ((p - lo) / (hi - lo)) * 100.0
+    clipped = min(max(raw_pct, 0.0), 100.0)
+    return round(clipped, 2)
+
+
+def compute_cyclical_peak_trap(
+    valuation_scope: str,
+    operating_margin_pct: Optional[float],
+    through_the_cycle_om_pct: Optional[float],
+    forward_pe: Optional[float],
+    trailing_pe: Optional[float],
+) -> bool:
+    """
+    景氣高點低 P/E 陷阱偵測 (Cyclical Peak Trap Guardrail)：
+    僅針對公開上市股權 (valuation_scope != 'PRIVATE_NO_QUOTE')，採用合併營益率與合併跨景氣均值對照
+    (因股票倍數定價的是合併股權)；當 (OM - TTC_OM) >= 12.0 pp 且有效正本益比 < 15.0x 時觸發警示。
+    """
+    if valuation_scope == "PRIVATE_NO_QUOTE":
+        return False
+    om = _safe_float(operating_margin_pct)
+    ttc_om = _safe_float(through_the_cycle_om_pct)
+    if om is None or ttc_om is None:
+        return False
+    if (om - ttc_om) < 12.0:
+        return False
+    fpe = _safe_float(forward_pe)
+    tpe = _safe_float(trailing_pe)
+    eff_pe: Optional[float] = None
+    if fpe is not None and fpe > 0.0:
+        eff_pe = fpe
+    elif tpe is not None and tpe > 0.0:
+        eff_pe = tpe
+    if eff_pe is None:
+        return False
+    return eff_pe < 15.0
+
+
+def empty_private_valuation_fields() -> Dict[str, Any]:
+    """非公開/下市主體標準空白估值字典 (全數為 None，絕不捏造報價或倍數)"""
+    return {
+        "share_price_local": None,
+        "price_currency": None,
+        "week_52_high": None,
+        "week_52_low": None,
+        "price_52w_position_pct": None,
+        "trailing_pe": None,
+        "forward_pe": None,
+        "ev_to_ebitda": None,
+        "ev_to_sales": None,
+        "beta": None,
+        "valuation_scope": "PRIVATE_NO_QUOTE",
+        "cyclical_peak_trap": False,
+    }
+
+
+def _parse_split_ratio(raw_factor: Any) -> Optional[float]:
+    """解析 Yahoo Finance lastSplitFactor (如 '5:1' -> 5.0, '3:2' -> 1.5)。"""
+    if not raw_factor or not isinstance(raw_factor, str) or ":" not in raw_factor:
+        return None
+    parts = raw_factor.split(":", 1)
+    num = _safe_float(parts[0].strip())
+    den = _safe_float(parts[1].strip())
+    if num is None or den is None or num <= 0.0 or den <= 0.0:
+        return None
+    return num / den
+
+
+def _detect_recent_split_corrupted_forward_pe(
+    info: Dict[str, Any],
+    forward_pe: Optional[float],
+    trailing_pe: Optional[float],
+    ev_to_ebitda: Optional[float],
+    reference_ts: Optional[float] = None,
+) -> Optional[str]:
+    """
+    偵測 Yahoo Finance 於近一年發生大額拆股 (>=2:1) 後，將拆股後股價誤除以拆股前 forwardEps
+    產生之虛低 forwardPE (如東京威力科創 8035.T 5:1 拆股後誤報 6.01x)。
+    若確認為拆股口徑錯配，回傳診斷字串供呼叫端將 forward_pe 誠實置空 (None)，絕不捏造估算值。
+    """
+    if forward_pe is None or forward_pe <= 0.0:
+        return None
+    factor = _parse_split_ratio(info.get("lastSplitFactor"))
+    split_ts = _safe_float(info.get("lastSplitDate"))
+    if factor is None or factor < 2.0 or split_ts is None:
+        return None
+    now_ts = time.time() if reference_ts is None else float(reference_ts)
+    age_days = (now_ts - split_ts) / 86400.0
+    if age_days < -7.0 or age_days > 365.0:
+        return None
+
+    mcap = _safe_float(info.get("marketCap"))
+    net_inc = _safe_float(info.get("netIncomeToCommon"))
+    implied_tpe = (mcap / net_inc) if (mcap is not None and mcap > 0.0 and net_inc is not None and net_inc > 0.0) else None
+    pe_anchor = implied_tpe if (implied_tpe is not None and implied_tpe > 0.0) else trailing_pe
+    if pe_anchor is None or pe_anchor <= 0.0:
+        return None
+
+    # 拆股後價格 / 拆股前 forwardEps 會使 pe_anchor / forward_pe 接近拆股倍數，且 forward_pe 顯著低於 EV/EBITDA
+    if (pe_anchor / forward_pe) >= 0.70 * factor and (
+        ev_to_ebitda is None or ev_to_ebitda <= 0.0 or forward_pe < 0.55 * ev_to_ebitda
+    ):
+        return f"forward_pe withheld (Yahoo split-unadjusted EPS after {info.get('lastSplitFactor')} split)"
+    return None
+
+
+def extract_live_valuation_fields(
+    info: Dict[str, Any],
+    reference_ts: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    從 yfinance tk.info 擷取真實公開市場股價、52 週區間與估值倍數。
+    - 妥善處理倫敦證交所便士報價 (GBp / GBX -> GBP / 100)，並校正 Yahoo 常見 100x P/E 單位錯配。
+    - 偵測近期拆股 (>=2:1) 導致之 Yahoo 拆股前 forwardEps 錯配，將受汙染之 forward_pe 誠實置空 (None)。
+    - 所有缺漏或非有限數值皆保留為 None；負值倍數保留真實有限浮點值，由前端離群區明確標示。
+    """
+    raw_ccy = str(info.get("currency") or "").strip()
+    is_pence = raw_ccy in ("GBp", "GBX")
+    price_currency: Optional[str] = "GBP" if is_pence else (raw_ccy.upper() if raw_ccy else None)
+    scale = 0.01 if is_pence else 1.0
+
+    raw_price = _safe_float(info.get("currentPrice"))
+    if raw_price is None or raw_price <= 0.0:
+        raw_price = _safe_float(info.get("regularMarketPrice"))
+    if raw_price is None or raw_price <= 0.0:
+        raw_price = _safe_float(info.get("previousClose"))
+
+    share_price_local = (
+        round(raw_price * scale, 4)
+        if (raw_price is not None and raw_price > 0.0 and raw_price * scale < 1e8)
+        else None
+    )
+
+    raw_high = _safe_float(info.get("fiftyTwoWeekHigh"))
+    week_52_high = (
+        round(raw_high * scale, 4)
+        if (raw_high is not None and raw_high > 0.0 and raw_high * scale < 1e8)
+        else None
+    )
+
+    raw_low = _safe_float(info.get("fiftyTwoWeekLow"))
+    week_52_low = (
+        round(raw_low * scale, 4)
+        if (raw_low is not None and raw_low > 0.0 and raw_low * scale < 1e8)
+        else None
+    )
+
+    price_52w_position_pct = compute_price_52w_position_pct(
+        share_price_local, week_52_low, week_52_high
+    )
+
+    trailing_pe = _bounded_float(info.get("trailingPE"), max_abs=1e6, decimals=2)
+    forward_pe = _bounded_float(info.get("forwardPE"), max_abs=1e6, decimals=2)
+
+    # 校正 Yahoo Finance 對 GBp 報價股將便士價除以英鎊 EPS 產生之 100x P/E 誤差
+    if is_pence and share_price_local is not None and share_price_local > 0.0:
+        t_eps = _safe_float(info.get("trailingEps"))
+        if trailing_pe is not None and trailing_pe > 0.0 and t_eps is not None and t_eps > 0.0:
+            expected_tpe = share_price_local / t_eps
+            if expected_tpe > 0.0 and 50.0 <= (trailing_pe / expected_tpe) <= 150.0:
+                trailing_pe = round(trailing_pe / 100.0, 2)
+        f_eps = _safe_float(info.get("forwardEps"))
+        if forward_pe is not None and forward_pe > 0.0 and f_eps is not None and f_eps > 0.0:
+            expected_fpe = share_price_local / f_eps
+            if expected_fpe > 0.0 and 50.0 <= (forward_pe / expected_fpe) <= 150.0:
+                forward_pe = round(forward_pe / 100.0, 2)
+
+    ev_to_ebitda = _bounded_float(info.get("enterpriseToEbitda"), max_abs=1e6, decimals=2)
+    ev_to_sales = _bounded_float(info.get("enterpriseToRevenue"), max_abs=1e6, decimals=2)
+    beta = _bounded_float(info.get("beta"), max_abs=99.0, decimals=3)
+
+    if _detect_recent_split_corrupted_forward_pe(
+        info=info,
+        forward_pe=forward_pe,
+        trailing_pe=trailing_pe,
+        ev_to_ebitda=ev_to_ebitda,
+        reference_ts=reference_ts,
+    ):
+        forward_pe = None
+
+    return {
+        "share_price_local": share_price_local,
+        "price_currency": price_currency,
+        "week_52_high": week_52_high,
+        "week_52_low": week_52_low,
+        "price_52w_position_pct": price_52w_position_pct,
+        "trailing_pe": trailing_pe,
+        "forward_pe": forward_pe,
+        "ev_to_ebitda": ev_to_ebitda,
+        "ev_to_sales": ev_to_sales,
+        "beta": beta,
+    }
+
+
 def fetch_fx_rates_per_usd() -> Dict[str, float]:
     """從 Yahoo Finance 抓取即時匯率，統一換算為『每 1 美元對應多少該幣別』"""
     rates = dict(FALLBACK_FX_PER_USD)
@@ -1605,7 +1871,7 @@ def to_usd(amount: Optional[float], currency: Optional[str], fx_per_usd: Dict[st
     if amount is None:
         return None
     ccy = (currency or "USD").strip()
-    if ccy == "GBp":  # London Stock Exchange pence
+    if ccy in ("GBp", "GBX"):  # London Stock Exchange pence
         amount = amount / 100.0
         ccy = "GBP"
     rate = fx_per_usd.get(ccy.upper())
@@ -2123,6 +2389,32 @@ def build_company_record(
                     prev["ttm_basis"] = "prior_snapshot"
                 if prev.get("history") is None:
                     prev["history"] = []
+                # 確保回退快照完整具備 Phase 4 估值與景氣防呆欄位
+                prev_val_scope = resolve_valuation_scope(
+                    str(prev.get("data_source") or "yfinance_live"),
+                    prev.get("ticker"),
+                    entity_scope,
+                    node_id,
+                )
+                prev["valuation_scope"] = prev_val_scope
+                if prev_val_scope == "PRIVATE_NO_QUOTE":
+                    prev.update(empty_private_valuation_fields())
+                else:
+                    for vk in VALUATION_NULLABLE_KEYS:
+                        prev.setdefault(vk, None)
+                    if prev.get("price_52w_position_pct") is None:
+                        prev["price_52w_position_pct"] = compute_price_52w_position_pct(
+                            prev.get("share_price_local"),
+                            prev.get("week_52_low"),
+                            prev.get("week_52_high"),
+                        )
+                    prev["cyclical_peak_trap"] = compute_cyclical_peak_trap(
+                        prev_val_scope,
+                        prev.get("operating_margin_pct"),
+                        prev.get("through_the_cycle_om_pct"),
+                        prev.get("forward_pe"),
+                        prev.get("trailing_pe"),
+                    )
                 err_msg = raw.get("error") if raw else "offline"
                 prev_note = str(prev.get("source_note") or "")
                 retain_tag = f"Retained verified snapshot from {prev.get('fetched_at', 'prior run')} (live fetch unavailable: {err_msg})"
@@ -2166,6 +2458,7 @@ def build_company_record(
             "inventory_days": round(float(curated_full["inventory_days"]), 1),
             "capex_intensity_pct": round(float(curated_full["capex_intensity_pct"]), 2),
             "da_intensity_pct": round(float(da_val), 2) if da_val is not None else None,
+            **empty_private_valuation_fields(),
             "moat_tier": struct.get("moat_tier", "NARROW_MOAT"),
             "moat_type": struct.get("moat_type", "產業核心技術與製程壁壘"),
             "geopolitical_status": struct.get("geopolitical_status", "CLEAN"),
@@ -2499,6 +2792,30 @@ def build_company_record(
     # 跨景氣週期 (3Y-4Y) 平均毛利率與營業利益率
     ttc_gm, ttc_om = _compute_through_the_cycle_margins(history_panel, gross_margin_pct, operating_margin_pct)
 
+    # Phase 4: 真實公開市場股價、52 週區間、估值倍數與景氣高點低 P/E 陷阱防呆
+    valuation_scope = resolve_valuation_scope("yfinance_live", yf_ticker, entity_scope, node_id)
+    split_pe_note: Optional[str] = None
+    if valuation_scope == "PRIVATE_NO_QUOTE":
+        val_fields = empty_private_valuation_fields()
+    else:
+        raw_fpe_pre_guard = _bounded_float(info.get("forwardPE"), max_abs=1e6, decimals=2)
+        val_fields = extract_live_valuation_fields(info)
+        if raw_fpe_pre_guard is not None and val_fields["forward_pe"] is None:
+            split_pe_note = _detect_recent_split_corrupted_forward_pe(
+                info=info,
+                forward_pe=raw_fpe_pre_guard,
+                trailing_pe=val_fields["trailing_pe"],
+                ev_to_ebitda=val_fields["ev_to_ebitda"],
+            )
+        val_fields["valuation_scope"] = valuation_scope
+        val_fields["cyclical_peak_trap"] = compute_cyclical_peak_trap(
+            valuation_scope=valuation_scope,
+            operating_margin_pct=operating_margin_pct,
+            through_the_cycle_om_pct=ttc_om,
+            forward_pe=val_fields["forward_pe"],
+            trailing_pe=val_fields["trailing_pe"],
+        )
+
     notes: List[str] = [
         f"Yahoo Finance live ({yf_ticker}, basis={ttm_basis}, trade={trade_ccy}, fin={fin_ccy}, period={fiscal_period})"
     ]
@@ -2506,6 +2823,8 @@ def build_company_record(
         notes.append(struct["scope_note"])
     if node_id in ZERO_INVENTORY_NODES:
         notes.append("DIO=0.0 reflects asset-light IP/EDA/digital model with zero physical semiconductor inventory")
+    if split_pe_note:
+        notes.append(split_pe_note)
     if fallback_fields:
         notes.append("Fallback fields: " + ", ".join(fallback_fields))
 
@@ -2532,6 +2851,7 @@ def build_company_record(
         "inventory_days": inventory_days,
         "capex_intensity_pct": capex_intensity_pct,
         "da_intensity_pct": da_intensity_pct,
+        **val_fields,
         "moat_tier": struct.get("moat_tier", "NARROW_MOAT"),
         "moat_type": struct.get("moat_type", "半導體供應鏈關鍵技術護城河"),
         "geopolitical_status": struct.get("geopolitical_status", "CLEAN"),
@@ -2547,9 +2867,300 @@ def build_company_record(
     }
 
 
-def run_etl() -> Dict[str, Any]:
+def evaluate_strict_gate(
+    records: Dict[str, Dict[str, Any]],
+    previous_records: Dict[str, Dict[str, Any]],
+    fresh_live_count: int,
+    expected_total: int = 101,
+    min_live_count: int = DEFAULT_STRICT_GATE_MIN_LIVE,
+) -> Tuple[bool, List[str]]:
+    """
+    嚴格異常閘門 (--strict-gate)：
+    在覆寫 financials_snapshot.json 或送出自動化 PR 前，強制驗證：
+    1. 企業總筆數精確為 expected_total (101)
+    2. 本次即時 yfinance 成功更新家數 >= min_live_count (預設 85/93)
+    3. 所有非公開/已下市主體 (PRIVATE_NO_QUOTE) 估值欄位嚴格為 None 且 cyclical_peak_trap=False
+    4. 所有 52 週股價位階落在 [0, 100]、核心財務與估值欄位皆無 NaN/Inf 且符合合理邊界
+    5. cyclical_peak_trap 旗標與嚴格公式一致
+    6. 上市企業股價覆蓋率 >= min_live_count 且無系統性匯率/市值集體異常跳變
+    """
+    errors: List[str] = []
+
+    if len(records) != expected_total:
+        errors.append(f"Total company count mismatch: got {len(records)}, expected {expected_total}")
+
+    if fresh_live_count < min_live_count:
+        errors.append(
+            f"Fresh live yfinance ticker success count {fresh_live_count} is below strict gate threshold ({min_live_count})"
+        )
+
+    listed_records = 0
+    priced_listed_records = 0
+    extreme_mcap_jumps: List[str] = []
+
+    for nid, rec in records.items():
+        vscope = rec.get("valuation_scope")
+        if vscope not in ("STANDALONE_EQUITY", "PARENT_EQUITY", "PRIVATE_NO_QUOTE"):
+            errors.append(f"{nid}: invalid valuation_scope={vscope!r}")
+            continue
+
+        expected_vscope = resolve_valuation_scope(
+            str(rec.get("data_source") or ""),
+            rec.get("ticker"),
+            str(rec.get("entity_scope") or "CONSOLIDATED"),
+            nid,
+        )
+        if vscope != expected_vscope:
+            errors.append(
+                f"{nid}: valuation_scope={vscope!r} disagrees with expected {expected_vscope!r}"
+            )
+
+        # 核心財務有限性與邊界檢查
+        rev = _safe_float(rec.get("annual_revenue_usd_bil"))
+        gm = _safe_float(rec.get("gross_margin_pct"))
+        om = _safe_float(rec.get("operating_margin_pct"))
+        if rev is None or rev <= 0.0:
+            errors.append(f"{nid}: invalid annual_revenue_usd_bil={rec.get('annual_revenue_usd_bil')!r}")
+        if gm is None or gm < -500.0 or gm > 100.0:
+            errors.append(f"{nid}: out-of-range gross_margin_pct={rec.get('gross_margin_pct')!r}")
+        if om is None or om < -500.0 or om > 100.0:
+            errors.append(f"{nid}: out-of-range operating_margin_pct={rec.get('operating_margin_pct')!r}")
+
+        # 數值估值欄位不得含 NaN/Inf
+        for nk in VALUATION_NUMERIC_KEYS:
+            raw_v = rec.get(nk)
+            if raw_v is not None and _safe_float(raw_v) is None:
+                errors.append(f"{nid}: non-finite valuation field {nk}={raw_v!r}")
+
+        if vscope == "PRIVATE_NO_QUOTE":
+            for vk in VALUATION_NULLABLE_KEYS:
+                if rec.get(vk) is not None:
+                    errors.append(f"{nid}: PRIVATE_NO_QUOTE must have {vk}=None (got {rec.get(vk)!r})")
+            if bool(rec.get("cyclical_peak_trap")):
+                errors.append(f"{nid}: PRIVATE_NO_QUOTE must have cyclical_peak_trap=False")
+        else:
+            listed_records += 1
+            raw_px = rec.get("share_price_local")
+            px = _safe_float(raw_px)
+            mcap = _safe_float(rec.get("market_cap_usd_bil"))
+            if raw_px is not None and (px is None or px <= 0.0):
+                errors.append(f"{nid}: non-positive share_price_local={raw_px!r}")
+            if px is not None and px > 0.0 and mcap is not None and mcap > 0.0:
+                priced_listed_records += 1
+
+            w_lo = _safe_float(rec.get("week_52_low"))
+            w_hi = _safe_float(rec.get("week_52_high"))
+            if (w_lo is not None and w_lo <= 0.0) or (w_hi is not None and w_hi <= 0.0):
+                errors.append(f"{nid}: non-positive 52-week bounds low={w_lo!r}, high={w_hi!r}")
+            elif w_lo is not None and w_hi is not None and w_lo > w_hi:
+                errors.append(f"{nid}: inverted 52-week range low={w_lo} > high={w_hi}")
+
+            pos = rec.get("price_52w_position_pct")
+            if pos is not None:
+                pos_f = _safe_float(pos)
+                if pos_f is None or pos_f < 0.0 or pos_f > 100.0:
+                    errors.append(f"{nid}: price_52w_position_pct={pos!r} out of [0, 100]")
+
+            expected_trap = compute_cyclical_peak_trap(
+                vscope,
+                rec.get("operating_margin_pct"),
+                rec.get("through_the_cycle_om_pct"),
+                rec.get("forward_pe"),
+                rec.get("trailing_pe"),
+            )
+            if bool(rec.get("cyclical_peak_trap")) != expected_trap:
+                errors.append(
+                    f"{nid}: cyclical_peak_trap={rec.get('cyclical_peak_trap')} disagrees with formula ({expected_trap})"
+                )
+
+            prev = previous_records.get(nid)
+            if (
+                prev
+                and prev.get("ticker") == rec.get("ticker")
+                and mcap is not None
+                and mcap > 0.0
+            ):
+                prev_mcap = _safe_float(prev.get("market_cap_usd_bil"))
+                if prev_mcap is not None and prev_mcap > 0.0:
+                    ratio = mcap / prev_mcap
+                    if ratio > 5.0 or ratio < 0.2:
+                        extreme_mcap_jumps.append(f"{nid}({prev_mcap:.1f}B->{mcap:.1f}B)")
+
+    min_priced_required = min(min_live_count, listed_records)
+    if priced_listed_records < min_priced_required:
+        errors.append(
+            f"Listed companies with valid share price & market cap ({priced_listed_records}/{listed_records}) "
+            f"below threshold ({min_priced_required})"
+        )
+
+    if len(extreme_mcap_jumps) >= 15:
+        errors.append(
+            f"Systemic market-cap anomaly detected across {len(extreme_mcap_jumps)} companies (>5x or <0.2x vs prior snapshot): "
+            + ", ".join(extreme_mcap_jumps[:8])
+        )
+
+    return len(errors) == 0, errors
+
+
+def build_refresh_summary_markdown(
+    records: Dict[str, Dict[str, Any]],
+    previous_records: Dict[str, Dict[str, Any]],
+    metadata: Dict[str, Any],
+    gate_passed: bool,
+    gate_errors: List[str],
+    retained_nodes: List[Tuple[str, str]],
+) -> str:
+    """
+    產生供 GitHub Actions PR 內文與 $GITHUB_STEP_SUMMARY 使用之結構化 Markdown 差異摘要報告：
+    包含更新筆數、備援筆數、Valuation Scope 分布、Top 10 估值異動、Top 10 營益率異動與景氣高點警示清單。
+    """
+    gen_at = metadata.get("generated_at", "")
+    as_of_date = str(gen_at)[:10] if gen_at else "N/A"
+    v_counts = metadata.get("valuation_scope_counts", {})
+    gate_badge = "PASS" if gate_passed else "FAIL"
+
+    lines: List[str] = [
+        f"## Weekly Financials & Valuation Refresh Summary ({as_of_date})",
+        "",
+        "| Metric | Value |",
+        "| --- | --- |",
+        f"| Generated At (UTC) | `{gen_at}` |",
+        f"| Strict Anomaly Gate | **{gate_badge}** |",
+        f"| Total Companies | {metadata.get('total_companies', len(records))} |",
+        f"| Fresh Live Updated (`yfinance_live`) | {metadata.get('fresh_live_count', 0)} |",
+        f"| Retained Prior Snapshot Fallback | {metadata.get('retained_fallback_count', len(retained_nodes))} |",
+        f"| Curated Private / Delisted (`annual_report_curated`) | {metadata.get('curated_count', 0)} |",
+        f"| Valuation Scope (`STANDALONE` / `PARENT` / `PRIVATE`) | "
+        f"{v_counts.get('STANDALONE_EQUITY', 0)} / {v_counts.get('PARENT_EQUITY', 0)} / {v_counts.get('PRIVATE_NO_QUOTE', 0)} |",
+        f"| Cyclical Peak Traps Flagged | {metadata.get('cyclical_trap_count', 0)} |",
+        "",
+    ]
+
+    if gate_errors:
+        lines.append("### Strict Gate Violations")
+        lines.append("")
+        for err in gate_errors:
+            lines.append(f"- {err}")
+        lines.append("")
+
+    # Top 10 Valuation Movers (prioritize Forward P/E % delta when prior exists, else Market Cap % delta)
+    val_movers: List[Tuple[float, str, str, str, str, str, float]] = []
+    for nid, rec in records.items():
+        if rec.get("valuation_scope") == "PRIVATE_NO_QUOTE":
+            continue
+        prev = previous_records.get(nid)
+        if not prev or prev.get("ticker") != rec.get("ticker"):
+            continue
+
+        cur_fpe = _safe_float(rec.get("forward_pe"))
+        prev_fpe = _safe_float(prev.get("forward_pe"))
+        if cur_fpe is not None and prev_fpe is not None and prev_fpe > 0.0 and cur_fpe > 0.0:
+            pct = ((cur_fpe - prev_fpe) / prev_fpe) * 100.0
+            if abs(pct) >= 1e-6:
+                val_movers.append(
+                    (abs(pct), nid, str(rec.get("ticker") or ""), "Forward P/E", f"{prev_fpe:.2f}x", f"{cur_fpe:.2f}x", pct)
+                )
+            continue
+
+        cur_mcap = _safe_float(rec.get("market_cap_usd_bil"))
+        prev_mcap = _safe_float(prev.get("market_cap_usd_bil"))
+        if cur_mcap is not None and prev_mcap is not None and prev_mcap > 0.0 and cur_mcap > 0.0:
+            pct = ((cur_mcap - prev_mcap) / prev_mcap) * 100.0
+            if abs(pct) >= 1e-6:
+                val_movers.append(
+                    (abs(pct), nid, str(rec.get("ticker") or ""), "Market Cap", f"${prev_mcap:.2f}B", f"${cur_mcap:.2f}B", pct)
+                )
+
+    val_movers.sort(key=lambda x: x[0], reverse=True)
+    lines.append("### Top 10 Valuation Movers vs Prior Snapshot")
+    lines.append("")
+    if val_movers:
+        lines.append("| Company (`node_id`) | Ticker | Metric | Prior | New | Change |")
+        lines.append("| --- | --- | --- | ---: | ---: | ---: |")
+        for _, nid, ticker, metric, p_str, c_str, pct in val_movers[:10]:
+            name = records[nid].get("name_zh", nid)
+            lines.append(f"| {name} (`{nid}`) | `{ticker}` | {metric} | {p_str} | {c_str} | {pct:+.2f}% |")
+    else:
+        lines.append("_No material valuation changes detected vs prior snapshot._")
+    lines.append("")
+
+    # Top 10 Margin Movers (by |Δ Operating Margin pp|, fallback to GM pp)
+    margin_movers: List[Tuple[float, str, str, float, float, float, Optional[float]]] = []
+    for nid, rec in records.items():
+        prev = previous_records.get(nid)
+        if not prev or prev.get("ticker") != rec.get("ticker"):
+            continue
+        cur_om = _safe_float(rec.get("operating_margin_pct"))
+        prev_om = _safe_float(prev.get("operating_margin_pct"))
+        cur_gm = _safe_float(rec.get("gross_margin_pct"))
+        prev_gm = _safe_float(prev.get("gross_margin_pct"))
+        if cur_om is not None and prev_om is not None:
+            d_om = cur_om - prev_om
+            d_gm = (cur_gm - prev_gm) if (cur_gm is not None and prev_gm is not None) else None
+            if abs(d_om) >= 1e-6:
+                margin_movers.append(
+                    (abs(d_om), nid, str(rec.get("ticker") or ""), prev_om, cur_om, d_om, d_gm)
+                )
+
+    margin_movers.sort(key=lambda x: x[0], reverse=True)
+    lines.append("### Top 10 Operating Margin Movers vs Prior Snapshot")
+    lines.append("")
+    if margin_movers:
+        lines.append("| Company (`node_id`) | Ticker | Prior OM% | New OM% | ΔOM (pp) | ΔGM (pp) |")
+        lines.append("| --- | --- | ---: | ---: | ---: | ---: |")
+        for _, nid, ticker, p_om, c_om, d_om, d_gm in margin_movers[:10]:
+            name = records[nid].get("name_zh", nid)
+            d_gm_str = f"{d_gm:+.2f} pp" if d_gm is not None else "N/A"
+            lines.append(f"| {name} (`{nid}`) | `{ticker}` | {p_om:.2f}% | {c_om:.2f}% | {d_om:+.2f} pp | {d_gm_str} |")
+    else:
+        lines.append("_No operating margin changes detected vs prior snapshot._")
+    lines.append("")
+
+    # Cyclical Peak Trap Watchlist
+    traps = [rec for rec in records.values() if rec.get("cyclical_peak_trap")]
+    traps.sort(
+        key=lambda r: float(r.get("operating_margin_pct", 0.0)) - float(r.get("through_the_cycle_om_pct", 0.0)),
+        reverse=True,
+    )
+    lines.append(f"### Cyclical Peak Trap Watchlist ({len(traps)} companies)")
+    lines.append("")
+    if traps:
+        lines.append("| Company | Ticker | Scope | OM% | TTC OM% | Spread | Eff. P/E | 52W Pos% |")
+        lines.append("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
+        for r in traps:
+            om = float(r.get("operating_margin_pct") or 0.0)
+            ttc = float(r.get("through_the_cycle_om_pct") or 0.0)
+            fpe = _safe_float(r.get("forward_pe"))
+            tpe = _safe_float(r.get("trailing_pe"))
+            eff_pe = fpe if (fpe is not None and fpe > 0) else tpe
+            pe_str = f"{eff_pe:.2f}x" if eff_pe is not None else "N/A"
+            pos = _safe_float(r.get("price_52w_position_pct"))
+            pos_str = f"{pos:.1f}%" if pos is not None else "N/A"
+            lines.append(
+                f"| {r['name_zh']} (`{r['node_id']}`) | `{r['ticker']}` | `{r['valuation_scope']}` | "
+                f"{om:.1f}% | {ttc:.1f}% | {om - ttc:+.1f} pp | {pe_str} | {pos_str} |"
+            )
+    else:
+        lines.append("_No companies currently trigger the cyclical peak trap guardrail._")
+    lines.append("")
+
+    if retained_nodes:
+        lines.append(f"### Retained Prior Snapshot Fallbacks ({len(retained_nodes)})")
+        lines.append("")
+        for nid, reason in retained_nodes:
+            lines.append(f"- `{nid}`: {reason}")
+        lines.append("")
+
+    return "\n".join(lines).strip() + "\n"
+
+
+def run_etl(
+    strict_gate: bool = False,
+    summary_markdown_path: Optional[Path] = None,
+    min_live_count: int = DEFAULT_STRICT_GATE_MIN_LIVE,
+) -> Dict[str, Any]:
     fetched_at_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"[+] Starting Automated 4Q GAAP TTM + 3Y-4Y Panel Financials ETL at {fetched_at_iso}")
+    print(f"[+] Starting Automated 4Q GAAP TTM + 3Y-4Y Panel + Market Valuation ETL at {fetched_at_iso}")
 
     with open(NODES_SEED_PATH, "r", encoding="utf-8") as f:
         nodes = json.load(f)
@@ -2569,15 +3180,25 @@ def run_etl() -> Dict[str, Any]:
     ticker_cache: Dict[str, Dict[str, Any]] = {}
     records: Dict[str, Dict[str, Any]] = {}
     live_count = 0
+    fresh_live_count = 0
+    retained_fallback_count = 0
     curated_count = 0
     basis_counts: Dict[str, int] = {}
+    valuation_scope_counts: Dict[str, int] = {
+        "STANDALONE_EQUITY": 0,
+        "PARENT_EQUITY": 0,
+        "PRIVATE_NO_QUOTE": 0,
+    }
+    cyclical_trap_count = 0
+    retained_nodes: List[Tuple[str, str]] = []
 
     for idx, node in enumerate(nodes, start=1):
         nid = node["node_id"]
         ticker = str(node.get("metadata", {}).get("ticker") or "PRIVATE")
 
         raw: Optional[Dict[str, Any]] = None
-        if nid in CURATED_ANNUAL_REPORT_DATA or ticker == "PRIVATE":
+        is_curated = nid in CURATED_ANNUAL_REPORT_DATA or ticker == "PRIVATE"
+        if is_curated:
             raw = None
         else:
             if ticker not in ticker_cache:
@@ -2603,30 +3224,80 @@ def run_etl() -> Dict[str, Any]:
         )
         records[nid] = rec
 
-        if rec["data_source"] == "yfinance_live":
-            live_count += 1
-        else:
+        if is_curated or rec["data_source"] == "annual_report_curated":
             curated_count += 1
+        elif raw and raw.get("ok"):
+            live_count += 1
+            fresh_live_count += 1
+        else:
+            live_count += 1
+            retained_fallback_count += 1
+            retained_nodes.append((nid, str((raw or {}).get("error") or "live fetch unavailable")))
+
         b = rec.get("ttm_basis", "unknown")
         basis_counts[b] = basis_counts.get(b, 0) + 1
+        vscope = rec.get("valuation_scope", "PRIVATE_NO_QUOTE")
+        valuation_scope_counts[vscope] = valuation_scope_counts.get(vscope, 0) + 1
+        if rec.get("cyclical_peak_trap"):
+            cyclical_trap_count += 1
 
+        fpe_str = f"{rec['forward_pe']:6.1f}x" if rec.get("forward_pe") is not None else "    N/A"
+        pos_str = (
+            f"{rec['price_52w_position_pct']:5.1f}%"
+            if rec.get("price_52w_position_pct") is not None
+            else "   N/A"
+        )
+        trap_flag = " [TRAP]" if rec.get("cyclical_peak_trap") else ""
         print(
             f"[{idx:03d}/{len(nodes)}] {nid:24s} | {rec['ticker']:10s} | {b:21s} | "
-            f"Rev=${rec['annual_revenue_usd_bil']:7.2f}B | GM={rec['gross_margin_pct']:5.1f}% | "
-            f"OM={rec['operating_margin_pct']:6.1f}% | TTC_OM={rec['through_the_cycle_om_pct']:6.1f}% | "
-            f"DIO={rec['inventory_days']:5.1f}d | H={len(rec.get('history') or [])}y | Scope={rec['entity_scope']}({rec['segment_revenue_ratio']})"
+            f"Rev=${rec['annual_revenue_usd_bil']:7.2f}B | OM={rec['operating_margin_pct']:6.1f}% | "
+            f"FwdPE={fpe_str} | 52W={pos_str} | VScope={vscope}{trap_flag}"
         )
 
+    metadata = {
+        "schema_version": "2.2.0",
+        "generated_at": fetched_at_iso,
+        "fx_rates_per_usd": fx_per_usd,
+        "total_companies": len(records),
+        "live_count": live_count,
+        "fresh_live_count": fresh_live_count,
+        "retained_fallback_count": retained_fallback_count,
+        "curated_count": curated_count,
+        "ttm_basis_counts": basis_counts,
+        "valuation_scope_counts": valuation_scope_counts,
+        "cyclical_trap_count": cyclical_trap_count,
+    }
+
+    gate_passed, gate_errors = evaluate_strict_gate(
+        records=records,
+        previous_records=existing_companies,
+        fresh_live_count=fresh_live_count,
+        expected_total=len(nodes),
+        min_live_count=min_live_count,
+    )
+
+    if summary_markdown_path is not None:
+        md_report = build_refresh_summary_markdown(
+            records=records,
+            previous_records=existing_companies,
+            metadata=metadata,
+            gate_passed=gate_passed,
+            gate_errors=gate_errors,
+            retained_nodes=retained_nodes,
+        )
+        summary_markdown_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(summary_markdown_path, "w", encoding="utf-8") as mf:
+            mf.write(md_report)
+        print(f"[+] Wrote Markdown diff summary to: {summary_markdown_path}")
+
+    if strict_gate and not gate_passed:
+        print("\n[!] STRICT ANOMALY GATE FAILED — snapshot NOT overwritten:")
+        for err in gate_errors:
+            print(f"    - {err}")
+        raise SystemExit(1)
+
     snapshot = {
-        "metadata": {
-            "schema_version": "2.1.0",
-            "generated_at": fetched_at_iso,
-            "fx_rates_per_usd": fx_per_usd,
-            "total_companies": len(records),
-            "live_count": live_count,
-            "curated_count": curated_count,
-            "ttm_basis_counts": basis_counts,
-        },
+        "metadata": metadata,
         "companies": records,
     }
 
@@ -2635,10 +3306,49 @@ def run_etl() -> Dict[str, Any]:
         json.dump(snapshot, f, ensure_ascii=False, indent=2)
 
     print(f"\n[+] Saved financials snapshot to: {SNAPSHOT_OUT_PATH}")
-    print(f"    Total: {len(records)} | yfinance_live: {live_count} | annual_report_curated: {curated_count}")
+    print(
+        f"    Total: {len(records)} | fresh_live: {fresh_live_count} | "
+        f"retained_fallback: {retained_fallback_count} | curated: {curated_count}"
+    )
+    print(f"    Valuation scopes: {valuation_scope_counts} | Cyclical traps: {cyclical_trap_count}")
     print(f"    TTM basis breakdown: {basis_counts}")
     return snapshot
 
 
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Automated 4Q GAAP TTM + 3Y-4Y Panel + Market Valuation ETL (yfinance)"
+    )
+    parser.add_argument(
+        "--strict-gate",
+        action="store_true",
+        help="Fail with non-zero exit code if live listed ticker success count < threshold or sanity checks fail.",
+    )
+    parser.add_argument(
+        "--min-live-count",
+        type=int,
+        default=DEFAULT_STRICT_GATE_MIN_LIVE,
+        help=f"Minimum fresh live yfinance ticker successes required under --strict-gate (default: {DEFAULT_STRICT_GATE_MIN_LIVE}).",
+    )
+    parser.add_argument(
+        "--summary-markdown",
+        type=str,
+        default=None,
+        help="Optional path to write a Markdown diff summary report vs prior financials_snapshot.json.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = parse_args(argv)
+    summary_path = Path(args.summary_markdown) if args.summary_markdown else None
+    run_etl(
+        strict_gate=bool(args.strict_gate),
+        summary_markdown_path=summary_path,
+        min_live_count=int(args.min_live_count),
+    )
+    return 0
+
+
 if __name__ == "__main__":
-    run_etl()
+    sys.exit(main())

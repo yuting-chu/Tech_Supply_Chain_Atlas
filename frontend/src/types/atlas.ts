@@ -16,6 +16,7 @@ export type MoatTier = 'WIDE_MOAT' | 'NARROW_MOAT' | 'NO_MOAT';
 export type GeopoliticalStatus = 'CLEAN' | 'EXPORT_CONTROLLED' | 'ENTITY_LIST' | 'CHIPS_ACT_BENEFICIARY';
 export type CapexCyclicality = 'HIGH' | 'MEDIUM' | 'LOW';
 export type EntityScope = 'CONSOLIDATED' | 'BUSINESS_UNIT' | 'INTERNAL_DIVISION';
+export type ValuationScope = 'STANDALONE_EQUITY' | 'PARENT_EQUITY' | 'PRIVATE_NO_QUOTE';
 export type FlowChannel =
   | 'CONSUMABLE_OPEX'
   | 'COMPONENT_BOM'
@@ -71,6 +72,18 @@ export interface FinancialProfile {
   entity_scope: EntityScope;
   segment_revenue_ratio: number;
   is_idm?: boolean;
+  share_price_local?: number | null;
+  price_currency?: string | null;
+  week_52_high?: number | null;
+  week_52_low?: number | null;
+  price_52w_position_pct?: number | null;
+  trailing_pe?: number | null;
+  forward_pe?: number | null;
+  ev_to_ebitda?: number | null;
+  ev_to_sales?: number | null;
+  beta?: number | null;
+  valuation_scope?: ValuationScope;
+  cyclical_peak_trap?: boolean;
   data_source: string;
   ttm_basis?: string | null;
   fiscal_period?: string | null;
@@ -719,4 +732,79 @@ export interface SimulationHistoryDetail {
   total_operating_profit_loss_bil: number;
   executed_at: string;
   result_breakdown: SimulationHistoryBreakdown;
+}
+
+// ============================================================================
+// Phase 4: Market Valuation & Cycle Radar Workstation
+// ============================================================================
+
+export interface ValuationRadarItem {
+  node_id: string;
+  name_zh: string;
+  name_en: string;
+  short_en: string;
+  ticker: string | null;
+  exchange?: string | null;
+  headquarters_country: string;
+  layer_id: number;
+  layer_code?: LayerCode | string | null;
+  layer_name_zh?: string | null;
+  layer_name_en?: string | null;
+  subsector_id?: number | null;
+  subsector_code?: string | null;
+  subsector_name_zh?: string | null;
+  subsector_name_en?: string | null;
+  market_cap_usd_bil: number | null;
+  annual_revenue_usd_bil: number | null;
+  gross_margin_pct: number | null;
+  operating_margin_pct: number | null;
+  segment_gross_margin_pct?: number | null;
+  segment_operating_margin_pct?: number | null;
+  effective_gross_margin_pct?: number | null;
+  effective_operating_margin_pct?: number | null;
+  through_the_cycle_gm_pct: number | null;
+  through_the_cycle_om_pct: number | null;
+  rd_intensity_pct: number | null;
+  moat_tier: MoatTier;
+  geopolitical_status: GeopoliticalStatus;
+  entity_scope: EntityScope;
+  segment_revenue_ratio: number;
+  valuation_scope: ValuationScope;
+  cyclical_peak_trap: boolean;
+  share_price_local: number | null;
+  price_currency: string | null;
+  week_52_high: number | null;
+  week_52_low: number | null;
+  price_52w_position_pct: number | null;
+  trailing_pe: number | null;
+  forward_pe: number | null;
+  ev_to_ebitda: number | null;
+  ev_to_sales: number | null;
+  beta: number | null;
+  spillover_value_added_loss_bil: number;
+  data_source: string;
+  fiscal_period?: string | null;
+  fetched_at?: string | null;
+}
+
+export interface ValuationRadarSummary {
+  total_count: number;
+  listed_count: number;
+  pure_play_count: number;
+  parent_equity_count: number;
+  private_no_quote_count: number;
+  cyclical_trap_count: number;
+  fetched_at_latest: string | null;
+  as_of_date: string | null;
+  filters: {
+    pure_play_only: boolean;
+    layer_id: number | null;
+    subsector_code: string | null;
+  };
+}
+
+export interface ValuationRadarResponse {
+  status: string;
+  data: ValuationRadarItem[];
+  summary: ValuationRadarSummary;
 }

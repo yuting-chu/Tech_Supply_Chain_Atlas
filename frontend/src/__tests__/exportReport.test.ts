@@ -5,10 +5,16 @@ import {
   buildReportJson,
   buildScenarioDiffCsv,
   buildSingleShockCsv,
+  buildValuationRadarCsv,
+  buildValuationRadarJson,
   escapeCsvCell,
 } from '../utils/exportReport';
 import { computeScenarioDiff, pinFromSingleSimulation } from '../utils/scenarioDiff';
-import { PortfolioXRayResponse, ShockSimulationResponse } from '../types/atlas';
+import {
+  PortfolioXRayResponse,
+  ShockSimulationResponse,
+  ValuationRadarItem,
+} from '../types/atlas';
 
 describe('exportReport CSV/JSON security & formatting', () => {
   it('neutralizes CSV formula injection in text cells while preserving negative numeric cells', () => {
@@ -214,5 +220,108 @@ describe('exportReport CSV/JSON security & formatting', () => {
     expect(parsed.report_type).toBe('PORTFOLIO_XRAY');
     expect(parsed.exported_at).toBe('2026-01-01T00:00:00.000Z');
     expect(parsed.data.portfolio_hhi).toBe(3400);
+  });
+
+  it('exports Valuation Radar CSV & JSON with UTF-8 BOM, OWASP formula neutralization, and strict private nulls', () => {
+    const rows: ValuationRadarItem[] = [
+      {
+        node_id: 'COMP_SK_HYNIX',
+        name_zh: '=SK海力士',
+        name_en: 'SK hynix Inc.',
+        short_en: 'SK hynix',
+        ticker: '000660.KS',
+        exchange: 'KRX',
+        headquarters_country: 'KR',
+        layer_id: 7,
+        layer_code: 'L7',
+        layer_name_zh: '記憶體與次系統',
+        subsector_code: 'L7_DRAM_HBM_MEMORY',
+        subsector_name_zh: 'DRAM 與 HBM 記憶體',
+        market_cap_usd_bil: 600,
+        annual_revenue_usd_bil: 80,
+        gross_margin_pct: 79.1,
+        operating_margin_pct: 74.5,
+        through_the_cycle_gm_pct: 32.0,
+        through_the_cycle_om_pct: 17.7,
+        rd_intensity_pct: 8.0,
+        moat_tier: 'WIDE_MOAT',
+        geopolitical_status: 'CHIPS_ACT_BENEFICIARY',
+        entity_scope: 'CONSOLIDATED',
+        segment_revenue_ratio: 1.0,
+        valuation_scope: 'STANDALONE_EQUITY',
+        cyclical_peak_trap: true,
+        share_price_local: 1165000,
+        price_currency: 'KRW',
+        week_52_high: 2987000,
+        week_52_low: 525000,
+        price_52w_position_pct: 26.0,
+        trailing_pe: null,
+        forward_pe: 2.19,
+        ev_to_ebitda: 3.39,
+        ev_to_sales: 2.72,
+        beta: 2.485,
+        spillover_value_added_loss_bil: 18.5,
+        data_source: 'yfinance_live',
+        fetched_at: '2026-12-13T13:10:59Z',
+      },
+      {
+        node_id: 'COMP_CARL_ZEISS',
+        name_zh: '卡爾蔡司 (Carl Zeiss SMT)',
+        name_en: 'Carl Zeiss SMT GmbH',
+        short_en: 'Zeiss SMT',
+        ticker: 'PRIVATE',
+        exchange: 'PRIVATE',
+        headquarters_country: 'DE',
+        layer_id: 2,
+        layer_code: 'L2',
+        layer_name_zh: '核心設備',
+        subsector_code: 'L2_LITHOGRAPHY',
+        subsector_name_zh: '微影曝光',
+        market_cap_usd_bil: 35,
+        annual_revenue_usd_bil: 4.45,
+        gross_margin_pct: 54.0,
+        operating_margin_pct: 26.5,
+        through_the_cycle_gm_pct: 53.8,
+        through_the_cycle_om_pct: 26.2,
+        rd_intensity_pct: 16.0,
+        moat_tier: 'WIDE_MOAT',
+        geopolitical_status: 'EXPORT_CONTROLLED',
+        entity_scope: 'CONSOLIDATED',
+        segment_revenue_ratio: 1.0,
+        valuation_scope: 'PRIVATE_NO_QUOTE',
+        cyclical_peak_trap: false,
+        share_price_local: null,
+        price_currency: null,
+        week_52_high: null,
+        week_52_low: null,
+        price_52w_position_pct: null,
+        trailing_pe: null,
+        forward_pe: null,
+        ev_to_ebitda: null,
+        ev_to_sales: null,
+        beta: null,
+        spillover_value_added_loss_bil: 21.4,
+        data_source: 'annual_report_curated',
+        fetched_at: '2026-12-13T13:10:59Z',
+      },
+    ];
+
+    const csv = buildValuationRadarCsv(rows);
+    expect(csv.charCodeAt(0)).toBe(0xfeff);
+    expect(csv).toContain("COMP_SK_HYNIX,'=SK海力士,SK hynix");
+    expect(csv).toContain(',STANDALONE_EQUITY,TRUE,1165000,KRW,');
+    expect(csv).toContain('COMP_CARL_ZEISS,卡爾蔡司 (Carl Zeiss SMT)');
+    expect(csv).toContain(',PRIVATE_NO_QUOTE,FALSE,,,,,,35,,,,,,54,26.5,');
+
+    const json = buildValuationRadarJson(
+      rows,
+      { pure_play_only: true, x_axis: 'forward_pe' },
+      '2026-12-13T13:15:00.000Z'
+    );
+    const parsedVal = JSON.parse(json);
+    expect(parsedVal.report_type).toBe('valuation_radar');
+    expect(parsedVal.parameters.pure_play_only).toBe(true);
+    expect(parsedVal.data).toHaveLength(2);
+    expect(parsedVal.data[1].forward_pe).toBeNull();
   });
 });

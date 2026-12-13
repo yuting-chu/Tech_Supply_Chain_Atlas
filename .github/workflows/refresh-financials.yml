@@ -1,0 +1,100 @@
+name: Weekly Financials & Valuation Snapshot Refresh (PR Mode)
+
+on:
+  schedule:
+    # Every Monday at 01:00 UTC (09:00 Asia/Taipei)
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: weekly-financials-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-financials:
+    name: Fetch Live Financials, Validate & Open PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run live yfinance ETL with strict anomaly gate
+        run: |
+          python backend/scripts/fetch_financials.py \
+            --strict-gate \
+            --summary-markdown /tmp/refresh_summary.md
+
+      - name: Rebuild offline SQLite database from refreshed snapshot
+        run: python backend/init_db.py
+
+      - name: Run full backend test suite
+        working-directory: backend
+        run: python -m unittest test_atlas.py -v
+
+      - name: Publish refresh summary to GitHub Step Summary
+        if: always()
+        run: |
+          if [ -f /tmp/refresh_summary.md ]; then
+            cat /tmp/refresh_summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check for snapshot changes
+        id: diff
+        run: |
+          if git diff --quiet -- data/seed/financials_snapshot.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No changes detected in data/seed/financials_snapshot.json."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Detected updates in data/seed/financials_snapshot.json."
+          fi
+
+      - name: Create or update weekly refresh Pull Request (never push to main)
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="chore/weekly-financials-refresh"
+          TODAY="$(date -u +%Y-%m-%d)"
+          PR_TITLE="chore(data): weekly financials & valuation snapshot refresh (${TODAY})"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add data/seed/financials_snapshot.json
+          git commit -m "$PR_TITLE"
+          git push --force origin "$BRANCH"
+
+          EXISTING_PR="$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" \
+              --title "$PR_TITLE" \
+              --body-file /tmp/refresh_summary.md
+            echo "Updated existing PR #${EXISTING_PR}."
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "$PR_TITLE" \
+              --body-file /tmp/refresh_summary.md
+            echo "Created new weekly refresh PR."
+          fi
