@@ -2858,6 +2858,13 @@ class TestPhase4ValuationAndETL(unittest.TestCase):
         self.assertTrue(any("inverted 52-week range" in e for e in errs_52w))
         self.assertTrue(any("non-positive share_price_local" in e for e in errs_52w))
 
+        # 4c. 歷史面板遭 Yahoo 空白年報清空 (< 2 筆) 必須由 strict gate 攔截
+        bad_hist = json.loads(json.dumps(records))
+        bad_hist["COMP_BESI"]["history"] = []
+        ok_hist, errs_hist = self.etl.evaluate_strict_gate(bad_hist, records, fresh_live_count=93, expected_total=101, min_live_count=85)
+        self.assertFalse(ok_hist)
+        self.assertTrue(any("COMP_BESI" in e and "history panel" in e for e in errs_hist))
+
         # 5. Markdown 差異報告生成驗證 (相同快照不輸出 +0.00% 雜訊列；注入 prior 變動輸出 Top 10)
         md_unchanged = self.etl.build_refresh_summary_markdown(
             records=records,
@@ -2909,6 +2916,109 @@ class TestPhase4ValuationAndETL(unittest.TestCase):
             self.assertEqual(fake_snap.read_bytes(), orig_bytes)
             self.assertTrue(summary_out.exists())
             self.assertIn("**FAIL**", summary_out.read_text(encoding="utf-8"))
+
+    def test_partial_yahoo_statement_outage_preserves_verified_history_and_gaap_fundamentals(self):
+        """回歸測試 (GitHub Actions #49322023617)：Yahoo 雲端端點偶發回傳空白年報/季報時，不得清空歷史面板或以失真 tk.info 覆蓋 GAAP 利潤率"""
+        with open(FINANCIALS_SNAPSHOT, "r", encoding="utf-8") as f:
+            snap = json.load(f)
+        records = snap["companies"]
+
+        # 情境 A: COMP_BESI 即時 tk.info 正常但年報 fin 為空 -> 應保留先前 4 年歷史並更新最新股價/本益比
+        prev_besi = records["COMP_BESI"]
+        besi_node = {
+            "node_id": "COMP_BESI",
+            "name_zh": prev_besi["name_zh"],
+            "name_en": prev_besi["name_en"],
+            "metadata": {"ticker": "BESI.AS", "country": "NL"},
+        }
+        raw_besi_partial = {
+            "ok": True,
+            "yf_ticker": "BESI.AS",
+            "info": {
+                "currency": "EUR",
+                "financialCurrency": "EUR",
+                "currentPrice": 145.5,
+                "fiftyTwoWeekLow": 95.0,
+                "fiftyTwoWeekHigh": 185.0,
+                "marketCap": 11.6e9,
+                "trailingPE": 30.2,
+                "forwardPE": 22.8,
+                "enterpriseToEbitda": 24.5,
+                "enterpriseToRevenue": 11.4,
+                "beta": 1.45,
+                "totalRevenue": 0.96e9,
+                "grossMargins": 0.65,
+                "operatingMargins": 0.405,
+            },
+            "financials": None,
+            "balance_sheet": None,
+            "cashflow": None,
+            "quarterly_financials": None,
+            "quarterly_balance_sheet": None,
+            "quarterly_cashflow": None,
+        }
+        rec_besi = self.etl.build_company_record(
+            node=besi_node,
+            raw=raw_besi_partial,
+            fx_per_usd=self.etl.FALLBACK_FX_PER_USD,
+            fetched_at_iso="2026-12-14T15:30:00Z",
+            previous_record=prev_besi,
+        )
+        self.assertGreaterEqual(len(rec_besi["history"]), 2, "空白年報絕不可清空 COMP_BESI 既有歷史面板")
+        self.assertEqual(len(rec_besi["history"]), len(prev_besi["history"]))
+        self.assertAlmostEqual(rec_besi["share_price_local"], 145.5, places=2)
+        self.assertAlmostEqual(rec_besi["forward_pe"], 22.8, places=2)
+        self.assertIn("history(prior_snapshot)", rec_besi["source_note"])
+
+        # 情境 B: COMP_CXMT 季報與年報皆暫缺但 tk.info 給出虛高 79.5% 營益率 -> 須保留已驗證 4Q GAAP (67.73%) 與 [TRAP]，同時更新股價
+        prev_cxmt = records["COMP_CXMT"]
+        cxmt_node = {
+            "node_id": "COMP_CXMT",
+            "name_zh": prev_cxmt["name_zh"],
+            "name_en": prev_cxmt["name_en"],
+            "metadata": {"ticker": "688825.SS", "country": "CN"},
+        }
+        raw_cxmt_partial = {
+            "ok": True,
+            "yf_ticker": "688825.SS",
+            "info": {
+                "currency": "CNY",
+                "financialCurrency": "CNY",
+                "currentPrice": 41.2,
+                "fiftyTwoWeekLow": 28.0,
+                "fiftyTwoWeekHigh": 75.0,
+                "marketCap": 285e9,
+                "trailingPE": 17.5,
+                "forwardPE": 8.8,
+                "enterpriseToEbitda": 10.1,
+                "enterpriseToRevenue": 7.0,
+                "beta": 1.1,
+                "totalRevenue": 319.6e9,
+                "grossMargins": 0.8391,
+                "operatingMargins": 0.7945,
+            },
+            "financials": None,
+            "balance_sheet": None,
+            "cashflow": None,
+            "quarterly_financials": None,
+            "quarterly_balance_sheet": None,
+            "quarterly_cashflow": None,
+        }
+        rec_cxmt = self.etl.build_company_record(
+            node=cxmt_node,
+            raw=raw_cxmt_partial,
+            fx_per_usd=self.etl.FALLBACK_FX_PER_USD,
+            fetched_at_iso="2026-12-14T15:30:00Z",
+            previous_record=prev_cxmt,
+        )
+        self.assertEqual(rec_cxmt["ttm_basis"], prev_cxmt["ttm_basis"])
+        self.assertAlmostEqual(rec_cxmt["operating_margin_pct"], prev_cxmt["operating_margin_pct"], places=2)
+        self.assertLess(rec_cxmt["operating_margin_pct"], 72.0, "不得被失真 tk.info 79.45% 覆寫")
+        self.assertGreaterEqual(len(rec_cxmt["history"]), 2)
+        self.assertTrue(rec_cxmt["cyclical_peak_trap"], "保留真實歷史後 CXMT 仍須正確觸發 cyclical_peak_trap")
+        self.assertAlmostEqual(rec_cxmt["share_price_local"], 41.2, places=2)
+        self.assertAlmostEqual(rec_cxmt["forward_pe"], 8.8, places=2)
+        self.assertIn("statements_gaap(prior_snapshot)", rec_cxmt["source_note"])
 
 
 @unittest.skipIf(not HAS_FASTAPI_TESTCLIENT, "fastapi/httpx 未安裝於當前環境，略過 Phase 4 ASGI HTTP API 測試")

@@ -2529,7 +2529,8 @@ def build_company_record(
         if fx_rate > 2.0 and 0.75 * fx_rate <= ratio <= 1.35 * fx_rate:
             fin_ccy = "USD"
 
-    # 擷取 3Y-4Y 年度歷史面板
+    # 擷取 3Y-4Y 年度歷史面板；若 Yahoo 雲端端點偶發回傳空白或殘缺年報 (如 BESI.AS / 688825.SS)，
+    # 保留並合併先前已驗證之多年期歷史面板，絕不覆寫歸零
     history_panel = _extract_annual_history_panel(
         fin=fin,
         bs=bs,
@@ -2538,6 +2539,23 @@ def build_company_record(
         fx_per_usd=fx_per_usd,
         zero_inv=(node_id in ZERO_INVENTORY_NODES),
     )
+    prev_history = (
+        previous_record.get("history")
+        if (previous_record and isinstance(previous_record.get("history"), list))
+        else []
+    )
+    if prev_history and len(history_panel) < len(prev_history):
+        merged_by_fy: Dict[int, Dict[str, Any]] = {}
+        for row in prev_history:
+            fy = row.get("fiscal_year")
+            if fy is not None:
+                merged_by_fy[int(fy)] = dict(row)
+        for row in history_panel:
+            fy = row.get("fiscal_year")
+            if fy is not None:
+                merged_by_fy[int(fy)] = dict(row)
+        history_panel = [merged_by_fy[y] for y in sorted(merged_by_fy.keys(), reverse=True)[:4]]
+        fallback_fields.append("history(prior_snapshot)")
 
     # Market Cap (USD Billions)
     raw_mcap = _safe_float(info.get("marketCap"))
@@ -2551,11 +2569,12 @@ def build_company_record(
         mcap_usd_bil = 0.0
         fallback_fields.append("market_cap_usd_bil(unavailable)")
 
-    # Revenue (USD Billions): 優先 4Q GAAP TTM -> 次採最新年報 GAAP -> 最後才採 info.totalRevenue
+    # Revenue (USD Billions): 優先 4Q GAAP TTM -> 次採最新年報 GAAP -> 若季報與年報皆暫缺但先前記錄具已驗證 GAAP 財報則保留 GAAP 基本面 (仍更新即時股價/估值)，最後才採 info.totalRevenue
     fin_rev, fin_date = _extract_first_non_nan(fin, rev_keys)
     ttm_basis = "quarterly_4q_gaap"
     ref_rev_local: Optional[float] = None
     ref_cogs_local: Optional[float] = None
+    retained_prior_gaap_fundamentals = False
 
     if has_4q_rev and q_end_dt is not None:
         rev_usd = to_usd(q_rev_ttm, fin_ccy, fx_per_usd)
@@ -2567,6 +2586,18 @@ def build_company_record(
         ref_rev_local = fin_rev
         fiscal_period = f"FY{fin_date[:4]}" if fin_date else "FY_LATEST"
         ttm_basis = "annual_gaap"
+    elif (
+        previous_record
+        and previous_record.get("ttm_basis") in ("quarterly_4q_gaap", "annual_gaap")
+        and previous_record.get("annual_revenue_usd_bil") is not None
+        and previous_record.get("gross_margin_pct") is not None
+        and previous_record.get("operating_margin_pct") is not None
+    ):
+        rev_usd = float(previous_record["annual_revenue_usd_bil"]) * 1e9
+        fiscal_period = str(previous_record.get("fiscal_period") or "PRIOR_GAAP")
+        ttm_basis = str(previous_record["ttm_basis"])
+        retained_prior_gaap_fundamentals = True
+        fallback_fields.append("statements_gaap(prior_snapshot)")
     else:
         raw_rev_ttm = _safe_float(info.get("totalRevenue"))
         rev_usd = to_usd(raw_rev_ttm, fin_ccy, fx_per_usd)
@@ -2624,7 +2655,10 @@ def build_company_record(
                     fallback_fields.append("gross_margin_pct(annual_gaap)")
 
     if gross_margin_pct is None:
-        if gm_info is not None:
+        if retained_prior_gaap_fundamentals and previous_record and previous_record.get("gross_margin_pct") is not None:
+            gross_margin_pct = round(float(previous_record["gross_margin_pct"]), 2)
+            fallback_fields.append("gross_margin_pct(prior_snapshot)")
+        elif gm_info is not None:
             gross_margin_pct = round(gm_info * 100.0, 2)
             fallback_fields.append("gross_margin_pct(tk_info)")
         elif previous_record and previous_record.get("gross_margin_pct") is not None:
@@ -2653,7 +2687,10 @@ def build_company_record(
 
     if operating_margin_pct is None:
         om_info = _safe_float(info.get("operatingMargins"))
-        if om_info is not None:
+        if retained_prior_gaap_fundamentals and previous_record and previous_record.get("operating_margin_pct") is not None:
+            operating_margin_pct = round(float(previous_record["operating_margin_pct"]), 2)
+            fallback_fields.append("operating_margin_pct(prior_snapshot)")
+        elif om_info is not None:
             operating_margin_pct = round(om_info * 100.0, 2)
             fallback_fields.append("operating_margin_pct(tk_info)")
         elif previous_record and previous_record.get("operating_margin_pct") is not None:
@@ -2788,6 +2825,9 @@ def build_company_record(
         elif "da_intensity_pct" in curated_sec:
             da_intensity_pct = round(float(curated_sec["da_intensity_pct"]), 2)
             fallback_fields.append("da_intensity_pct(annual_report_curated)")
+        elif previous_record and previous_record.get("da_intensity_pct") is not None:
+            da_intensity_pct = round(float(previous_record["da_intensity_pct"]), 2)
+            fallback_fields.append("da_intensity_pct(prior_snapshot)")
 
     # 跨景氣週期 (3Y-4Y) 平均毛利率與營業利益率
     ttc_gm, ttc_om = _compute_through_the_cycle_margins(history_panel, gross_margin_pct, operating_margin_pct)
@@ -2925,6 +2965,12 @@ def evaluate_strict_gate(
             errors.append(f"{nid}: out-of-range gross_margin_pct={rec.get('gross_margin_pct')!r}")
         if om is None or om < -500.0 or om > 100.0:
             errors.append(f"{nid}: out-of-range operating_margin_pct={rec.get('operating_margin_pct')!r}")
+
+        hist_rows = rec.get("history")
+        if not isinstance(hist_rows, list) or len(hist_rows) < 2:
+            errors.append(
+                f"{nid}: missing multi-year history panel (got {len(hist_rows) if isinstance(hist_rows, list) else 0} rows, min 2)"
+            )
 
         # 數值估值欄位不得含 NaN/Inf
         for nk in VALUATION_NUMERIC_KEYS:
